@@ -9,3 +9,6 @@ storyMap:
     - file: playwright-execution-config.yaml
       id: pwexec20261001journey0001
       name: Playwright Execution Configuration
+    - file: fabric-app-static-analysis.yaml
+      id: cw2ricgj10sx8a3oobspr431
+      name: Fabric App Static Analysis

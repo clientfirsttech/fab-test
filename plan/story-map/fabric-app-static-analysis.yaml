@@ -1,0 +1,176 @@
+# User journey: deterministic static analysis of a Fabric App (Rayfin project)
+# Discovery 2026-10-10. Research: microsoft/rayfin at HEAD, rayfin-docs 1.36.2, MS Learn.
+id: cw2ricgj10sx8a3oobspr431
+name: Fabric App Static Analysis
+description: >
+  A Fabric App's JavaScript/TypeScript source gets the same local,
+  deterministic quality gate that reports, semantic models and paginated
+  reports already get, on AIDD's conventions: type-check, the project's own
+  linter, a pinned React/accessibility/security lint baseline, secrets and
+  supply-chain rules, file-size and complexity budgets, semantic versioning,
+  and Rayfin configuration and source rules, plus opt-in npm audit and aidd
+  churn checks.
+createdAt: 1791688081207
+updatedAt: 1791700000000
+personas: [nroh31exc1jlhpebthvjn8to, hxl1drwi9gxpwvszy63j5hla, vzm8qmbzgyzjoh0d42xuf7ch]
+
+discovery:
+  confirmed:
+    - Every check is deterministic and runs through the fab-test CLI on the local project folder; same input, same verdict.
+    - No workspace, no sign-in, no browser.
+    - Budget, lint, npm audit and semantic versioning are already required in another repository and are the core of v1.
+    - Budget and lint follow AIDD, as in clientfirsttech/pq-lint - file-size budget (800 lines, no allowlist), aidd churn hotspots, the project's own linter, npm audit clean before /log.
+    - Deterministic security and React checks are in scope, in one large epic.
+  findings:
+    - Fabric REST type is AppBackend (portal "App (preview)").
+    - AppBackend is not in Fabric Git integration; its exported definition (rayfin.yml, dab-config.json, static-app.zip, .platform) holds built output, not source. Discovery must use Rayfin project markers, not an item-folder suffix.
+    - Marker is rayfin/rayfin.yml beside a package.json depending on @microsoft/rayfin-*. Universal-app template uses npm workspaces with packages/frontend/dist; flat templates build to dist/.
+    - pqer-website (TanStack Start, not Rayfin) lints with Biome recommended rules, so ESLint-only support is not enough.
+    - aidd churn's 90-day window and git history make it time-dependent; shallow CI clones truncate it.
+    - Templates ship ESLint flat config, strict tsconfig, a typecheck script; no bundle budget, no audit, caret ranges on @microsoft/rayfin-* although Rayfin's agent rules ask for one exact version.
+    - Rayfin CLI has no check/validate/lint command; `rayfin up --dry-run` resolves the workspace, so it is not offline.
+    - rayfin.yml has no JSON schema; services.auth.email.smtp.password is the one secret-bearing field.
+    - The default template is React 19 + Vite with ESLint react-hooks and react-refresh only; awesome-rayfin also has Angular and static templates, so React rules must be conditional.
+    - aidd churn's Cx is the max per-function cyclomatic complexity from tsmetrics-core (MIT); deterministic per file, not exported by aidd.
+    - Rayfin gitignores rayfin/.env, .env.secrets, .deployments.json and local.settings.json, but nothing stops them being force-added; Vite inlines every VITE_* variable into the client bundle.
+  proposed:
+    - New analyzer `app`, Fabric type AppBackend for telemetry, opt-in for `fab-test all`, included in `fab-test local`.
+    - A rule catalog like RDL's (metadata/rules/app-rules.json) - CFG, AUTH, SEC, DEP, VER, TS and BUD rules, 33 in all.
+    - A pinned ESLint baseline from fab-test's cache - jsx-a11y, @eslint-react, no-unsanitized, eslint-plugin-security - skipping families the project already enables.
+    - gitleaks in dir mode (never history) for secret scanning, pinned and sha256-verified.
+    - Supply-chain rules from the npm lockfile only - integrity, https registries, spec sync, install-script and license allow-lists.
+    - tsc and the project's linter (ESLint or Biome) run from its own node_modules so its config and plugins apply; fab-test never runs npm install on the project.
+    - Budgets are AIDD module budgets - 400-line warning, 800-line error, Cx > 9 warning - with exclusions by rule, never by allowlist.
+    - npm audit (zero vulnerabilities) and aidd churn are separate opt-in checks marked time-dependent.
+  excluded:
+    - Playwright, rendered axe scans and Lighthouse (need a browser and a signed-in session).
+    - Testing a deployed app or exporting the AppBackend definition (service mode).
+    - Building the project, and bundle-size budgets (would need build output).
+    - knip, madge and Semgrep (parked for a follow-up epic).
+  proofGate: >
+    Scaffold universal-app, static-blankapp and a Biome variant with
+    `npm create @microsoft/rayfin`, commit them as fixtures, and confirm tsc,
+    ESLint, Biome, gitleaks and the complexity helper (parity with aidd churn)
+    behave as planned before any wrapper is written.
+
+painPoints:
+  - id: dcnt9gvll1crs9lq8g56k7a3
+    name: No quality gate for Fabric App code
+    description: >
+      Fabric Apps are a new item with no Fabric-side validation; each repository
+      hand-rolls its own lint, budget, audit and versioning scripts, and they drift.
+    impact: 7
+    frequency: 8
+  - id: by10vdqqhe0yq107rzqsvkg3
+    name: Unsafe Rayfin configuration reaches Fabric
+    description: >
+      Password auth left on, public asset access, broad redirect URIs, a literal
+      SMTP password, or local-dev auth bundled into production are only caught
+      by reading rayfin.yml and the source by hand.
+    impact: 8
+    frequency: 5
+  - id: c3jnhfltx62zdy45doxmgeqp
+    name: Oversized files and version drift
+    description: >
+      Files grow past what a reviewer or agent can hold in one read, complexity
+      creeps up, package.json versions aren't valid semver or aren't bumped, and
+      @microsoft/rayfin-* packages drift apart on caret ranges.
+    impact: 5
+    frequency: 7
+  - id: epx3tpubl1ybtaaigzjau1si
+    name: Inaccessible app UI
+    description: >
+      Missing alt text, unlabeled inputs and click handlers on non-interactive
+      elements ship because nothing checks the JSX.
+    impact: 6
+    frequency: 6
+  - id: hx3pq7mzr2kd9vt5wn8ycb4a
+    name: Secrets and unsafe code ship with the app
+    description: >
+      A force-added .env.secrets, a VITE_ variable holding a secret (inlined
+      into every user's browser), dangerouslySetInnerHTML or innerHTML with
+      user input, or eval reach a Fabric App that runs under the user's identity.
+    impact: 9
+    frequency: 4
+  - id: qs6ne2vjt8wl4ucr1fa9mdk3
+    name: Untrusted dependencies
+    description: >
+      Packages resolved over http or from unknown registries, missing integrity
+      hashes, git or latest specs, unexpected install scripts and disallowed
+      licenses enter through the lockfile unnoticed.
+    impact: 7
+    frequency: 4
+  - id: l6drad58ppf80i5w5t5zj5ok
+    name: Known-vulnerable dependencies
+    description: >
+      Advisories against the lockfile go unnoticed between releases.
+    impact: 8
+    frequency: 4
+
+steps:
+  - id: ey8eulx4epipu5ygaxhup7p0
+    name: Run the checks locally
+    description: Developer runs `fab-test app` (or `local`) in a repository holding one or more Rayfin projects.
+    userStories:
+      - id: khcfmo9fyvx7lhwzmqes313o
+        name: Discover Fabric App projects
+        story: As an App Developer, I want fab-test to find my Rayfin projects without configuration, so that I can run one command in any repository.
+        painPoint: dcnt9gvll1crs9lq8g56k7a3
+        priority: 56
+        status: { state: backlog, comment: Fabric App Static Analysis epic }
+      - id: jojfsog4ofa0hy8750uovmtd
+        name: Type-check and lint with accessibility
+        story: As an App Developer, I want tsc and my own linter's findings (ESLint or Biome, with accessibility rules) in one result, so that type, quality and accessibility issues block before deploy.
+        painPoint: epx3tpubl1ybtaaigzjau1si
+        priority: 36
+        status: { state: backlog, comment: Fabric App Static Analysis epic }
+  - id: fthgk6hj892iyao3jk8eby5j
+    name: Read findings
+    description: Each finding names the rule ID, severity, file and line, and the fix.
+    userStories:
+      - id: ka4tw9cy3pnm7xrd2ehu6vjq
+        name: Secret and unsafe-code findings
+        story: As an App Developer, I want tracked secret files, secret-named VITE_ variables, scanner hits and XSS/eval sinks flagged with values redacted, so that nothing secret or injectable ships.
+        painPoint: hx3pq7mzr2kd9vt5wn8ycb4a
+        priority: 36
+        status: { state: backlog, comment: Fabric App Static Analysis epic }
+      - id: wb8fz2nq5rkt3ymc7hsd4gle
+        name: Supply-chain findings
+        story: As an App Developer, I want the lockfile checked for registry, integrity, spec, install-script and license problems without network, so that dependency risk is part of the deterministic gate.
+        painPoint: qs6ne2vjt8wl4ucr1fa9mdk3
+        priority: 28
+        status: { state: backlog, comment: Fabric App Static Analysis epic }
+      - id: ur5jd8xk2vgq9tmb4npc6hfa
+        name: React correctness findings
+        story: As an App Developer, I want React correctness and XSS rules applied when my app uses React, so that missing keys, nested components and unsafe JSX are caught even if my config lacks them.
+        painPoint: epx3tpubl1ybtaaigzjau1si
+        priority: 36
+        status: { state: backlog, comment: Fabric App Static Analysis epic }
+      - id: dc0ozaybqrrseviy1ecdn5aj
+        name: Rayfin configuration rules
+        story: As an App Developer, I want rayfin.yml and auth wiring checked against Rayfin's own rules, so that unsafe settings never reach a workspace.
+        painPoint: by10vdqqhe0yq107rzqsvkg3
+        priority: 40
+        status: { state: backlog, comment: Fabric App Static Analysis epic }
+      - id: rxbjtmx9q1qshhc2qagg4jly
+        name: File budgets and versioning
+        story: As an App Developer, I want AIDD's file-size and complexity budgets and package versions checked, so that oversized files and version drift are caught per change.
+        painPoint: c3jnhfltx62zdy45doxmgeqp
+        priority: 35
+        status: { state: backlog, comment: Fabric App Static Analysis epic }
+  - id: z56imuoi2pi2faf3qr7ds7t9
+    name: Gate and remediate
+    description: CI fails on errors only; an agent fixes from the envelope; audit runs on its own schedule.
+    userStories:
+      - id: m1rk14pmjj14agu7ltrsuiof
+        name: Deterministic gate
+        story: As a CI Pipeline, I want the default `app` run to depend only on the commit, so that a red build always means the code changed.
+        painPoint: dcnt9gvll1crs9lq8g56k7a3
+        priority: 56
+        status: { state: backlog, comment: Fabric App Static Analysis epic }
+      - id: alkeo35uc4wmfrdbitpzjile
+        name: Opt-in audit and churn
+        story: As a CI Pipeline, I want `npm audit` and `aidd churn` as separate, explicitly time-dependent checks, so that a nightly job can catch new advisories and hotspots without flaking PR builds.
+        painPoint: l6drad58ppf80i5w5t5zj5ok
+        priority: 32
+        status: { state: backlog, comment: Fabric App Static Analysis epic }
