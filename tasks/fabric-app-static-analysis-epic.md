@@ -68,10 +68,11 @@ Tool findings carry the tool's own rule id, prefixed: `tsc:TS2322`, `eslint:reac
 Proof gate before any wrapper: scaffold fixtures with `npm create @microsoft/rayfin`, commit them under `fabric-artifacts/`, and confirm every tool this epic wraps behaves as planned on them.
 
 **Requirements**:
-- Given `universal-app` (React, ESLint), `static-blankapp` (no React, from awesome-rayfin) and `todoapp` (flat layout), should commit each with its `package-lock.json` and record the exact create command, Rayfin version and Node version in a `FIXTURE.md` — ✅ `rayfin-blank-app` (universal-app) committed 2026-10-10 on Node 24.21.0; create-rayfin 1.36.2 supports Node 20/22/24 only, and runs with `RAYFIN_TELEMETRY_OPTOUT=1`
-- Given a copy of `universal-app` with `biome.json` replacing `eslint.config.js`, should commit it as the Biome fixture
+- Given `universal-app` (React, ESLint), `static-blankapp` (no React, from awesome-rayfin) and `todoapp` (flat layout), should commit each with its `package-lock.json` and record the exact create command, Rayfin version and Node version in a `FIXTURE.md` — ✅ `rayfin-blank-app` (universal-app), `rayfin-todo-app` (flat, React) and `rayfin-static-app` (flat, no React; `--template-name "Blank App"`) committed on Node 24.21.0; create-rayfin 1.36.2 supports Node 20/22/24 only, and runs with `RAYFIN_TELEMETRY_OPTOUT=1`
+- Given Rayfin's own templates, should record which rules they trip — `todoapp` and `static-blankapp` ship `password.enabled: true` (CFG-01), `todoapp` imports `@microsoft/rayfin-local-dev` statically (AUTH-01) and builds its client from `VITE_*` (AUTH-05), `static-blankapp` has no `assetAccess` (CFG-03) and a deprecated `publishable_key` (CFG-08): Rayfin's older templates break its current agent rules, so CFG-01's severity is an open decision (error fails these templates out of the box; Rayfin's docs don't say what `password.enabled` does once deployed)
+- Given a copy of `universal-app` with `biome.json` replacing `eslint.config.js`, should commit it as the Biome fixture — ✅ `rayfin-biome-app` (Biome 2.5.15, `preset: recommended`); it reports two a11y errors in Rayfin's template code that the template's ESLint config misses
 - Given each fixture, should confirm the type check runs without writing into the project, and record the decision in this epic — ❌ `tsc -b --noEmit` fails on `rayfin-blank-app` with TS6310 ("Referenced project … may not disable emit") and writes `.tsbuildinfo` into three packages; the Type check task now runs the project's own `tsc -b` in a temporary copy instead
-- Given each fixture, should confirm `eslint --format json`, `eslint --print-config` and `biome lint --reporter=json` emit parseable output from the project's `node_modules`
+- Given each fixture, should confirm `eslint --format json`, `eslint --print-config` and Biome emit parseable output from the project's `node_modules` — ESLint ✅ on three fixtures; Biome ✅ with `--reporter=sarif` (SARIF 2.1.0, byte-identical across runs), not `json`, which Biome marks experimental; a Biome config error is plain text on stderr with exit 1; `--print-config` pending
 - Given the `universal-app` fixture, should confirm the complexity helper's per-file Cx equals `aidd churn --json`'s `complexity` for every file, and record any mismatch as a blocker
 - Given the same fixture scanned twice by gitleaks in `dir` mode, should produce byte-identical JSON, and confirm redaction hides values
 - Given the npm lockfile, should confirm `integrity`, `resolved`, `license` and `hasInstallScript` are present where DEP-03/04/06/07 expect them
@@ -223,11 +224,11 @@ Run the project's own `tsc -b` in a temporary copy of the project (its `node_mod
 
 ## Project lint
 
-Wrap the project's ESLint and Biome per decision 4.
+Wrap the project's ESLint (`--format json`) and Biome (`--reporter=sarif`) per decision 4.
 
 **Requirements**:
 - Given an ESLint error and a warning, should map them to error and warning findings prefixed `eslint:`
-- Given a Biome diagnostic, should map its severity and prefix `biome:`
+- Given a Biome SARIF result, should map `error`/`warning`/`note` to error/warning/info and prefix `biome:`; given a Biome `parse` diagnostic, should report it as an error naming the file, not drop it
 - Given a universal-app, should lint `packages/frontend` from its own directory with its own config
 - Given neither linter configured, should show `lint` as `skip` naming both config files; the baseline still runs
 - Given an ESLint config that throws on load, should produce one error finding quoting the tool's message, not a crash
