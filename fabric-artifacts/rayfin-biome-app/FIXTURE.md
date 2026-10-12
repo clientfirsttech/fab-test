@@ -36,3 +36,5 @@ The swap, in `packages/frontend`: deleted `eslint.config.js`; `npm uninstall -w 
 | Biome warnings and notes (26) | style and complexity rules, chiefly `noDescendingSpecificity` (16) in CSS |
 | VER-02 (warning) | `^1.36.0-alpha` caret ranges |
 | VER-04 (warning) | no `engines.node` |
+| BUD-01 (warning) | `packages/frontend/src/Welcome.tsx` is 477 lines |
+| BUD-03 (warning) ×6 | the same six files and scores as `rayfin-blank-app` |

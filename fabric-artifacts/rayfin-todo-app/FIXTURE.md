@@ -31,3 +31,4 @@ when its rule lands, and update this file in the same commit if one differs.
 | VER-02 (warning) | `@microsoft/rayfin-*` on `^1.36.2` caret ranges |
 | VER-04 (warning) | no `engines.node` |
 | `eslint:react-refresh/only-export-components` (warning) | the template's own ESLint config |
+| BUD-03 (warning) ×5 | Cx 27 `src/pages/HomePage.tsx`, 16 `src/components/AuthPage.tsx`, 14 `src/App.tsx`, 13 `src/services/bootstrap.ts`, 10 `src/services/MockAuthService.ts` |

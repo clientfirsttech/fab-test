@@ -29,3 +29,5 @@ The template as scaffolded is the clean baseline. It is expected to trip only:
 |---|---|
 | VER-02 (warning) | `@microsoft/rayfin-cli` and `@microsoft/rayfin-guide` are `^1.36.0-alpha` caret ranges, not one exact version |
 | VER-04 (warning) | `package.json` declares no `engines.node` |
+| BUD-01 (warning) | `packages/frontend/src/Welcome.tsx` is 477 lines |
+| BUD-03 (warning) ×6 | Cx 75 `Welcome.tsx`, 61 `components/auth-gate.component.tsx`, 27 `FabricAppMark.tsx`, 19 `services/rayfin-auth.service.ts`, 15 `Welcome.activity.ts`, 10 `ErrorFallback.tsx` (all under `packages/frontend/src/`) |
