@@ -27,7 +27,7 @@ when its rule lands, and update this file in the same commit if one differs.
 
 | Rule | Why |
 |---|---|
-| CFG-01 (error) | `services.auth.password.enabled: true` |
+| CFG-01 (warning) | `services.auth.password.enabled: true` |
 | CFG-03 (warning) | `staticHosting.assetAccess` is not set |
 | CFG-08 (warning) | deprecated top-level `publishable_key` (a `pk-` publishable key, safe for the client, so SEC rules must not fire on it) |
 | VER-02 (warning) | `@microsoft/rayfin-*` on mixed caret ranges (`^1.34.0`, `^1.32.0`) |

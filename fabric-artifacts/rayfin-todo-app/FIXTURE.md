@@ -25,7 +25,7 @@ when its rule lands, and update this file in the same commit if one differs.
 
 | Rule | Why |
 |---|---|
-| CFG-01 (error) | `services.auth.password.enabled: true` — the template enables email/password auth |
+| CFG-01 (warning) | `services.auth.password.enabled: true` — the template enables email/password auth |
 | AUTH-01 (error) | `src/services/bootstrap.ts:1` imports `@microsoft/rayfin-local-dev` statically, outside an `import.meta.env.DEV` branch |
 | AUTH-05 (warning) | `bootstrap.ts` builds the client from `VITE_RAYFIN_*` and requires `VITE_FABRIC_*` variables |
 | VER-02 (warning) | `@microsoft/rayfin-*` on `^1.36.2` caret ranges |

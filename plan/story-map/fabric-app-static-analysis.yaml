@@ -48,6 +48,7 @@ discovery:
     - Testing a deployed app or exporting the AppBackend definition (service mode).
     - Building the project, and bundle-size budgets (would need build output).
     - knip, madge and Semgrep (parked for a follow-up epic).
+    - Checking that DAX-referenced measures exist in the semantic model; the DAX review stays model-free.
   proofGate: >
     Scaffold universal-app, static-blankapp and a Biome variant with
     `npm create @microsoft/rayfin`, commit them as fixtures, and confirm tsc,
