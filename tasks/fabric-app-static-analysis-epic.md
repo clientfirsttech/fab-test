@@ -1,7 +1,7 @@
 # Fabric App Static Analysis Epic
 
 **Status**: 🔄 IN PROGRESS — fixtures and tool proof done (2026-10-11); CFG-01's severity awaits a decision; registration starts after Core Module Split.
-**Goal**: `fab-test app` gives a Fabric App (Rayfin project) a local, deterministic quality and security gate on AIDD's conventions — Rayfin configuration and source rules, secrets, supply chain, versioning, TypeScript, the project's own linter, a pinned React/accessibility/security lint baseline, and file and complexity budgets — with `npm audit` and `aidd churn` as opt-in, time-dependent checks.
+**Goal**: `fab-test app` gives a Fabric App (Rayfin project) a local, deterministic quality and security gate on AIDD's conventions — Rayfin configuration and source rules, a review of the DAX the app sends to semantic models (business logic belongs in model measures, not in app queries), secrets, supply chain, versioning, TypeScript, the project's own linter, a pinned React/accessibility/security lint baseline, and file and complexity budgets — with `npm audit` and `aidd churn` as opt-in, time-dependent checks.
 **Version Bump**: next public beta (`1.9.0bN`), per vision.md's beta rule; MINOR once the beta series ends.
 
 ## Overview
@@ -20,6 +20,7 @@ Decisions to approve:
 8. **Supply chain from the lockfile only**: npm `package-lock.json` v2/v3 is fully supported; `pnpm-lock.yaml` gets DEP-01, DEP-02 and DEP-05; other lockfiles get DEP-01 only, with a `skip` row naming the gap.
 9. **Time-dependent checks**: `--check audit` runs `npm audit --json` and fails on any vulnerability (AIDD's `npmAuditBeforeLog`; threshold in settings); `--check churn` runs `aidd churn --json` from fab-test's pinned toolchain and reports hotspots over the review thresholds as warnings. Both stamp `time_dependent: true` on the envelope, and the summary says so.
 10. **Configuration**: `rules.app` in `fab-test.yml` with `settings`, `disable` (`{RULE-ID: reason}`) and `severity`, validated like `rules.rdl` (typed, ranged, never coerced; `extend` refused); `init` writes the block from the catalog.
+11. **DAX review**: every DAX query the app sends to a semantic model is linted by a pure-Python DAX tokenizer (strings, `""` escapes, `//` `--` `/* */` comments, `'Table'[Column]`, `[Measure]`, function calls; no network, no model needed). Queries are found in `*.dax` files (Rayfin's convention: one `EVALUATE` per file under `src/queries/`) and in TypeScript string and template literals that begin with `EVALUATE` or `DEFINE`, or are passed as `query` to `executeQuery`, extracted by the same pinned Node helper as BUD-03 using the TypeScript compiler API. The principle: an app query should select grain, filter and **reference model measures**; calculations, KPIs, time intelligence and filter-context changes belong in the semantic model, where Power BI reports share them, BPA reviews them and `fab-test pql-test` tests them. Rayfin's own `query-design` skill supplies seven anti-patterns, checked as DAX-07 to DAX-12. Business-logic rules are warnings by default (some queries legitimately compute), except where the result is wrong or unsafe.
 
 Rule catalog (`metadata/rules/app-rules.json`; default severity; all pure Python unless noted):
 
@@ -55,6 +56,22 @@ Rule catalog (`metadata/rules/app-rules.json`; default severity; all pure Python
 | VER-04 | `engines.node` is declared | warning | package.json |
 | TS-01 | `strict: true` in the app's tsconfig | error | tsconfig |
 | TS-02 | No `experimentalDecorators`/`emitDecoratorMetadata`; `lib` includes `ESNext.Decorators` when `@microsoft/rayfin-core` is used | error | tsconfig |
+| DAX-01 | Query defines its own measures, columns or tables (`DEFINE MEASURE`/`COLUMN`/`TABLE`): define them in the model | warning | DAX |
+| DAX-02 | Query aggregates model columns itself (`SUM`, `AVERAGE`, `COUNTROWS`, `DISTINCTCOUNT`, any `…X` iterator) instead of referencing a measure | warning | DAX |
+| DAX-03 | Query changes filter context (`ALL`, `ALLEXCEPT`, `ALLSELECTED`, `REMOVEFILTERS`, `USERELATIONSHIP`, `CROSSFILTER` inside `CALCULATE`/`CALCULATETABLE`); slicer filters through `TREATAS`/`KEEPFILTERS`, Rayfin's highlight-query pattern, pass | warning | DAX |
+| DAX-04 | Output column derives a KPI: arithmetic between measures, `DIVIDE`, `IF`/`SWITCH` over measures (e.g. a YoY %): make it a measure | warning | DAX |
+| DAX-05 | Time intelligence in the query (`DATESYTD`, `TOTALYTD`, `SAMEPERIODLASTYEAR`, `DATEADD`, `PARALLELPERIOD`, `DATESINPERIOD`, …) | warning | DAX |
+| DAX-06 | Query complexity over threshold: function calls (default 15), nesting depth (default 6) or `VAR`s (default 3) | warning | DAX |
+| DAX-07 | `FORMAT()` in a query (Rayfin anti-patterns 2–3: text breaks sorting and charting) | warning | DAX |
+| DAX-08 | `UNION` mixing grains (anti-pattern 1) | warning | DAX |
+| DAX-09 | `GENERATE`/`CROSSJOIN`/`NATURALLEFTOUTERJOIN`/`ADDMISSINGITEMS` for dimension completeness (anti-pattern 4) | warning | DAX |
+| DAX-10 | Decorative text: `&` with a string literal in an output column (anti-pattern 5) | warning | DAX |
+| DAX-11 | `SELECTCOLUMNS` whose every argument is a bare column or measure, i.e. renaming only (anti-pattern 6) | warning | DAX |
+| DAX-12 | BLANK replaced with a placeholder: `IF(ISBLANK(…))`, `COALESCE(…, 0)`, a third `DIVIDE` argument (anti-pattern 7: defeats BLANK elimination, explodes the result set) | error | DAX |
+| DAX-13 | More than one `EVALUATE` in a `.dax` file (Rayfin's "Must": one grain per file) | error | DAX |
+| DAX-14 | No `ORDER BY` (Rayfin's "Must": stable, diffable results) | warning | DAX |
+| DAX-15 | A query built by splicing a non-literal value into DAX text (template `${}`, `+`, `.replace`, `.concat`) without passing it through an escape helper (setting; default names `escapeDaxString`, `daxString`, `daxNumber`): the connector has no query parameters, so this is DAX injection | error | source (helper) |
+| DAX-16 | DAX outside a `.dax` file (an inline literal in a component or hook), or a raw `fetch` to the Power BI `executeQueries` REST endpoint bypassing the connector | warning | source (helper) |
 | BUD-01 | Source file over the soft budget (400) | warning | source |
 | BUD-02 | Source file over the hard budget (800) | error | source |
 | BUD-03 | Function complexity over the threshold (9) | warning | source (helper) |
@@ -183,6 +200,51 @@ DEP-01 to DEP-07 from `package.json` and the lockfile, per decision 8.
 
 ---
 
+## DAX query discovery
+
+Find every query the app sends to a semantic model, per decision 11, before any DAX rule runs.
+
+**Requirements**:
+- Given `src/queries/sales/revenue-by-region.dax`, should lint it as one query with paths and lines relative to the project
+- Given a TypeScript literal starting with `EVALUATE` or `DEFINE` (after whitespace and comments), or a literal passed as `query` to `executeQuery`, should extract it with its file, line and column, and map DAX line numbers back to the TypeScript file
+- Given a template literal with `${…}` parts, should lint its static text with each placeholder replaced by a neutral token, and hand the placeholders to DAX-15
+- Given a `.dax` file imported with `?raw` and modified in a factory, should lint the `.dax` file and check the factory with DAX-15
+- Given `.agents/`, `node_modules` and `dist`, should never extract from them (Rayfin's skill kits are full of example DAX)
+- Given the same tree, should extract the same queries in the same order on every platform
+
+---
+
+## DAX business-logic rules
+
+DAX-01 to DAX-06: a query should pick grain, filter and reference measures, not compute.
+
+**Requirements**:
+- Given `EVALUATE SUMMARIZECOLUMNS('Region'[Name], "Revenue", [Total Revenue]) ORDER BY 'Region'[Name]`, should pass every DAX rule: this is the shape the rules steer towards
+- Given `DEFINE MEASURE Sales[Margin %] = DIVIDE([Profit], [Revenue])`, should fire DAX-01 naming the measure, and DAX-04 should not fire twice for the same expression
+- Given `"Sales", SUM(Sales[Amount])` or `SUMX(Sales, Sales[Qty] * Sales[Price])`, should fire DAX-02 naming the column and suggesting a model measure
+- Given `CALCULATE([Total Sales], ALL('Region'))`, should fire DAX-03; given Rayfin's highlight query `CALCULATETABLE(SUMMARIZECOLUMNS(…), TREATAS({"West"}, 'Region'[Name]))`, should pass
+- Given `"YoY %", DIVIDE([Sales] - [Sales LY], [Sales LY])`, should fire DAX-04 once for the column
+- Given `CALCULATE([Sales], SAMEPERIODLASTYEAR('Date'[Date]))`, should fire DAX-05 and not also DAX-03
+- Given a query with 16 function calls, should fire DAX-06 with the counts and thresholds; given `rules.app.settings.DAX-06`, should apply the new thresholds
+- Given a `// fab-test: allow DAX-02 reason` comment on the line before a query, should not exist: suppression is `rules.app.disable` with a reason, as for every rule
+
+---
+
+## DAX anti-pattern and injection rules
+
+DAX-07 to DAX-14 from Rayfin's `query-design` skill, and DAX-15/16 over the code that builds and sends queries.
+
+**Requirements**:
+- Given each of the seven anti-pattern examples in Rayfin's `query-design/references/anti-patterns.md` (the ❌ blocks), should fire exactly its rule; given each ✅ block, should fire nothing — both copied into test fixtures with a link to the source
+- Given `FORMAT('Calendar'[Date], "MMM YYYY")` or `FORMAT([Revenue], "$#,##0")`, should fire DAX-07
+- Given `IF(ISBLANK([Total Sales]), 0, [Total Sales])` or `DIVIDE(a, b, 0)`, should fire DAX-12 as an error; given `DIVIDE(a, b)`, should pass
+- Given a `.dax` file with two `EVALUATE`s, should fire DAX-13; given one with no `ORDER BY`, should fire DAX-14
+- Given ``query = baseQuery.replace("{categories}", params.categories.join('","'))`` or a template literal with `${region}` inside a DAX string, should fire DAX-15 naming the variable; given ``${escapeDaxString(region)}`` or a `number` passed through `daxNumber`, should pass
+- Given `escapeDaxString` defined in the project, should not judge its body; the rule checks that values go through a configured helper, and the docs show a correct one (doubling `"`, rejecting control characters)
+- Given an inline `EVALUATE …` literal in a `.tsx` component, should fire DAX-16; given `fetch(…/executeQueries)`, should fire DAX-16 naming the connector to use instead
+
+---
+
 ## File and complexity budgets
 
 BUD-01 to BUD-03 per decision 6.
@@ -296,6 +358,7 @@ All three callers, per vision.md's Definition of Done, plus a page on why the ch
 - Given the same page, should state plainly that a passing run is a floor, not a verdict: static checks cannot judge business logic, authorization design, data exposure through the data API's row-level security, test coverage, UX or performance, and an app can pass every rule and still be wrong
 - Given the same page, should name the practices still required alongside the gate, in AIDD's terms: tests written first, small reviewable modules, code review by a person (including of AI-generated code, which writes plausible code that passes lint), threat modeling for auth and data paths, and dependency upgrades on a schedule, not only when `--check audit` fails
 - Given the same page, should explain why a rule is never silenced by an allowlist (AIDD's "fix the file"), and that `disable` exists for a documented reason recorded in `fab-test.yml`, visible in every report
+- Given `docs/APP-RULES.md`, should explain the DAX rules' principle with a before/after for each: logic in a model measure is defined once, shared with every Power BI report on the model, reviewed by `fab-test bpa` and tested by `fab-test pql-test`, while logic in an app query is a second, untested copy that drifts; and explain why DAX-15 matters even under RLS (RLS limits what a user can see, not what an injected query does to the app's intended filters or to capacity)
 - Given the README and the fab-test skill, should carry a short version of both messages (why it matters, and that it doesn't replace good practice) linking to `docs/APP-RULES.md`, so an agent reading the skill treats a pass as necessary, not sufficient
 - Given the shipped analyzer, should add `docs/APP-RULES.md` (every rule, its fix, its Rayfin or AIDD source link), and update README, QUICK-VALIDATION, the fab-test skill in SudoLang and its byte-identical packaged copy, `fab-test.schema.json`, THIRD-PARTY.md and the CHANGELOG
 - Given the pipeline caller, should ship GitHub Actions and Azure DevOps snippets: a PR job running the default checks after `npm ci`, and a nightly job running `--check audit,churn` with `fetch-depth: 0`

@@ -39,6 +39,7 @@ discovery:
     - A pinned ESLint baseline from fab-test's cache - jsx-a11y, @eslint-react, no-unsanitized, eslint-plugin-security - skipping families the project already enables.
     - gitleaks in dir mode (never history) for secret scanning, pinned and sha256-verified.
     - Supply-chain rules from the npm lockfile only - integrity, https registries, spec sync, install-script and license allow-lists.
+    - A DAX review of every query the app sends - business logic belongs in model measures; Rayfin's seven query anti-patterns; DAX injection, since executeQuery takes no parameters.
     - tsc and the project's linter (ESLint or Biome) run from its own node_modules so its config and plugins apply; fab-test never runs npm install on the project.
     - Budgets are AIDD module budgets - 400-line warning, 800-line error, Cx > 9 warning - with exclusions by rule, never by allowlist.
     - npm audit (zero vulnerabilities) and aidd churn are separate opt-in checks marked time-dependent.
@@ -100,6 +101,15 @@ painPoints:
       licenses enter through the lockfile unnoticed.
     impact: 7
     frequency: 4
+  - id: tq7vb3kx9mne2rdw5hcz8yjp
+    name: Business logic hidden in app queries
+    description: >
+      App code sends DAX that defines measures, aggregates columns, computes
+      KPIs or time intelligence, or splices user input into query text, so
+      metrics drift from the model's measures, go untested, and open DAX
+      injection (the connector has no query parameters).
+    impact: 8
+    frequency: 6
   - id: l6drad58ppf80i5w5t5zj5ok
     name: Known-vulnerable dependencies
     description: >
@@ -139,6 +149,12 @@ steps:
         story: As an App Developer, I want the lockfile checked for registry, integrity, spec, install-script and license problems without network, so that dependency risk is part of the deterministic gate.
         painPoint: qs6ne2vjt8wl4ucr1fa9mdk3
         priority: 28
+        status: { state: backlog, comment: Fabric App Static Analysis epic }
+      - id: hm2wq8vz5ktr3ncy7pbd4xse
+        name: DAX review findings
+        story: As an App Developer, I want the DAX my app sends to semantic models reviewed for business logic, Rayfin's anti-patterns and unescaped values, so that calculations live in tested model measures and queries stay simple and safe.
+        painPoint: tq7vb3kx9mne2rdw5hcz8yjp
+        priority: 48
         status: { state: backlog, comment: Fabric App Static Analysis epic }
       - id: ur5jd8xk2vgq9tmb4npc6hfa
         name: React correctness findings
