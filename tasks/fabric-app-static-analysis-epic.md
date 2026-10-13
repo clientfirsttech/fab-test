@@ -19,7 +19,7 @@ Decisions to approve:
 7. **Secret scanning**: gitleaks, pinned release verified by sha256 and cached like Tabular Editor, run in `dir` mode from the project root (never git history, so it is deterministic, and fingerprints stay stable for `.gitleaksignore`), with its built-in rules and a fab-test config that allowlists Rayfin `pk-` publishable keys and excludes dependencies, build output and lockfiles; `--redact` on every run.
 8. **Supply chain from the lockfile only**: npm `package-lock.json` v2/v3 is fully supported; `pnpm-lock.yaml` gets DEP-01, DEP-02 and DEP-05; other lockfiles get DEP-01 only, with a `skip` row naming the gap.
 9. **Time-dependent checks**: `--check audit` runs `npm audit --json` and fails on any vulnerability (AIDD's `npmAuditBeforeLog`; threshold in settings); `--check churn` runs `aidd churn --json` from fab-test's pinned toolchain and reports hotspots over the review thresholds as warnings. Both stamp `time_dependent: true` on the envelope, and the summary says so.
-10. **Configuration**: `rules.app` in `fab-test.yml` with `settings`, `disable` (`{RULE-ID: reason}`) and `severity`, validated like `rules.rdl` (typed, ranged, never coerced; `extend` refused); `init` writes the block from the catalog.
+10. **Configuration**: `rules.app` in `fab-test.yml` with `settings`, `disable` (`{RULE-ID: reason}`) and `severity`, validated like `rules.rdl` (typed, ranged, never coerced; `extend` refused); `init` writes the block from the catalog. Tool findings follow their owner: `eslint:`/`biome:` are tuned in the project's own lint config (AIDD: obey the project's rules), so `rules.app` naming one exits 2 naming that file; `baseline:` rules are fab-test's own, so `severity` and `disable` take a rule (`baseline:jsx-a11y/alt-text`) or a family (`baseline:security/*`); `tsc:` is never overridable; SEC-03 findings are silenced per finding only by the project's `.gitleaksignore`; `audit:` is tuned by `settings.audit.level`.
 11. **DAX review**: every DAX query the app sends to a semantic model is linted by a pure-Python DAX tokenizer (strings, `""` escapes, `//` `--` `/* */` comments, `'Table'[Column]`, `[Measure]`, function calls; no network, no model needed). Queries are found in `*.dax` files (Rayfin's convention: one `EVALUATE` per file under `src/queries/`) and in TypeScript string and template literals that begin with `EVALUATE` or `DEFINE`, or are passed as `query` to `executeQuery`, extracted by the same pinned Node helper as BUD-03 using the TypeScript compiler API. The principle: an app query should select grain, filter and **reference model measures**; calculations, KPIs, time intelligence and filter-context changes belong in the semantic model, where Power BI reports share them, BPA reviews them and `fab-test pql-test` tests them. Rayfin's own `query-design` skill supplies seven anti-patterns, checked as DAX-07 to DAX-12. Business-logic rules are warnings by default (some queries legitimately compute; decided 2026-10-12), except where the result is wrong or unsafe. The review stays model-free (decided 2026-10-12): it never reads the semantic model, so it cannot say whether a referenced `[Measure]` exists — that belongs to running the query, or to `fab-test pql-test` against the model.
 
 Rule catalog (`metadata/rules/app-rules.json`; default severity; all pure Python unless noted):
@@ -108,6 +108,7 @@ Register `app` through every touch point in the analyzer-contract checklist and 
 - Given a universal-app, should resolve the root for config, versioning and supply chain, and each workspace package with a linter config for lint
 - Given `fab-test list`, `explain app`, `local` and the summary, should show each project by folder name with type `AppBackend`
 - Given `--artifact NAME`, should match the project folder name as other analyzers match stems
+- Given a lockfile, should record the resolved `@microsoft/rayfin-*` version as `rayfin_version` (`1.36.2` for `rayfin-blank-app`, `1.34.0` for `rayfin-static-app`); given mixed versions, the highest, with VER-02 naming the spread; given no lockfile, `null`
 - Given `app --workspace X`, should exit 2 naming that `app` checks source only; given `all --workspace X`, should skip `app` without failing the run
 - Given `--check rules,lint`, should run exactly those; given an unknown check name, should exit 2 listing the valid names
 - Given the registration, should pass `tests/test_analyzer_contract_parity.py` with no new known gap, and keep `fab_test_registry.py`, `fab_test_execution.py` and `fab_test_parser.py` within their budgets
@@ -123,6 +124,11 @@ Register `app` through every touch point in the analyzer-contract checklist and 
 - Given `rules.app.disable: {CFG-03: "public kiosk app"}`, should show CFG-03 as `skip` with the escaped reason
 - Given `rules.app.settings.BUD-02.max_lines: "800"` (a string) or `0`, should exit 2 before any analyzer starts, quoting the bad value safely
 - Given `rules.app.extend`, should be refused as `rules.rdl.extend` is
+- Given `rules.app.severity: {DAX-02: error}` and a query that trips DAX-02, should fail the run with exit 1; given `{BUD-03: info}`, should report BUD-03 findings as `info` and not fail
+- Given `severity: {DAX-02: fatal}` or an ID that isn't in the catalog, should exit 2 before any check runs, naming the label or ID and the valid ones
+- Given `severity` or `disable` naming `eslint:no-console` or `biome:lint/style/useTemplate`, should exit 2 naming the project's lint config file as the place to change it
+- Given `disable: {"baseline:jsx-a11y/*": "design system handles alt text"}`, should skip every baseline rule in that family with the reason; given `baseline:security/detect-object-injection: info`, should apply to that rule only
+- Given any override naming a `tsc:` code, should exit 2: type errors are not tunable
 - Given `fab-test init`, should write a `rules.app` block that is valid as written and changes nothing; `config --show` should list overlay deltas
 - Given a rule marked `planned`, should never run and never show a row
 
@@ -344,8 +350,23 @@ The `app` envelope through every output surface.
 **Requirements**:
 - Given a run, should call `attach_report` before `write_envelope`, with one row per catalog rule and a findings table grouped by `check`
 - Given `-q`/`ANALYZER_VERBOSITY=summary` and a pass, should print nothing; given `ANALYZER_OUTPUT_MODE=json`, should keep stdout parseable and logs on stderr
-- Given telemetry enabled, should ship `artifact_type: AppBackend`, `analyzer: app` and per-check counts, and never a secret, a file's content, or a redacted value
+- Given a run, should show `rayfin_version` in the envelope, the summary row and the report header, so a finding that appears after an upgrade is traceable to the Rayfin generation checked
+- Given telemetry enabled, should ship `artifact_type: AppBackend`, `analyzer: app`, `rayfin_version` and per-check counts, and never a secret, a file's content, or a redacted value
 - Given two projects with the same folder name, should follow the outcome of the "same-named artifacts" standalone task rather than overwrite one envelope with the other
+
+---
+
+## Rayfin drift check
+
+`tools/refresh_rayfin_fixtures.py`, modelled on `tools/generate_rdl_fixtures.py`: re-scaffold each fixture's template with the latest `create-rayfin` and compare what the rules report, so a Rayfin change that silently breaks a rule is caught on a schedule, never in PR CI.
+
+**Requirements**:
+- Given each fixture's `FIXTURE.md` command, should scaffold the same template with the latest `create-rayfin` into a temporary folder (never into `fabric-artifacts/`), with `RAYFIN_TELEMETRY_OPTOUT=1`, then run `fab-test app` on it
+- Given the findings, should diff them by rule and file against the fixture's "Expected findings" table and print each added or vanished rule, plus the old and new Rayfin versions
+- Given no difference, should exit 0; given one, should exit 1 and name the two fixes: update the rule, or refresh the fixture with `--write`
+- Given `--write`, should replace the committed fixture with the new scaffold (keeping `FIXTURE.md`, with its command, date and versions updated) so the change lands as one reviewable commit
+- Given a GitHub Actions workflow, should run the check weekly and on manual dispatch on Node 24, open no PR itself, and fail the run so a maintainer sees it
+- Given a Rayfin version that refuses the current Node (create-rayfin 1.36.2 supports 20/22/24 only), should report that as the drift, not crash
 
 ---
 
@@ -362,6 +383,7 @@ All three callers, per vision.md's Definition of Done, plus a page on why the ch
 - Given the README and the fab-test skill, should carry a short version of both messages (why it matters, and that it doesn't replace good practice) linking to `docs/APP-RULES.md`, so an agent reading the skill treats a pass as necessary, not sufficient
 - Given the shipped analyzer, should add `docs/APP-RULES.md` (every rule, its fix, its Rayfin or AIDD source link), and update README, QUICK-VALIDATION, the fab-test skill in SudoLang and its byte-identical packaged copy, `fab-test.schema.json`, THIRD-PARTY.md and the CHANGELOG
 - Given the pipeline caller, should ship GitHub Actions and Azure DevOps snippets: a PR job running the default checks after `npm ci`, and a nightly job running `--check audit,churn` with `fetch-depth: 0`
+- Given the maintainer caller, should document the drift check in `docs/RELEASE.md` (when it runs, how to read its diff, and when to `--write`)
 - Given the version, should bump to the next public beta and re-stamp the skill's frontmatter, per vision.md's Versioning section
 
 ---
