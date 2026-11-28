@@ -1,9 +1,9 @@
 # Service Mode Parity Epic
 
-**Status**: 📋 PLANNED 2026-11-23, decisions awaiting the user's review.
+**Status**: 🔄 IN PROGRESS 2026-11-28 on `feature/service-mode-parity`. The user asked for this epic to be built while away (2026-11-28), so decisions 1-3 are applied **provisionally** and still await the user's review. Tasks 1-3 done.
 **Goal**: a run against the workspace (`--workspace`, `WS.Workspace/NAME`) applies every check the same run applies to the local folder, or refuses saying which check it can't apply. The skills that plan and review commands require this, so the next gap is caught before it ships.
 
-**Decisions** (proposed 2026-11-23):
+**Decisions** (proposed 2026-11-23; applied provisionally 2026-11-28, awaiting review):
 
 1. **A silently skipped check is a defect, not a limitation.** When a run mode can't apply a check (a contract, a rules overlay, a paired suite), it says so in the output and the envelope, and fails under CI rather than passing.
 2. **Pair a deployed item with its authored file the way a local item pairs**: by logicalId when the export carries `.platform`, else by display name, the way `data-agent` already pairs a deployed agent (`test_service_target_pairs_local_item_by_display_name`).
@@ -24,6 +24,8 @@ Known instance of the same class to check while here: `rdl`'s settings and rule 
 **Requirements**:
 - Given a deployed report, should record whether Fabric's `getDefinition` returns a `.platform` part (with `logicalId`) for Report, SemanticModel, PaginatedReport and DataAgent. This decides between decision 2's two pairings.
 
+**Done 2026-11-28.** Exporting `SampleModel-DefaultState` from `fab-test-working-area` (Git-connected, local logicalId `b3cba6e7-…`) returns a `.platform` part whose `metadata.displayName` is right but whose `config.logicalId` is `00000000-0000-0000-0000-000000000000`. So the logicalId can't pair a deployed item; display name is the pairing (decision 2's second branch). Only Report was probed: SemanticModel and PaginatedReport have no authored file that pairs today, and `data-agent` already pairs by display name.
+
 ## Contracts Pair Under --workspace
 
 **Requirements**:
@@ -32,10 +34,14 @@ Known instance of the same class to check while here: `rdl`'s settings and rule 
 - Given a contract that names a report the workspace doesn't have, should say so once (the local run's behaviour).
 - Given the live analyzer test, should remove `pbir: SampleModel-DefaultState` from `_KNOWN_GAPS` in `tests/test_analyzers_live.py`; the agreement test fails until it does.
 
+**Done 2026-11-28.** `report_logical_id` treats the zeroed ID as none; such a report pairs with the contract whose local report (under `--artifact-dir`/`fab-tests/`, never `--output-dir`'s exports) has the same display name, case-folded. A contract that no report used in a whole run is named once (`⚠ … paired with no report in this run`), in both modes; a run narrowed by `--artifact`, a target or `--contract` stays quiet. `_KNOWN_GAPS` is empty and `pbir.json`'s service recording now holds the contract failure the local run already had (live: 3 passed).
+
 ## No Silent Skips
 
 **Requirements**:
 - Given any analyzer run where an authored file or overlay exists but can't apply in this mode, should name it in the output and the envelope, and exit non-zero under `CI`.
+
+**Done 2026-11-28.** Audit: rule overlays come from `fab-test.yml` and apply identically in every mode; `data-agent` suites pair by display name already; pql-test ODCS contracts aren't exposed (ODCS epic). The one case left is a deployed report whose name matches two local reports with contracts: it gets a `CONTRACT.unapplied` finding (warning; error under `CI`/`GITHUB_ACTIONS`/`TF_BUILD`, so exit 1), unless the tool itself never ran.
 
 ## aidd-analyzer-contract: Mode Parity
 

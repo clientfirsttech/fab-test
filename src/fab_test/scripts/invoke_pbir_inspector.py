@@ -35,7 +35,7 @@ from ._analyzer_envelope import (
 )
 from ._pbir_report_fixups import fix_favicon_link, fix_log_type_filter, fix_screenshot_images, mark_contract_ruleset
 from ._pbir_report_page import PAGE_NAME, write_pbir_report
-from ._pbir_rule_sources import contract_line, count_line, tag_sources, unpaired_reason
+from ._pbir_rule_sources import contract_line, count_line, tag_sources, unapplied_finding, unpaired_reason
 from ._table_style import findings_table
 
 _VERBOSITY_LEVELS = {"summary": 0, "default": 1, "verbose": 2, "debug": 3}
@@ -617,6 +617,10 @@ def run_inspector(args: argparse.Namespace) -> int:
         mark_contract_ruleset(native_html_out)
 
     outcome = _classify_inspector_result(findings, proc.returncode, has_output=bool(raw_findings))
+    unapplied = getattr(args, "contract_unapplied", None)
+    if unapplied and outcome["status"] != "error":  # a tool that never ran stays the error it is
+        findings.append(unapplied_finding(unapplied))
+        outcome = _classify_inspector_result(findings, proc.returncode)
     env = write_results(
         WrapperResult(
             output_path,
@@ -679,6 +683,11 @@ def main() -> int:
         "--contract-summary",
         default=None,
         help="Slicer contract summary JSON (as-of date, resolved values) to copy into the envelope",
+    )
+    parser.add_argument(
+        "--contract-unapplied",
+        default=None,
+        help="Why a slicer contract for this report could not apply; recorded as a finding",
     )
     parser.add_argument(
         "--emit-html",

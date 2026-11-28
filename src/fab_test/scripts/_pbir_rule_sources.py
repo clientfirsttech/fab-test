@@ -11,13 +11,16 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 from pathlib import Path
 from typing import Any
 
-from ._slicer_contract_run import report_logical_id
+from ._slicer_contract_run import report_display_name, report_logical_id
 from ._slicer_rules import RULE_PREFIX
 
 RULES, CONTRACT = "rules", "contract"
+UNAPPLIED_RULE = f"{RULE_PREFIX}unapplied"
+_CI_VARIABLES = ("CI", "GITHUB_ACTIONS", "TF_BUILD")
 
 
 def source_of(rule_id: str) -> str:
@@ -53,8 +56,17 @@ def unpaired_reason(report: Path) -> str:
     """Why no contract paired with ``report``."""
     logical_id = report_logical_id(report)
     if not logical_id:
-        return "the report has no .platform logicalId to pair on; pass --contract FILE"
+        return (f"the report has no logicalId, so it pairs by display name: no local report named "
+                f"'{report_display_name(report)}' has a *.odcs.yaml; only the PBIR rules run")
     return f"no *.odcs.yaml under --artifact-dir or fab-tests/ has fabTestReport {logical_id}; only the PBIR rules run"
+
+
+def unapplied_finding(reason: str) -> dict[str, Any]:
+    """A contract that exists for a report but couldn't apply: a warning, and an error under CI (Service Mode
+    Parity decision 1), so a pipeline never goes green on checks it skipped."""
+    severity = "error" if any(os.environ.get(name) for name in _CI_VARIABLES) else "warning"
+    return {"rule": UNAPPLIED_RULE, "severity": severity, "object": "slicer contract", "source": CONTRACT,
+            "message": f"slicer contract not applied: {reason}"}
 
 
 def describe(summary: dict) -> tuple[str, str]:

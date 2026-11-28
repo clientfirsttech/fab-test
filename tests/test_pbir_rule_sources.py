@@ -11,7 +11,13 @@ from pathlib import Path
 
 import pytest
 
-from fab_test.scripts._pbir_rule_sources import contract_line, count_line, source_of, tag_sources
+from fab_test.scripts._pbir_rule_sources import (
+    contract_line,
+    count_line,
+    source_of,
+    tag_sources,
+    unapplied_finding,
+)
 
 LOGICAL_ID = "b3cba6e7-ddfc-4bcd-b4b1-5f2a3d5297fc"
 
@@ -79,7 +85,15 @@ def test_given_no_contract_should_say_none_paired_and_with_which_logical_id(tmp_
 def test_given_a_report_without_a_logical_id_should_say_it_cant_pair(tmp_path):
     line = contract_line(_report(tmp_path, logical_id=None), None)
 
-    assert line == "📜 Slicer contract: none (the report has no .platform logicalId to pair on; pass --contract FILE)"
+    assert line == ("📜 Slicer contract: none (the report has no logicalId, so it pairs by display name: no local "
+                    "report named 'Sales' has a *.odcs.yaml; only the PBIR rules run)")
+
+
+@pytest.mark.pbir
+def test_given_an_exported_report_should_say_it_pairs_by_display_name(tmp_path):
+    line = contract_line(_report(tmp_path, logical_id="00000000-0000-0000-0000-000000000000"), None)
+
+    assert "pairs by display name: no local report named 'Sales'" in line
 
 
 @pytest.mark.pbir
@@ -111,3 +125,19 @@ def test_given_a_contract_finding_should_carry_only_what_the_rule_found():
                                            ("CONTRACT.r1", 'FAILED with result: [1, 2], expected: []')])
 def test_given_any_other_message_should_leave_it_as_pbir_inspector_wrote_it(rule, message):
     assert tag_sources([{"rule": rule, "message": message}])[0]["message"] == message
+
+
+@pytest.mark.pbir
+@pytest.mark.parametrize("ci, severity", [
+    ({}, "warning"), ({"CI": "true"}, "error"), ({"GITHUB_ACTIONS": "true"}, "error"),
+])
+def test_given_a_contract_that_cant_apply_should_be_a_finding_that_fails_under_ci(monkeypatch, ci, severity):
+    for name in ("CI", "GITHUB_ACTIONS", "TF_BUILD"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in ci.items():
+        monkeypatch.setenv(name, value)
+
+    finding = unapplied_finding("two local reports are named 'Sales'")
+
+    assert (finding["rule"], finding["severity"], finding["source"]) == ("CONTRACT.unapplied", severity, "contract")
+    assert finding["message"] == "slicer contract not applied: two local reports are named 'Sales'"

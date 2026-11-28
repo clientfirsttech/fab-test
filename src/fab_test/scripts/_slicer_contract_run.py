@@ -5,10 +5,13 @@ carries `engine: fab-test` rules (and any `--contract FILE`) is read and its
 calendar values resolved for `--as-of` (default: today), so a bad contract is
 one exit-2 message rather than a failure mid-run. A report pairs with the
 contract whose `fabTestReport` equals its `.platform` logicalId; an explicit
-`--contract` applies to every report in the run, which is meant for a single
-report target (a deployed report exported for `--workspace` has no logicalId
-to pair on). The paired rules are appended to that report's own copy of the
-PBIR ruleset, and a summary goes into its envelope.
+`--contract` applies to every report in the run. A deployed report exported
+for `--workspace` carries a zeroed logicalId (Fabric's getDefinition), so it
+pairs by display name with the contract of the local report of that name
+(Service Mode Parity decision 2). When that can't decide, the contract is not
+applied and the run says so as a finding, never silently (decision 1). The
+paired rules are appended to that report's own copy of the PBIR ruleset, and a
+summary goes into its envelope.
 """
 
 from __future__ import annotations
@@ -35,6 +38,7 @@ from ._tests_dir import add_tests_dir_flag, search_roots
 _ANALYZERS = ("pbir", "all", "local")
 AS_OF_HELP = "Date calendar-driven slicer defaults resolve against [default: today]"
 CONTRACT_SUFFIX = ".odcs.yaml"
+UNASSIGNED_LOGICAL_ID = "00000000-0000-0000-0000-000000000000"  # what getDefinition exports
 CONTRACT_FILE_HELP = (f"Slicer contract to use instead of the *{CONTRACT_SUFFIX} that pairs with each report "
                       "by its logicalId")
 
@@ -66,11 +70,13 @@ def prepare_contracts(args: argparse.Namespace) -> int | None:
     if args.analyzer not in _ANALYZERS and not explaining:
         return None
     as_of = getattr(args, "as_of", None) or today()
+    args.contracts_by_name, args.contracts_applied = {}, set()
     try:
         if getattr(args, "contract", None):
             args.explicit_contract = _resolve(Path(args.contract), as_of)
         for path in _contract_files(args):
             _pair(args.slicer_contracts, _resolve(path, as_of))
+        args.contracts_by_name = _by_display_name(args)
     except (ContractError, CalendarError) as exc:
         print(f"  ✗ fab-test: {exc}", file=sys.stderr)
         if getattr(args, "artifact", None):  # a broken contract for another report still stops the run
@@ -88,9 +94,31 @@ def _pair(paired: dict[str, ResolvedContract], contract: ResolvedContract) -> No
     paired[contract.report_logical_id] = contract
 
 
+def _excluded(args: argparse.Namespace) -> list[Path]:
+    return [Path(args.output_dir)] if getattr(args, "output_dir", None) else []
+
+
 def _contract_files(args: argparse.Namespace) -> list[Path]:
-    excluded = [Path(args.output_dir)] if getattr(args, "output_dir", None) else []
-    return contract_files(search_roots(args), excluded)
+    return contract_files(search_roots(args), _excluded(args))
+
+
+def _by_display_name(args: argparse.Namespace) -> dict[str, list[ResolvedContract]]:
+    """Each paired contract under its local report's display name, folded for case, for a deployed report.
+
+    Exports under --output-dir are not local reports, so they are never read here.
+    """
+    if not args.slicer_contracts:
+        return {}
+    named: dict[str, list[ResolvedContract]] = {}
+    reports = {platform.parent.resolve() for root in search_roots(args)
+               for platform in find_files_by_suffix(root, ".platform", excluded_paths=_excluded(args))
+               if platform.parent.name.endswith(".Report")}
+    for report in sorted(reports):
+        contract = args.slicer_contracts.get(report_logical_id(report))
+        found = named.setdefault(report_display_name(report).casefold(), [])
+        if contract is not None and contract not in found:
+            found.append(contract)
+    return {name: found for name, found in named.items() if found}
 
 
 def contract_files(roots: Path | list[Path], excluded: list[Path] | None = None) -> list[Path]:
@@ -134,20 +162,72 @@ def _resolve(path: Path, as_of: datetime.date) -> ResolvedContract:
                             contract.navigators)
 
 
-def report_logical_id(report: Path) -> str | None:
+def _platform(report: Path) -> dict[str, Any]:
     try:
-        return json.loads((report / ".platform").read_text(encoding="utf-8-sig"))["config"]["logicalId"]
-    except (OSError, ValueError, KeyError, TypeError):
+        document = json.loads((report / ".platform").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+    return document if isinstance(document, dict) else {}
+
+
+def report_logical_id(report: Path) -> str | None:
+    """The report's logicalId, or None when it has none or only the zeroed one an export carries."""
+    try:
+        logical_id = _platform(report)["config"]["logicalId"]
+    except (KeyError, TypeError):
         return None
+    if not isinstance(logical_id, str) or logical_id in ("", UNASSIGNED_LOGICAL_ID):
+        return None
+    return logical_id
+
+
+def report_display_name(report: Path) -> str:
+    """`.platform`'s displayName, else the folder's name without `.Report`."""
+    metadata = _platform(report).get("metadata")
+    name = metadata.get("displayName") if isinstance(metadata, dict) else None
+    return name if isinstance(name, str) and name else report.name.removesuffix(".Report")
+
+
+def contract_for(report: Path, args: argparse.Namespace) -> tuple[ResolvedContract | None, str]:
+    """(the contract ``report`` pairs with, or None; why one exists for it but can't apply, or "")."""
+    explicit = getattr(args, "explicit_contract", None)
+    if explicit is not None:
+        return explicit, ""
+    logical_id = report_logical_id(report)
+    if logical_id:
+        return getattr(args, "slicer_contracts", {}).get(logical_id), ""
+    name = report_display_name(report)
+    matches = getattr(args, "contracts_by_name", {}).get(name.casefold(), [])
+    if len(matches) > 1:
+        files = ", ".join(str(c.path) for c in matches)
+        return None, (f"{len(matches)} local reports named '{name}' have slicer contracts ({files}), and a report "
+                      "without a logicalId pairs by display name; rename one, or pass --contract FILE")
+    return (matches[0] if matches else None), ""
+
+
+def unused_contract_notices(args: argparse.Namespace) -> list[str]:
+    """One line per contract no report in this run paired with, for a run over every report.
+
+    A run narrowed to one report (`--artifact`, a target, `--contract`) leaves the rest unused on purpose.
+    """
+    if any(getattr(args, flag, None) for flag in ("artifact", "resolved_target", "explicit_contract")):
+        return []
+    applied = getattr(args, "contracts_applied", set())
+    return [f"  ⚠ fab-test pbir: slicer contract {c.path} paired with no report in this run "
+            f"(fabTestReport {c.report_logical_id})"
+            for c in getattr(args, "slicer_contracts", {}).values() if c.path not in applied]
 
 
 def apply_slicer_contract(report: Path, args: argparse.Namespace, output_dir: Path,
-                          rules_path: Path) -> tuple[Path, Path | None]:
-    """(rules file, contract summary file) for ``report``: unchanged when no contract pairs with it."""
-    contract = getattr(args, "explicit_contract", None) or getattr(args, "slicer_contracts", {}).get(
-        report_logical_id(report))
+                          rules_path: Path) -> tuple[Path, Path | None, str]:
+    """(rules file, contract summary file, why a contract couldn't apply) for ``report``.
+
+    The rules file is unchanged and the summary None when no contract pairs with it.
+    """
+    contract, unapplied = contract_for(report, args)
     if contract is None:
-        return rules_path, None
+        return rules_path, None, unapplied
+    getattr(args, "contracts_applied", set()).add(contract.path)
     folder = output_dir / "pbir" / results_stem(report)
     folder.mkdir(parents=True, exist_ok=True)
     ruleset = json.loads(rules_path.read_text(encoding="utf-8-sig"))
@@ -159,7 +239,7 @@ def apply_slicer_contract(report: Path, args: argparse.Namespace, output_dir: Pa
     resolved.write_text(json.dumps(ruleset, indent=2), encoding="utf-8")
     summary = folder / "_contract.json"
     summary.write_text(json.dumps(_summary(contract, bookmarks), indent=2, default=str), encoding="utf-8")
-    return resolved, summary
+    return resolved, summary, ""
 
 
 def _summary(contract: ResolvedContract, bookmarks: dict[str, str]) -> dict[str, Any]:
