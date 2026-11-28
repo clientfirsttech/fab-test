@@ -17,6 +17,7 @@ from fab_test.scripts._pbir_rule_sources import (
     source_of,
     tag_sources,
     unapplied_finding,
+    unpaired_reason,
 )
 
 LOGICAL_ID = "b3cba6e7-ddfc-4bcd-b4b1-5f2a3d5297fc"
@@ -141,3 +142,30 @@ def test_given_a_contract_that_cant_apply_should_be_a_finding_that_fails_under_c
 
     assert (finding["rule"], finding["severity"], finding["source"]) == ("CONTRACT.unapplied", severity, "contract")
     assert finding["message"] == "slicer contract not applied: two local reports are named 'Sales'"
+
+
+@pytest.mark.pbir
+def test_given_a_contract_that_couldnt_apply_should_say_that_not_that_none_exists(tmp_path):
+    report = _report(tmp_path, logical_id="00000000-0000-0000-0000-000000000000")
+
+    line = contract_line(report, None, "2 local reports are named 'Sales'")
+
+    assert line == "📜 Slicer contract: none (not applied: 2 local reports are named 'Sales')"
+    assert unpaired_reason(report, "x") == "not applied: x"
+
+
+@pytest.mark.pbir
+def test_given_an_unpaired_report_with_a_contract_finding_should_count_it():
+    findings = [{"rule": "SHOW_VISUAL_HEADER"}, {"rule": "CONTRACT.unapplied"}]
+
+    assert count_line(findings, paired=False) == "1 from the PBIR rules, 1 from the slicer contract"
+
+
+@pytest.mark.pbir
+@pytest.mark.parametrize("value", ["false", "0", "", "No"])
+def test_given_a_ci_variable_that_is_off_should_stay_a_warning(monkeypatch, value):
+    for name in ("CI", "GITHUB_ACTIONS", "TF_BUILD"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("CI", value)
+
+    assert unapplied_finding("x")["severity"] == "warning"

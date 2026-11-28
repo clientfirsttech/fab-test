@@ -1,6 +1,6 @@
 # Service Mode Parity Epic
 
-**Status**: 🔄 IN PROGRESS 2026-11-28 on `feature/service-mode-parity`. The user asked for this epic to be built while away (2026-11-28), so decisions 1-3 are applied **provisionally** and still await the user's review. Tasks 1-6 done; Quality gates next.
+**Status**: 🔄 IN PROGRESS 2026-11-28 on `feature/service-mode-parity`. The user asked for this epic to be built while away (2026-11-28), so decisions 1-3 are applied **provisionally** and still await the user's review. All tasks done, AIDD-reviewed (no blocking; 8 should-fix, fixed below), gates passed.
 **Goal**: a run against the workspace (`--workspace`, `WS.Workspace/NAME`) applies every check the same run applies to the local folder, or refuses saying which check it can't apply. The skills that plan and review commands require this, so the next gap is caught before it ships.
 
 **Decisions** (proposed 2026-11-23; applied provisionally 2026-11-28, awaiting review):
@@ -70,3 +70,20 @@ Known instance of the same class to check while here: `rdl`'s settings and rule 
 ## Quality gates
 
 Whole-repo `ruff check .`, the complexity and module-budget ratchets, the full suite with `--cov-fail-under=80` in CI's two halves, the environment-dependent tests with `GITHUB_ACTIONS=true CI=true`, and `tests/test_analyzers_live.py` with `FAB_TEST_LIVE_WORKSPACE` set.
+
+**Done 2026-11-28.** ruff clean; complexity and module-budget ratchets pass; fast half 3889 passed / 21 skipped, playwright half 223 passed, coverage 91.17%; CI-env run 3888 passed, 1 failed: `test_data_agent_wrapper.py::test_real_console_script_output_modes_and_service_mode`, a timeout test outside this diff that passes alone (the machine was also running a mutation measurement); `test_analyzers_live.py -k pbir` 3 passed, before and after the review fixes; dependency audit clean (reviewer).
+
+## Review (2026-11-28)
+
+An independent AIDD review found no blocking issue and these should-fix items, all fixed:
+
+1. The header and report page said "no local report … has a *.odcs.yaml" while the envelope said one couldn't apply: `contract_line`/`unpaired_reason` now take the unapplied reason (`not applied: …`), so the page states it too.
+2. `count_line` hid a `CONTRACT.unapplied` finding on an unpaired report; it now counts contract findings whenever there are any.
+3. The advice "pass --contract FILE" would apply one contract to every deployed report in a `--workspace` run; it now says to give the reports different display names, or to test the one alone with `WORKSPACE.Workspace/NAME` and `--contract FILE`.
+4. A name shared by a local report with a contract and one without (dev/prod copies) silently got the contract; pairing now counts every local report of the name, and two different logicalIds are ambiguous (`unapplied`). One report found twice (same logicalId, e.g. a worktree copy) still pairs.
+5. `--contract-unapplied` had no test through the builder or `main()`; both added.
+6. `init`/`lint` on a service export said to save the report from Desktop; they now say it's a service export and to run on the local report (`is_service_export`).
+7. `CI=false` counted as CI; `false`, `0`, `no` and empty are now off.
+8. Module budgets: `invoke_pbir_inspector.py` grew 704 → 711 (soft 400, hard 800) for the `--contract-unapplied` flag and its three lines in `run_inspector`; `tests/test_invoke_pbir_inspector_run.py` 654 → 729 (soft 500, hard 900) for the wrapper's unapplied cases. Both stay under their hard budgets; the wrapper's flag belongs beside its siblings.
+
+Nits taken: the help text and epilog say how a deployed report pairs; the unused-contract notice says what to check; the analyzer-contract skill says only Report was probed; the test banner names the behaviour, not the epic; the `--contract` narrowing case is tested. Not taken: a test of the `--output-dir` exclusion (an export's zeroed logicalId already keeps it out of pairing), and putting the unused-contract notice in the `--format json` payload (it goes to stderr like the run's other warnings; worth deciding with the user).

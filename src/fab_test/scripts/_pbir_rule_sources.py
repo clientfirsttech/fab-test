@@ -44,16 +44,18 @@ def found(message: str) -> str:
     return message
 
 
-def contract_line(report: Path, contract_summary: Path | None) -> str:
+def contract_line(report: Path, contract_summary: Path | None, unapplied: str = "") -> str:
     """The run header's line: which contract paired with ``report``, or why none did."""
     if contract_summary is not None:
         name, checks = describe(json.loads(contract_summary.read_text(encoding="utf-8")))
         return f"📜 Slicer contract: {name} ({checks})"
-    return f"📜 Slicer contract: none ({unpaired_reason(report)})"
+    return f"📜 Slicer contract: none ({unpaired_reason(report, unapplied)})"
 
 
-def unpaired_reason(report: Path) -> str:
-    """Why no contract paired with ``report``."""
+def unpaired_reason(report: Path, unapplied: str = "") -> str:
+    """Why no contract paired with ``report``: the reason one couldn't apply, when there is one."""
+    if unapplied:
+        return f"not applied: {unapplied}"
     logical_id = report_logical_id(report)
     if not logical_id:
         return (f"the report has no logicalId, so it pairs by display name: no local report named "
@@ -61,10 +63,15 @@ def unpaired_reason(report: Path) -> str:
     return f"no *.odcs.yaml under --artifact-dir or fab-tests/ has fabTestReport {logical_id}; only the PBIR rules run"
 
 
+def _set(value: str | None) -> bool:
+    """A CI variable that is on: `CI=false` and `CI=0` are not CI."""
+    return (value or "").strip().lower() not in ("", "0", "false", "no")
+
+
 def unapplied_finding(reason: str) -> dict[str, Any]:
     """A contract that exists for a report but couldn't apply: a warning, and an error under CI (Service Mode
     Parity decision 1), so a pipeline never goes green on checks it skipped."""
-    severity = "error" if any(os.environ.get(name) for name in _CI_VARIABLES) else "warning"
+    severity = "error" if any(_set(os.environ.get(name)) for name in _CI_VARIABLES) else "warning"
     return {"rule": UNAPPLIED_RULE, "severity": severity, "object": "slicer contract", "source": CONTRACT,
             "message": f"slicer contract not applied: {reason}"}
 
@@ -131,4 +138,4 @@ def count_line(findings: list[dict[str, Any]], paired: bool) -> str:
     """How many findings came from each rule set; the contract's count shows even at 0, so a pass is visible."""
     from_contract = sum(source_of(f.get("rule", "")) == CONTRACT for f in findings)
     line = f"{len(findings) - from_contract} from the PBIR rules"
-    return f"{line}, {from_contract} from the slicer contract" if paired else line
+    return f"{line}, {from_contract} from the slicer contract" if paired or from_contract else line

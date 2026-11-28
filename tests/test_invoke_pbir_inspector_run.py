@@ -715,3 +715,14 @@ def test_given_the_tool_never_ran_should_stay_an_error_with_an_unapplied_contrac
 
     run_inspector(Args())
     assert json.loads(output.read_text(encoding="utf-8"))["status"] == "error"
+
+
+def test_given_the_contract_unapplied_flag_should_reach_the_run(monkeypatch, tmp_path: Path):
+    seen = {}
+    monkeypatch.setattr(invoke_pbir_inspector, "run_inspector", lambda args: seen.setdefault("args", args) and 0)
+    monkeypatch.setattr(sys, "argv", ["invoke_pbir_inspector", "--artifact-path", "a", "--rules-path", "r",
+                                      "--inspector-path", "i", "--contract-unapplied", "two named Sales"])
+
+    main()
+
+    assert seen["args"].contract_unapplied == "two named Sales"

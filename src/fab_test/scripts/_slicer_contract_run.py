@@ -40,7 +40,7 @@ AS_OF_HELP = "Date calendar-driven slicer defaults resolve against [default: tod
 CONTRACT_SUFFIX = ".odcs.yaml"
 UNASSIGNED_LOGICAL_ID = "00000000-0000-0000-0000-000000000000"  # what getDefinition exports
 CONTRACT_FILE_HELP = (f"Slicer contract to use instead of the *{CONTRACT_SUFFIX} that pairs with each report "
-                      "by its logicalId")
+                      "by its logicalId (a deployed report: by the display name of the local report that has it)")
 
 
 @dataclass(frozen=True)
@@ -54,7 +54,8 @@ class ResolvedContract:
 
 def add_contract_flags(parser: argparse.ArgumentParser) -> None:
     parser.epilog = ("Slicer defaults: a report pairs with the *.odcs.yaml naming its logicalId, in fab-tests/pbir/ "
-                     "or under --artifact-dir. Build one with `fab-test pbir contract init TARGET`, check it with "
+                     "or under --artifact-dir; a deployed report (--workspace) pairs by display name through the "
+                     "local report. Build one with `fab-test pbir contract init TARGET`, check it with "
                      "`fab-test pbir contract lint TARGET`.")
     add_tests_dir_flag(parser)
     parser.add_argument("--contract", default=None, metavar="FILE", help=CONTRACT_FILE_HELP)
@@ -102,23 +103,24 @@ def _contract_files(args: argparse.Namespace) -> list[Path]:
     return contract_files(search_roots(args), _excluded(args))
 
 
-def _by_display_name(args: argparse.Namespace) -> dict[str, list[ResolvedContract]]:
-    """Each paired contract under its local report's display name, folded for case, for a deployed report.
+def _by_display_name(args: argparse.Namespace) -> dict[str, dict[str, list[Path]]]:
+    """{display name, folded for case: {local logicalId: its report folders}}, for names a contract pairs with.
 
-    Exports under --output-dir are not local reports, so they are never read here.
+    Every local report of the name is kept, with or without a contract, so a deployed report whose name two
+    local reports share is never given one of their contracts by guess. Exports under --output-dir are not
+    local reports, so they are never read here.
     """
     if not args.slicer_contracts:
         return {}
-    named: dict[str, list[ResolvedContract]] = {}
+    named: dict[str, dict[str, list[Path]]] = {}
     reports = {platform.parent.resolve() for root in search_roots(args)
                for platform in find_files_by_suffix(root, ".platform", excluded_paths=_excluded(args))
                if platform.parent.name.endswith(".Report")}
     for report in sorted(reports):
-        contract = args.slicer_contracts.get(report_logical_id(report))
-        found = named.setdefault(report_display_name(report).casefold(), [])
-        if contract is not None and contract not in found:
-            found.append(contract)
-    return {name: found for name, found in named.items() if found}
+        logical_id = report_logical_id(report)
+        if logical_id:
+            named.setdefault(report_display_name(report).casefold(), {}).setdefault(logical_id, []).append(report)
+    return {name: ids for name, ids in named.items() if any(i in args.slicer_contracts for i in ids)}
 
 
 def contract_files(roots: Path | list[Path], excluded: list[Path] | None = None) -> list[Path]:
@@ -181,6 +183,12 @@ def report_logical_id(report: Path) -> str | None:
     return logical_id
 
 
+def is_service_export(report: Path) -> bool:
+    """True for a report exported from the service: its `.platform` carries the zeroed logicalId."""
+    config = _platform(report).get("config")
+    return isinstance(config, dict) and config.get("logicalId") == UNASSIGNED_LOGICAL_ID
+
+
 def report_display_name(report: Path) -> str:
     """`.platform`'s displayName, else the folder's name without `.Report`."""
     metadata = _platform(report).get("metadata")
@@ -197,12 +205,14 @@ def contract_for(report: Path, args: argparse.Namespace) -> tuple[ResolvedContra
     if logical_id:
         return getattr(args, "slicer_contracts", {}).get(logical_id), ""
     name = report_display_name(report)
-    matches = getattr(args, "contracts_by_name", {}).get(name.casefold(), [])
-    if len(matches) > 1:
-        files = ", ".join(str(c.path) for c in matches)
-        return None, (f"{len(matches)} local reports named '{name}' have slicer contracts ({files}), and a report "
-                      "without a logicalId pairs by display name; rename one, or pass --contract FILE")
-    return (matches[0] if matches else None), ""
+    local = getattr(args, "contracts_by_name", {}).get(name.casefold(), {})
+    if len(local) > 1:
+        folders = ", ".join(str(folder) for folders in local.values() for folder in folders)
+        return None, (f"{len(local)} local reports are named '{name}' ({folders}), so this deployed report, "
+                      "which pairs by display name, can't be told apart; give them different display names, or "
+                      f"test this one alone with WORKSPACE.Workspace/{name} and --contract FILE")
+    logical_id = next(iter(local), None)
+    return getattr(args, "slicer_contracts", {}).get(logical_id) if logical_id else None, ""
 
 
 def unused_contract_notices(args: argparse.Namespace) -> list[str]:
@@ -213,8 +223,9 @@ def unused_contract_notices(args: argparse.Namespace) -> list[str]:
     if any(getattr(args, flag, None) for flag in ("artifact", "resolved_target", "explicit_contract")):
         return []
     applied = getattr(args, "contracts_applied", set())
-    return [f"  ⚠ fab-test pbir: slicer contract {c.path} paired with no report in this run "
-            f"(fabTestReport {c.report_logical_id})"
+    return [f"  ⚠ fab-test pbir: slicer contract {c.path} paired with no report in this run: no report tested "
+            f"has logicalId {c.report_logical_id} (fabTestReport), nor, against the workspace, the display name of "
+            "the local report that has it; check fabTestReport, or that the report is deployed"
             for c in getattr(args, "slicer_contracts", {}).values() if c.path not in applied]
 
 

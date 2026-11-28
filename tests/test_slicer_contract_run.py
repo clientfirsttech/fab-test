@@ -135,8 +135,8 @@ def test_given_a_broken_contract_for_another_report_should_say_every_contract_is
             "including ones for reports --artifact doesn't select") in capsys.readouterr().err
 
 
-# Service Mode Parity: getDefinition exports `.platform` with a zeroed logicalId, so a deployed
-# report pairs with the contract of the local report carrying its display name (decision 2).
+# Deployed reports pair by display name: getDefinition exports `.platform` with a zeroed logicalId,
+# so a deployed report pairs with the contract of the local report carrying its display name.
 UNASSIGNED = "00000000-0000-0000-0000-000000000000"
 
 
@@ -190,7 +190,7 @@ def test_given_a_local_report_with_no_contract_should_not_pair_by_its_name(tmp_p
 
 
 @pytest.mark.pbir
-def test_given_two_local_reports_with_contracts_and_one_name_should_say_the_contract_cant_apply(tmp_path):
+def test_given_two_local_reports_with_contracts_and_one_name_should_say_which_and_what_to_do(tmp_path):
     other = "11111111-2222-3333-4444-555555555555"
     _named_report(tmp_path / "repo" / "a", "Sales", LOGICAL_ID)
     _named_report(tmp_path / "repo" / "b", "Sales", other)
@@ -203,7 +203,9 @@ def test_given_two_local_reports_with_contracts_and_one_name_should_say_the_cont
     rules, summary, unapplied = apply_slicer_contract(_exported(tmp_path), args, tmp_path / "out", base)
 
     assert (rules, summary) == (base, None)
-    assert "a.odcs.yaml" in unapplied and "b.odcs.yaml" in unapplied and "--contract" in unapplied
+    assert unapplied.startswith("2 local reports are named 'Sales' (")
+    assert str((tmp_path / "repo" / "a" / "Sales.Report").resolve()) in unapplied
+    assert "WORKSPACE.Workspace/Sales and --contract FILE" in unapplied
 
 
 @pytest.mark.pbir
@@ -222,10 +224,10 @@ def test_given_a_whole_run_should_name_each_contract_no_report_used_once(tmp_pat
 
 
 @pytest.mark.pbir
-@pytest.mark.parametrize("narrowing", [{"artifact": "Sales"}, {"resolved_target": object()}])
+@pytest.mark.parametrize("narrowing", [{"artifact": "Sales"}, {"resolved_target": object()}, {"contract": "x"}])
 def test_given_a_run_narrowed_to_one_report_should_not_name_unused_contracts(tmp_path, narrowing):
-    _write(tmp_path / "Gone.Report.odcs.yaml", _contract())
-    args = _args(tmp_path, **narrowing)
+    gone = _write(tmp_path / "Gone.Report.odcs.yaml", _contract())
+    args = _args(tmp_path, **{k: str(gone) if k == "contract" else v for k, v in narrowing.items()})
     prepare_contracts(args)
 
     assert unused_contract_notices(args) == []
@@ -248,3 +250,48 @@ def test_given_a_pbir_run_should_print_each_unused_contract_once(tmp_path, monke
 
     printed = capsys.readouterr()
     assert (printed.out + printed.err).count("Gone.Report.odcs.yaml paired with no report in this run") == 1
+
+
+@pytest.mark.pbir
+def test_given_a_second_local_report_of_the_name_without_a_contract_should_not_guess(tmp_path):
+    """dev/ has the contract, prod/ doesn't: the deployed one may be prod's, so it must not get dev's checks."""
+    _named_report(tmp_path / "repo" / "dev", "Sales", LOGICAL_ID)
+    _named_report(tmp_path / "repo" / "prod", "Sales", "11111111-2222-3333-4444-555555555555")
+    _write(tmp_path / "repo" / "Sales.Report.odcs.yaml", _contract())
+    args = _args(tmp_path / "repo", output_dir=str(tmp_path / "out"))
+    prepare_contracts(args)
+    base = _base_rules(tmp_path)
+
+    rules, summary, unapplied = apply_slicer_contract(_exported(tmp_path), args, tmp_path / "out", base)
+
+    assert (rules, summary) == (base, None) and unapplied.startswith("2 local reports are named 'Sales'")
+
+
+@pytest.mark.pbir
+def test_given_one_report_in_two_folders_should_pair_once(tmp_path):
+    """The same report (one logicalId) found twice, as in a worktree copy, is not ambiguous."""
+    _named_report(tmp_path / "repo", "Sales", LOGICAL_ID)
+    _named_report(tmp_path / "repo" / "copy", "Sales", LOGICAL_ID)
+    _write(tmp_path / "repo" / "Sales.Report.odcs.yaml", _contract())
+    args = _args(tmp_path / "repo", output_dir=str(tmp_path / "out"))
+    prepare_contracts(args)
+
+    _rules, summary, unapplied = apply_slicer_contract(_exported(tmp_path), args, tmp_path / "out",
+                                                       _base_rules(tmp_path))
+
+    assert summary is not None and unapplied == ""
+
+
+@pytest.mark.pbir
+def test_given_an_ambiguous_name_should_pass_the_reason_to_the_wrapper(tmp_path):
+    from fab_test.scripts._command_builders import build_pbir_command
+
+    _named_report(tmp_path / "repo" / "a", "Sales", LOGICAL_ID)
+    _named_report(tmp_path / "repo" / "b", "Sales", "11111111-2222-3333-4444-555555555555")
+    _write(tmp_path / "repo" / "a.odcs.yaml", _contract())
+    args = _args(tmp_path / "repo", output_dir=str(tmp_path / "out"), file_config={})
+    prepare_contracts(args)
+
+    command = build_pbir_command(_exported(tmp_path), args, tmp_path / "out")
+
+    assert command[command.index("--contract-unapplied") + 1].startswith("2 local reports are named 'Sales'")

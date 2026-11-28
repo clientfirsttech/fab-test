@@ -83,6 +83,18 @@ def test_given_a_commented_contract_should_refuse_before_the_first_question(tmp_
 
 
 @pytest.mark.pbir
+def test_given_a_service_export_should_refuse_naming_the_local_report_instead(tmp_path, capsys, monkeypatch):
+    report = _bed(tmp_path)
+    platform = json.loads((report / ".platform").read_text(encoding="utf-8"))
+    platform["config"]["logicalId"] = "00000000-0000-0000-0000-000000000000"
+    (report / ".platform").write_text(json.dumps(platform), encoding="utf-8")
+
+    code, _out, err = _on_a_terminal(report, capsys, monkeypatch)
+
+    assert code == 2 and "is a service export" in err and "run this on the local report" in err
+
+
+@pytest.mark.pbir
 def test_given_a_report_without_a_logical_id_should_refuse_before_the_first_question(tmp_path, capsys, monkeypatch):
     report = _bed(tmp_path)
     (report / ".platform").unlink()

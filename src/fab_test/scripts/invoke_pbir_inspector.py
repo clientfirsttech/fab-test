@@ -572,8 +572,9 @@ def run_inspector(args: argparse.Namespace) -> int:
 
     level = _verbosity()
     contract_summary = Path(args.contract_summary) if getattr(args, "contract_summary", None) else None
+    unapplied = getattr(args, "contract_unapplied", None) or ""
     _log_run_header(level, artifact_stem, artifact_path, rules_path, inspector_path, output_path, native_out,
-                    contract=contract_line(artifact_path, contract_summary))
+                    contract=contract_line(artifact_path, contract_summary, unapplied))
 
     # Ensure output directories exist before invoking the tool.
     native_out.parent.mkdir(parents=True, exist_ok=True)
@@ -617,7 +618,6 @@ def run_inspector(args: argparse.Namespace) -> int:
         mark_contract_ruleset(native_html_out)
 
     outcome = _classify_inspector_result(findings, proc.returncode, has_output=bool(raw_findings))
-    unapplied = getattr(args, "contract_unapplied", None)
     if unapplied and outcome["status"] != "error":  # a tool that never ran stays the error it is
         findings.append(unapplied_finding(unapplied))
         outcome = _classify_inspector_result(findings, proc.returncode)
@@ -636,7 +636,7 @@ def run_inspector(args: argparse.Namespace) -> int:
         native_html_out=native_html_out,
         contract_summary=contract_summary,
         report_page=emit_html,
-        unpaired="" if contract_summary is not None else unpaired_reason(artifact_path),
+        unpaired="" if contract_summary is not None else unpaired_reason(artifact_path, unapplied),
     )
     _log_inspector_outcome(outcome, findings, env, level, paired=contract_summary is not None)
 
