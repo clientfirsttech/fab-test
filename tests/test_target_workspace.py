@@ -161,14 +161,16 @@ def test_no_conflict_when_only_one_source_names_a_workspace():
 
 @pytest.mark.fab_test
 def test_workspace_is_a_valid_config_key():
-    """`workspace:` in fab-test.yml resolves through the existing precedence chain."""
+    """`workspace:` in fab-test.yml resolves through the existing precedence chain; a typo of it doesn't."""
     validate_config({"workspace": "Sales Dev"})
+    with pytest.raises(ConfigError, match="unknown config key 'workpsace'"):
+        validate_config({"workpsace": "Sales Dev"})
 
 
 @pytest.mark.fab_test
 def test_workspace_config_key_must_be_a_string():
     """A GUID typed without quotes should fail loudly, not resolve strangely."""
-    with pytest.raises(ConfigError):
+    with pytest.raises(ConfigError, match="'workspace' must be of type str, got int"):
         validate_config({"workspace": 12345})
 
 

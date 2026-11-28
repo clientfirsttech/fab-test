@@ -80,8 +80,11 @@ def test_missing_icon_file_leaves_the_report_unchanged(tmp_path):
 @pytest.mark.pbir
 def test_missing_report_file_does_not_raise(tmp_path):
     inspector_path = _write_icon(tmp_path)
+    missing = tmp_path / "does-not-exist.html"
 
-    fix_favicon_link(tmp_path / "does-not-exist.html", inspector_path)
+    fix_favicon_link(missing, inspector_path)
+
+    assert not missing.exists()  # nothing raised, and no report invented
 
 
 @pytest.mark.pbir

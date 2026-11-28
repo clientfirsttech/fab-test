@@ -93,6 +93,8 @@ A short skill for writing and reviewing pytest tests here, used by `aidd-tdd` an
 
 Use the ratchets' first counts to fix the worst files outside PBIR, starting with the 18 tests with no assertion and the `is not None`-only tests.
 
+**Done 2026-11-28.** All 15 tests with no assertion and the 3 whose only check was `is not None` now assert something that fails on a wrong answer: each "accepts" config test is paired with the near-miss it must reject (a typo'd key, the wrong type, the wrong case), with the reason matched, and their sibling `pytest.raises` gained `match=`; each "missing file doesn't raise" test checks no report was invented. Weak assertions 213 → 192. Two gaps found and left for a fix: `validate_config` accepts `format: xml` and an RDL overlay severity of `"loud"`.
+
 ---
 
 ## Quality Gates

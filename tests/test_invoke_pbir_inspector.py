@@ -429,8 +429,11 @@ class TestClearStaleScreenshotFolder:
     def test_missing_folder_does_not_raise(self, tmp_path: Path):
         native_out = tmp_path / "native.json"
         native_out.mkdir()
+        (native_out / "keep.json").write_text("{}", encoding="utf-8")
 
         invoke_pbir_inspector._clear_stale_screenshot_folder(native_out)  # no exception
+
+        assert [p.name for p in native_out.iterdir()] == ["keep.json"]  # and nothing else touched
 
     @mock.patch("fab_test.scripts.invoke_pbir_inspector.subprocess.run")
     def test_run_inspector_clears_a_stale_screenshot_folder_before_invoking(

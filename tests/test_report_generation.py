@@ -210,16 +210,18 @@ def test_a_single_analyzer_run_writes_no_index(artifact_tree):
 
 @pytest.mark.fab_test
 def test_report_is_a_valid_config_key():
-    from fab_test.scripts._config import validate_config
+    from fab_test.scripts._config import ConfigError, validate_config
 
     validate_config({"report": True})
+    with pytest.raises(ConfigError, match="unknown config key 'reprot'"):
+        validate_config({"reprot": True})
 
 
 @pytest.mark.fab_test
 def test_report_config_key_must_be_a_boolean():
     from fab_test.scripts._config import ConfigError, validate_config
 
-    with pytest.raises(ConfigError):
+    with pytest.raises(ConfigError, match="'report' must be of type bool, got str"):
         validate_config({"report": "yes"})
 
 
