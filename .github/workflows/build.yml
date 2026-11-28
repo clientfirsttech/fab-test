@@ -80,6 +80,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the branch-coverage report diffs against the PR's base branch
 
       - uses: actions/setup-python@v5
         with:
@@ -106,10 +108,26 @@ jobs:
       # Everything but playwright runs on every core; the playwright tests
       # render real reports and turn correct renders into failures under CPU
       # contention, so they run serially and append to the same coverage data.
+      #
+      # --cov-branch measures branches too (Test Quality epic): the floor then counts each
+      # branch not taken, and the report below lists the ones on this PR's changed lines.
+      # -rs lists every skip with its reason, so a check that quietly stopped running is visible.
       - name: Pytest
         run: |
-          pytest -q -n auto -m "not playwright" --cov
-          pytest -q -m playwright --cov --cov-append --cov-fail-under=80
+          pytest -q -rs -n auto -m "not playwright" --cov --cov-branch
+          pytest -q -rs -m playwright --cov --cov-branch --cov-append --cov-fail-under=80
+
+      # Not a gate yet: whether it should fail the build is decided after a week of reports.
+      - name: Coverage of changed lines (non-gating)
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          coverage json -q -o "$RUNNER_TEMP/coverage.json"
+          {
+            echo "### Coverage of this PR's changed lines (non-gating)"
+            python tools/changed_branch_coverage.py "$RUNNER_TEMP/coverage.json" --base "origin/$BASE_REF"
+          } >> "$GITHUB_STEP_SUMMARY" || true
 
   build:
     runs-on: ubuntu-latest

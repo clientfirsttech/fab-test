@@ -21,6 +21,7 @@ Constraints {
   (task reviews a diff that changes what a caller reads or answers: messages, errors, --help, prompts, init questions, explain or doctor output, the HTML report, or a skill an agent reads) => load aidd-polite-review; its findings join the review at aidd-review's levels (blocking, should-fix, nit)
   (task plans, adds, reviews, or changes code that makes an HTTP request, or wraps a tool that does) => load aidd-polite-http; plan with /polite-http plan, review with /polite-http review. Its findings join the review at aidd-review's levels
   (task involves code changes) => use aidd-tdd — write tests before implementation
+  (task writes, changes, or reviews a Python test) => load fab-test-pytest; it is what aidd-tdd's JavaScript-specific guidance defers to here
   (planning or executing an epic) => its last task is always "Quality gates" (whole-repo ruff, complexity and module-budget ratchets, coverage floor, CI-env run), per vision.md's Definition of Done; no task follows it
   All skills resolve to: .github/skills/<skill-name>/SKILL.md
   Epic files: tasks/<epic-name>-epic.md
@@ -33,9 +34,9 @@ Constraints {
 | help, list commands | `aidd-please` | List commands without modifying files |
 | plan, what's next, priorities | `aidd-please` | Review plan.md, suggest next steps |
 | discover, user journey, user story, feature | `aidd-product-manager`, `aidd-polite-review`, `aidd-please` | Interactive product discovery; `/polite-discover` turns a journey's rude steps into pain points |
-| task, create epic, plan task | `aidd-task-creator`, `aidd-please`, `aidd-tdd`, `aidd-python`, `aidd-command-grammar` | Plan + TDD execution; grammar rows when the epic adds or changes a command |
+| task, create epic, plan task | `aidd-task-creator`, `aidd-please`, `aidd-tdd`, `fab-test-pytest`, `aidd-python`, `aidd-command-grammar` | Plan + TDD execution; grammar rows when the epic adds or changes a command |
 | execute epic, run epic | `aidd-task-creator`, `aidd-please` | Execute a previously planned epic |
-| review, code review | `aidd-review`, `aidd-python`, `aidd-module-budgets`, `aidd-command-grammar`, `aidd-please` | Quality + security review; grammar when the diff adds or changes a command or flag |
+| review, code review | `aidd-review`, `aidd-python`, `fab-test-pytest`, `aidd-module-budgets`, `aidd-command-grammar`, `aidd-please` | Quality + security review; grammar when the diff adds or changes a command or flag |
 | churn, hotspots, refactoring candidates | `aidd-churn`, `aidd-please` | Hotspot ranking by LoC × churn × complexity |
 | fix bug, fix, aidd-fix | `aidd-fix`, `aidd-python`, `aidd-please` | Structured bug-fix workflow |
 | user test, test script | `aidd-user-testing`, `aidd-please` | Generate human/AI test scripts |
@@ -61,6 +62,7 @@ Constraints {
 | `aidd-analyzer-contract` | Minimum requirements for a new or changed analyzer: envelope, exit codes, report, telemetry, registration touch points |
 | `aidd-command-grammar` | One shape for commands that author test files: `<analyzer> <noun> <verb>`, shared flags, file placement, exit codes, output modes |
 | `aidd-polite-review` | How considerately a surface treats its three callers: Cooper's polite-software traits, excise, pain points for discovery |
+| `fab-test-pytest` | Writing and reviewing pytest tests that would fail on a wrong answer: near-misses, boundaries, reasons, mocks, skips |
 | `aidd-polite-http` | How code treats the services it calls: a class for every failure, `Retry-After` as a floor, one retry layer, one sentence for the caller |
 | `document` | Sync docs: README, QUICK-VALIDATION, fab-test skill |
 | `fab-test` | fab-test CLI reference — subcommands, flags, result locations |

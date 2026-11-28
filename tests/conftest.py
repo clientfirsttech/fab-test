@@ -11,6 +11,9 @@ import pytest
 from fab_test.scripts._analyzer_envelope import EnvelopeIdentity, build_envelope
 from fab_test.scripts._analyzer_report import AnalyzerReporter, _resolve_verbosity
 
+# Under FAB_TEST_REQUIRE_TOOLS=1 (live CI) a skip fails unless the runner can't run the test.
+from tests._skip_policy import pytest_runtest_makereport  # noqa: F401
+
 # pytest markers that belong to the analyzer contract tier.
 _ANALYZER_MARKERS = {"bpa", "pbir", "pql_test", "pql_lint", "rdl", "data_agent"}
 
