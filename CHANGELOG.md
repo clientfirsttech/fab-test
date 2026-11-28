@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-28
+
+- 🐛 - `pbir --workspace` Applies Slicer Contracts - Against the workspace, a report that broke its slicer contract passed: Fabric exports a deployed report with a zeroed `logicalId`, so no contract paired and nothing said so. A deployed report now pairs with the contract of the local report of the same display name, and gets the same findings the local run gives. When two local reports with contracts share that name, the run adds a `CONTRACT.unapplied` finding (a warning; an error under CI) instead of passing. A run over every report names each contract that paired with no report.
+- 📝 - AIDD Skills Ask About Every Run Mode - `aidd-analyzer-contract`, `aidd-command-grammar` and `aidd-review` now require each check, overlay and authored file to apply locally and against the workspace (or say it can't), and a live test that compares the two.
+
 ## 2026-11-22
 
 - 🐛 - `tests init` Review 3 Fixes - Replacing a conversation matches its follow-ups by position, so a hand-named one (the sample's `character-count-follow-up`) is replaced, not duplicated. A follow-up replaced on its own stays a follow-up. An `--answers` file may hold only `"remove"`. The AI eval agents can no longer read a `.env` (run Claude evals with `--agent-config ai-evals/agents/claude.agent-config.json`).

@@ -13,6 +13,7 @@ Criteria {
   Before beginning, read and respect the constraints in /aidd-please.
   This project is Python. Use /aidd-python for code quality and best practices; skip the JavaScript/TypeScript skills below unless the diff actually contains JS/TS.
   Use /aidd-command-grammar on any diff that adds or changes a command, verb, noun, or flag (the parser, `fab_test.py`'s dispatch, an `init` or `lint` module): report each unmet Constraint with its checklist row.
+  On a diff touching an analyzer, its wrapper, or a file a run reads (rules, overlays, contracts, suites): ask whether each run mode (the local folder, `local/NAME`, `WS.Workspace/NAME`, `--workspace`) applies the change, and whether a live test shows it (`tests/test_analyzers_live.py`, or a `*_live.py` a fabric-demo workflow runs). A check one mode skips without saying so is blocking (/aidd-analyzer-contract, Modes).
   Use /aidd-module-budgets on every diff: check the size of each file the diff touches, not only the size of the diff. A small diff on an oversized file is a finding.
   Use /aidd-javascript for JavaScript/TypeScript code quality and best practices.
   Use /aidd-tdd for test coverage and test quality assessment.

@@ -61,6 +61,7 @@ Constraints {
   Discovery reads fab-tests/ and --artifact-dir; an existing file is extended where it lives
   (the tests are part of the item's own definition, like T-TEST procedures) => they stay inside the folder
   Pair the file with its item by a stable identity recorded in the file (pbir: the report's logicalId), not by name alone
+  (the item is deployed: --workspace, WS.Workspace/NAME) => its export has no logicalId, so pair by display name through the local item that has it; a name two local items share => the file can't apply, which the run reports as a finding
   init appends new entries and keeps existing ids; changing or replacing one needs --force
 
   // init without a person
@@ -100,6 +101,7 @@ reviewCommand(diff) {
     check every Constraint |> report each unmet one with its checklist row and the fix
   (the deviation is already in known-gaps.md) => note it; it is a finding only if the diff extends it or copies it to a new command
   (the diff fixes a known gap) => require its entry removed from known-gaps.md
+  (the run reads the authored file) => ask what happens to it under --workspace and WS.Workspace/NAME, and which live test shows it
 }
 
 Commands {

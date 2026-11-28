@@ -1,6 +1,6 @@
 # Service Mode Parity Epic
 
-**Status**: 🔄 IN PROGRESS 2026-11-28 on `feature/service-mode-parity`. The user asked for this epic to be built while away (2026-11-28), so decisions 1-3 are applied **provisionally** and still await the user's review. Tasks 1-3 done.
+**Status**: 🔄 IN PROGRESS 2026-11-28 on `feature/service-mode-parity`. The user asked for this epic to be built while away (2026-11-28), so decisions 1-3 are applied **provisionally** and still await the user's review. Tasks 1-6 done; Quality gates next.
 **Goal**: a run against the workspace (`--workspace`, `WS.Workspace/NAME`) applies every check the same run applies to the local folder, or refuses saying which check it can't apply. The skills that plan and review commands require this, so the next gap is caught before it ships.
 
 **Decisions** (proposed 2026-11-23; applied provisionally 2026-11-28, awaiting review):
@@ -50,16 +50,22 @@ Known instance of the same class to check while here: `rdl`'s settings and rule 
 - Given its Proof section, should require the run through the real CLI with `--workspace`, not only alone, `all` and `local`, and a live integration test (`tests/test_analyzers_live.py` or a `*_live.py` file run by a `fabric-demo` workflow) comparing local and service findings.
 - Given `/analyzer-contract review`, should flag a check, overlay or pairing that only one mode applies.
 
+**Done 2026-11-28.** A `Modes` constraint group, the `--workspace` run and a live comparison test in Proof, the per-mode line in `addAnalyzer` step 3, a review rule, and a checklist row pointing at `_KNOWN_GAPS`.
+
 ## aidd-command-grammar: Pairing A Deployed Target
 
 **Requirements**:
 - Given its Files section, should say how an authored file pairs with a deployed item (decision 2), not only with a local folder.
 - Given `/command-grammar review` of a run that reads authored files, should ask what happens to each under `--workspace`.
 
+**Done 2026-11-28.** Files says a deployed item pairs by display name through the local item; `reviewCommand` asks what happens to each authored file under `--workspace` and which live test shows it.
+
 ## aidd-review: Mode Question
 
 **Requirements**:
 - Given a diff touching an analyzer or its authored files, should ask whether each run mode applies the change, and whether a live test shows it.
+
+**Done 2026-11-28.** A Criteria line: each run mode, and a live test; a silent skip in one mode is blocking.
 
 ## Quality gates
 
