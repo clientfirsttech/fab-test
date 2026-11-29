@@ -123,7 +123,9 @@ def test_desktop_target_is_accepted_by_file_reading_analyzers():
 @pytest.mark.fab_test
 def test_desktop_target_is_refused_by_playwright():
     """Playwright drives a rendered report in the service; Desktop is not that."""
-    assert unsupported_scope_error("playwright", parse_target("local/Sales")) is not None
+    error = unsupported_scope_error("playwright", parse_target("local/Sales"))
+
+    assert error is not None and error.startswith("playwright does not bind to a running Power BI Desktop instance")
 
 
 # --------------------------------------------------------------------------- #

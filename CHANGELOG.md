@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-28
+
+- 🧪 - Tests That Can't Fail Are Caught - `tests/test_quality_ratchets.py` counts, per test file, the shapes that let a test pass on a wrong answer (`pytest.raises` without `match=`, no assertion, only `is not None`/`isinstance`/one-word checks) and every mock, and fails when a file's count grows. Live CI fails a skipped test unless the runner can't run it, so a missing tool no longer leaves a check unverified while the run is green. Branches now count toward the 80% coverage floor, and each PR's summary lists its changed lines and branches that never ran. A `fab-test-pytest` skill tells agents and reviewers how to write a test that would notice a wrong answer.
+
 ## 2026-11-22
 
 - 🐛 - `tests init` Review 3 Fixes - Replacing a conversation matches its follow-ups by position, so a hand-named one (the sample's `character-count-follow-up`) is replaced, not duplicated. A follow-up replaced on its own stays a follow-up. An `--answers` file may hold only `"remove"`. The AI eval agents can no longer read a `.env` (run Claude evals with `--agent-config ai-evals/agents/claude.agent-config.json`).

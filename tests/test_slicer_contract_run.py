@@ -84,6 +84,7 @@ def test_given_an_explicit_contract_should_apply_it_whatever_the_logical_id(tmp_
     _rules_path, summary = apply_slicer_contract(report, args, tmp_path / "out", _base_rules(tmp_path))
 
     assert summary is not None
+    assert json.loads(summary.read_text(encoding="utf-8"))["file"] == str(explicit.resolve())
 
 
 @pytest.mark.pbir

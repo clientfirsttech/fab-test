@@ -42,6 +42,9 @@ jobs:
       options: --user 1001
     env:
       PLAYWRIGHT_PIN: "1.63.0"
+      # A skip fails unless the runner can't run the test (tests/_skip_policy.py): a missing tool or
+      # credential must never leave a live check unverified while the run stays green.
+      FAB_TEST_REQUIRE_TOOLS: "1"
       FABRIC_TENANT_ID: ${{ secrets.FABRIC_TENANT_ID }}
       FABRIC_CLIENT_ID: ${{ secrets.FABRIC_CLIENT_ID }}
       FABRIC_CLIENT_SECRET: ${{ secrets.FABRIC_CLIENT_SECRET }}
@@ -132,6 +135,7 @@ jobs:
     environment: fabric-demo
     timeout-minutes: 30
     env:
+      FAB_TEST_REQUIRE_TOOLS: "1"
       FABRIC_TENANT_ID: ${{ secrets.FABRIC_TENANT_ID }}
       FABRIC_CLIENT_ID: ${{ secrets.FABRIC_CLIENT_ID }}
       FABRIC_CLIENT_SECRET: ${{ secrets.FABRIC_CLIENT_SECRET }}

@@ -51,8 +51,7 @@ def _relative_imports(path: Path) -> list[tuple[str, list[str]]]:
 def test_a_wrapper_does_not_import_the_cli_layer(wrapper):
     """Per-artifact subprocesses must not pay for CLI orchestration."""
     path = _SCRIPTS / wrapper
-    if not path.exists():
-        pytest.skip(f"{wrapper} not present")
+    assert path.exists(), f"{wrapper} is gone: remove it from _WRAPPERS, or this check guards nothing"
 
     offenders = [m for m, _ in _relative_imports(path) if m in _CLI_LAYER]
 
@@ -71,8 +70,7 @@ def test_a_wrapper_imports_no_private_name_from_another_module(wrapper):
     contract that nothing records.
     """
     path = _SCRIPTS / wrapper
-    if not path.exists():
-        pytest.skip(f"{wrapper} not present")
+    assert path.exists(), f"{wrapper} is gone: remove it from _WRAPPERS, or this check guards nothing"
 
     offenders = [
         f"{module}.{name}"

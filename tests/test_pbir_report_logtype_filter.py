@@ -72,7 +72,7 @@ def test_warning_check_is_left_unchanged(tmp_path):
 
 @pytest.mark.pbir
 def test_missing_report_file_does_not_raise(tmp_path):
-    fix_log_type_filter(tmp_path / "does-not-exist.html")  # no exception
+    fix_log_type_filter(tmp_path / "does-not-exist.html")  # fails by raising
 
 
 @pytest.mark.pbir

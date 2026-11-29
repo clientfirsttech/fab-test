@@ -34,8 +34,10 @@ def _resolved(config: dict, *argv: str) -> argparse.Namespace:
 
 @pytest.mark.parametrize("level", ["summary", "default", "verbose", "debug"])
 def test_each_ladder_level_is_a_valid_config_value(level):
-    """Given a level on the verbosity ladder, should accept it."""
+    """Given a level on the verbosity ladder, should accept it, and not the same word in another case."""
     validate_config({"verbosity": level})
+    with pytest.raises(ConfigError, match=f"got '{level.upper()}'"):
+        validate_config({"verbosity": level.upper()})
 
 
 def test_unknown_level_is_rejected_naming_the_allowed_values():
