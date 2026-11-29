@@ -124,3 +124,12 @@ An independent AIDD review found no security issue (no `${{ }}` in a `run:`, eve
 Nits taken: tools pinned (`pip-audit==2.9.0`, `uv==0.10.9`) and no token left in `.git/config` for a package build (the push passes it); pip-audit fails the step on any exit but 1; a stale fix PR closes when `dev` is clean; the auto-merge notice says it couldn't be enabled rather than guessing why; a package held back by one unfixed advisory is explained in the issue; the doc says the script's command line must reach `main` with the workflow. Not taken: SHA-pinning `create-github-app-token` (the repo pins actions by tag; Dependabot updates them).
 
 Run locally on this branch's `uv.lock`: pip-audit finds nothing, `plan` prints nothing, `report` opens no issue, as the PR's dry run should.
+
+## Quality Gates (2026-11-29)
+
+- `ruff check .`: clean.
+- Fast half (`-n auto -m "not playwright" --cov`): 3986 passed, 25 skipped. Playwright half (`--cov-append --cov-fail-under=80`): 207 passed, 16 skipped (no credentials in the worktree); coverage 89.79%. The sweep lives in `tools/`, outside the measured `src/fab_test`.
+- CI env (`GITHUB_ACTIONS=true CI=true`): 3986 passed.
+- Complexity, module-budget and quality ratchets: pass (in the fast half).
+
+Left: the Live Proof task, which waits on the GitHub App.
