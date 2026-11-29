@@ -73,7 +73,7 @@ The coverage floor and the granular-test constraint pull in opposite directions 
 | Review / commit checkpoint | Full suite with coverage | Reported; below 80% blocks the commit |
 | CI | Full suite with `--cov-fail-under=80` | Enforced; build fails below the floor |
 
-Rules: coverage is scoped to `src/fab_test` (tests are excluded from the denominator), the 80% floor is a ratchet that does not go down, and the threshold lives in the CI invocation — **not** in `pytest.ini`, where it would fail every granular run and defeat the token-saving constraint.
+Rules: coverage is scoped to `src/fab_test` (tests are excluded from the denominator) and counts branches as well as lines (`branch = true`; Test Quality epic), the 80% floor is a ratchet that does not go down, and the threshold lives in the CI invocation — **not** in `pytest.ini`, where it would fail every granular run and defeat the token-saving constraint.
 
 One module is omitted from the denominator, by explicit path in `[tool.coverage.run]`: `validate_fabric_service_client.py`. It needs a live service to execute at all, so a unit test could only assert that its argument parser accepts flags — which would inflate the figure rather than improve it. `eventhouse_logger.py` was listed too until it earned a seam (Eventhouse Shipping §5): the ingest needs a cluster, but the validators deciding what reaches the wire never did, and being omitted is how they went untested entirely. Exclusions are single files, never patterns, so library code added later cannot fall into the gap; `tests/test_coverage_config.py` fails if an entry goes stale or if a core CLI module is ever listed.
 

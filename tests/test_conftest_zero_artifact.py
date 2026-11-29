@@ -24,6 +24,8 @@ def test_zero_semantic_model_artifacts_fails_bpa(tmp_path: Path, monkeypatch):
     sandbox_tests.mkdir()
     (tmp_path / "fabric-artifacts").mkdir()
     shutil.copy(TESTS_DIR / "conftest.py", sandbox_tests / "conftest.py")
+    shutil.copy(TESTS_DIR / "_skip_policy.py", sandbox_tests / "_skip_policy.py")  # conftest loads it
+    (sandbox_tests / "__init__.py").write_text("", encoding="utf-8")
     shutil.copy(REPO_ROOT / "pytest.ini", tmp_path / "pytest.ini")
     (sandbox_tests / "test_probe.py").write_text(
         "import pytest\n\n\n@pytest.mark.bpa\ndef test_contract():\n    pass\n", encoding="utf-8"

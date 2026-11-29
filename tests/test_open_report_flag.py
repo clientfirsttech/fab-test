@@ -175,16 +175,18 @@ def test_open_report_flag_exists_on_an_analyzer_subcommand():
 
 @pytest.mark.fab_test
 def test_open_report_is_a_valid_config_key():
-    from fab_test.scripts._config import validate_config
+    from fab_test.scripts._config import ConfigError, validate_config
 
     validate_config({"open_report": True})
+    with pytest.raises(ConfigError, match="unknown config key 'open_reprot'"):
+        validate_config({"open_reprot": True})
 
 
 @pytest.mark.fab_test
 def test_open_report_config_key_must_be_a_boolean():
     from fab_test.scripts._config import ConfigError, validate_config
 
-    with pytest.raises(ConfigError):
+    with pytest.raises(ConfigError, match="'open_report' must be of type bool, got str"):
         validate_config({"open_report": "yes"})
 
 
