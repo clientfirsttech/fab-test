@@ -100,7 +100,7 @@ def test_given_a_fix_should_reach_dev_on_one_force_pushed_branch():
     run = _step("sweep", "Open or update the fix PR into dev")["run"]
 
     assert "git switch -C security/sweep" in run
-    assert "git push --force origin security/sweep" in run
+    assert "HEAD:refs/heads/security/sweep" in run
     assert "--base dev" in run and "--base main" not in run
 
 
@@ -122,3 +122,50 @@ def test_given_the_promote_job_should_find_only_the_sweeps_own_commits():
 def test_given_a_uv_lock_change_on_dev_should_run_promote_but_not_the_sweep():
     assert _triggers()["push"] == {"branches": ["dev"], "paths": ["uv.lock"]}
     assert _workflow()["jobs"]["sweep"]["if"] == "github.event_name != 'push'"
+
+
+def test_given_a_lock_that_fixed_nothing_should_open_no_pr_whatever_uv_lock_did():
+    run = _step("sweep", "Open or update the fix PR into dev")["run"]
+
+    # a changed uv.lock with nothing fixed has no title, and `git commit -m ""` fails
+    assert "git diff --quiet -- uv.lock" not in run
+    assert run.index('if [ "$FIXED" = 0 ]; then') < run.index("git commit")
+
+
+def test_given_the_same_fix_as_yesterday_should_not_push_again():
+    run = _step("sweep", "Open or update the fix PR into dev")["run"]
+
+    skip = "if git fetch -q origin security/sweep && git diff --quiet FETCH_HEAD HEAD; then"
+    assert skip in run
+    assert run.index(skip) < run.index("git push --force")
+
+
+def test_given_one_fix_fails_to_lock_should_keep_the_ones_that_locked():
+    run = _step("sweep", "Lock the smallest fix")["run"]
+
+    # restoring HEAD's uv.lock would throw away the fixes that locked before it
+    assert "git checkout -- uv.lock" not in run
+    assert 'if uv lock "$arg"; then cp uv.lock "$RUNNER_TEMP/uv.lock.ok"' in " ".join(run.split())
+
+
+@pytest.mark.parametrize("job", ["sweep", "promote"])
+def test_given_a_checkout_should_leave_no_token_for_a_package_build_to_use(job):
+    checkout = next(s for s in _steps(job) if str(s.get("uses", "")).startswith("actions/checkout"))
+
+    assert checkout["with"].get("persist-credentials") is False
+    assert "token" not in checkout["with"]
+
+
+@pytest.mark.parametrize("step", ["Audit dev's uv.lock", "Lock the smallest fix"])
+def test_given_pip_audit_fails_for_any_reason_but_findings_should_fail_the_step(step):
+    run = _step("sweep", step)["run"]
+
+    assert "|| true" not in run
+    assert "|| [ $? -eq 1 ]" in run
+
+
+def test_given_a_new_dev_to_main_pr_should_carry_the_marker_the_next_run_looks_for():
+    run = _step("promote", "Open or comment on the dev -> main PR")["run"]
+
+    assert '--body "$(printf \'%s\\n\\n%s\' "$body" "$marker")" --label security' in run
+    assert "--json body,comments --jq '.body, .comments[].body'" in run

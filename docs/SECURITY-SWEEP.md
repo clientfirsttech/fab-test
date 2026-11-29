@@ -64,6 +64,8 @@ By default, the PR into `dev` waits for your review. The sweep turns on auto-mer
 1. Go to **Settings → Rules → Rulesets** and create a ruleset for `dev` that requires status checks. Pick the `build.yml` jobs.
 2. Go to **Settings → General** and tick **Allow auto-merge**.
 
+The sweep reads rulesets only. Required checks set through classic branch protection (**Settings → Branches**) aren't seen, so with those alone the PR keeps waiting for review.
+
 The next run then enables auto-merge on its PR. No change to the workflow is needed.
 
 ## When something goes wrong
@@ -73,6 +75,7 @@ The next run then enables auto-merge on its PR. No change to the workflow is nee
 | A red run: "needs its GitHub App" | The variable or the secret is missing | Do Setup step 2 |
 | A run log line: "uv lock … failed; it stays in the issue" | A constraint in `pyproject.toml` or another package holds that version back | Loosen the constraint by hand, or wait for a release, using the issue |
 | A PR marked **(new major version)** | Only a new major version fixes the advisory | Read the package's changelog before merging; `build.yml` has already run on it |
+| The push fails: "refusing to allow a GitHub App to create or update workflow" | `security/sweep` was reset to a `dev` that changed a workflow since the branch's last push, and the App has no Workflows permission | Delete the stale `security/sweep` branch, and turn on **Settings → General → Automatically delete head branches** so merged ones go. If it recurs, give the App **Workflows: Read and write** |
 | A notice: "PR #N waits for review" | `dev` doesn't require checks, or auto-merge is off | Review it, or see [Should fixes merge into dev by themselves?](#should-fixes-merge-into-dev-by-themselves) |
 
-The schedule fires only from the copy of `security-sweep.yml` on `main`, the default branch. The workflow then checks out `dev` and uses `dev`'s `tools/security_sweep.py`.
+The schedule fires only from the copy of `security-sweep.yml` on `main`, the default branch. The workflow then checks out `dev` and uses `dev`'s `tools/security_sweep.py`. So a change to the script's command line must reach `main` together with the workflow change that calls it.

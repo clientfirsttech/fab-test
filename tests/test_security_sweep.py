@@ -73,9 +73,29 @@ def test_given_the_real_audit_should_move_each_package_to_the_lowest_version_fix
     ([("A", ["1.26.4", "2.0.1"])], "2.0.1"),
     # versions compare as versions, not strings ("1.26.10" > "1.26.9")
     ([("A", ["1.26.9"]), ("B", ["1.26.10"])], "1.26.10"),
+    # near-miss: B's 2.0.3 is on A's 2.0 line, where A is fixed only at 2.0.7
+    ([("A", ["1.26.18", "2.0.7"]), ("B", ["2.0.3"])], "2.0.7"),
 ])
 def test_given_fix_versions_should_pick_the_smallest_move(fixes, expected):
     assert tool.plan(_audit(("urllib3", "1.26.4", fixes))).upgrades == {"urllib3": ("1.26.4", expected)}
+
+
+def test_given_a_fix_on_a_later_minor_line_should_pick_that_lines_fix_not_the_other_advisorys():
+    # A is fixed on 4.2 only at 4.2.7, so B's 4.2.5 would leave A open
+    fixes = [("A", ["4.1.13", "4.2.7"]), ("B", ["4.2.5"])]
+
+    assert tool.plan(_audit(("django", "4.1.5", fixes))).upgrades == {"django": ("4.1.5", "4.2.7")}
+
+
+@pytest.mark.parametrize(("version", "fixes", "expected"), [
+    ("2.0.3", ["1.26.18", "2.0.7"], False),  # on the 2.0 line, below its fix
+    ("2.0.7", ["1.26.18", "2.0.7"], True),
+    ("1.26.20", ["1.26.18", "2.0.7"], True),  # past its own line's fix
+    ("1.26.17", ["1.26.18", "2.0.7"], False),
+    ("2.1.0", ["1.26.18", "2.0.7"], True),  # past every fix
+])
+def test_given_a_version_should_say_whether_it_is_past_an_advisorys_fix(version, fixes, expected):
+    assert tool.fixes(tool.Version(version), [tool.Version(f) for f in fixes]) is expected
 
 
 def test_given_an_advisory_with_no_fixed_version_should_list_it_unfixable_and_leave_the_package_alone():
@@ -165,6 +185,16 @@ def test_given_everything_fixed_should_write_no_issue():
     report = tool.report(before, _audit(("idna", "3.15", [])))
 
     assert (report["remaining"], report["issue_body"]) == ([], None)
+    assert report["pr_title"] == "fix(deps): patch 1 known vulnerability in idna"
+
+
+def test_given_a_package_the_lock_removed_should_count_it_fixed():
+    before = _audit(("idna", "3.7", [("A", ["3.15"])]), ("tabulate", "0.9.0", []))
+
+    report = tool.report(before, _audit(("tabulate", "0.9.0", [])))
+
+    assert report["fixed"] == [{"name": "idna", "from": "3.7", "to": "removed", "closes": ["A"]}]
+    assert "| `idna` | 3.7 | removed | A |" in report["pr_body"]
     assert report["pr_title"] == "fix(deps): patch 1 known vulnerability in idna"
 
 

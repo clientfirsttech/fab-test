@@ -59,24 +59,41 @@ def _version(text: str) -> Version | None:
         return None
 
 
-def _needed(installed: Version, fixes: list[str]) -> Version | None:
-    """The lowest fix above `installed`, on its major version when the advisory has one there."""
-    above = sorted(v for v in map(_version, fixes) if v is not None and v > installed)
-    same_line = [v for v in above if v.major == installed.major]
-    return (same_line or above or [None])[0]
+def fixes(version: Version, fixed_in: list[Version]) -> bool:
+    """Whether `version` is past an advisory fixed in each of `fixed_in` (one per release line).
+
+    pip-audit gives only the fixed versions, not where each line's flaw
+    began, so a release line is major.minor: 2.0.3 is below the 2.0 line's
+    fix 2.0.7 even though it is above 1.26.18. The second audit checks the
+    guess.
+    """
+    if not any(f <= version for f in fixed_in):
+        return False
+    later = [f for f in fixed_in if f > version]
+    return not later or min(later).release[:2] != version.release[:2]
+
+
+def _parsed(versions: list[str]) -> list[Version]:
+    return [v for v in map(_version, versions) if v is not None]
 
 
 def plan(audit: dict) -> Plan:
     result = Plan()
     for dep in _audited(audit):
         installed = _version(dep["version"])
-        targets, missing = [], []
-        for vuln in dep.get("vulns", []):
-            needed = _needed(installed, vuln.get("fix_versions", [])) if installed else None
-            (targets.append(needed) if needed else missing.append(vuln["id"]))
-        result.unfixable += [(dep["name"], dep["version"], vid) for vid in missing]
-        if targets and not missing:
-            result.upgrades[dep["name"]] = (dep["version"], str(max(targets)))
+        advisories = {v["id"]: _parsed(v.get("fix_versions", [])) for v in dep.get("vulns", [])}
+        if not advisories or installed is None:
+            continue
+        # Lowest first, the installed major version before the next.
+        candidates = sorted({f for fs in advisories.values() for f in fs if f > installed},
+                            key=lambda v: (v.major != installed.major, v))
+        target = next((c for c in candidates if all(fixes(c, fs) for fs in advisories.values())), None)
+        if target is None:
+            best = max(candidates, default=installed)
+            result.unfixable += [(dep["name"], dep["version"], vid)
+                                 for vid, fs in advisories.items() if not fixes(best, fs)]
+        else:
+            result.upgrades[dep["name"]] = (dep["version"], str(target))
     return result
 
 
@@ -103,7 +120,7 @@ def report(before: dict, after: dict) -> dict:
     old, new = _vulns(before), _vulns(after)
     fixed = []
     for name, (version, vulns) in sorted(old.items()):
-        new_version, still = new.get(name, (version, {}))
+        new_version, still = new.get(name, ("removed", {}))  # the lock dropped it
         closes = sorted(set(vulns) - set(still))
         if closes and new_version != version:
             fixed.append({"name": name, "from": version, "to": new_version, "closes": closes})
@@ -112,7 +129,8 @@ def report(before: dict, after: dict) -> dict:
 
     rows = ["| Package | From | To | Closes |", "|---|---|---|---|"]
     for fix in fixed:
-        major = " **(new major version)**" if _major(fix["to"]) != _major(fix["from"]) else ""
+        moved = fix["to"] != "removed" and _major(fix["to"]) != _major(fix["from"])
+        major = " **(new major version)**" if moved else ""
         labels = "<br>".join(_label(old[fix["name"]][1][vid]) for vid in fix["closes"])
         rows.append(f"| `{fix['name']}` | {fix['from']} | {fix['to']}{major} | {labels} |")
     closed = sum(len(f["closes"]) for f in fixed)
@@ -133,7 +151,8 @@ def report(before: dict, after: dict) -> dict:
                   for name, version, vuln in remaining]
         issue_body = "\n".join([
             ("The daily security sweep couldn't fix these by locking a newer version: no release fixes them yet, "
-             "or a constraint in `pyproject.toml` or another package holds the version back."), "", *lines, "",
+             "or a constraint in `pyproject.toml` or another package holds the version back. A package with "
+             "one advisory nobody has fixed yet keeps its version, so its other advisories wait too."), "", *lines, "",
             "The sweep updates this issue on each run, and closes it once `dev`'s `uv.lock` has none left.",
         ])
 

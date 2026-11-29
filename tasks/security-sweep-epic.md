@@ -108,3 +108,19 @@ Point both Dependabot ecosystems at `dev`.
 ## Quality Gates
 
 Whole-repo `ruff check .`, the complexity and module-budget ratchets, the quality ratchets, coverage on the full suite, and the CI-env run.
+
+## Review (2026-11-29)
+
+An independent AIDD review found no security issue (no `${{ }}` in a `run:`, every write and the App token unreachable from a pull request, the default token read-only), one blocking and six should-fix; all fixed:
+
+1. **Blocking:** the planner took the highest of each advisory's lowest fix, which can sit on another release line: django 4.1.5 with A = `4.1.13, 4.2.7` and B = `4.2.5` got 4.2.5, still open to A. It now tries each candidate, lowest first and the installed major before the next, and takes the first that is past every advisory's fix on its own major.minor line. Tests: that case and urllib3's `2.0.3` near-miss.
+2. The one-at-a-time retry restored HEAD's `uv.lock` after a failure, discarding fixes that had locked; it now keeps the last good lock.
+3. A lock that changed but fixed nothing (a package dropped) gave an empty title and failed `git commit`; the PR step now goes by what the report counts fixed, and a dropped package counts as fixed ("removed").
+4. Every run force-pushed a new commit, rerunning `build.yml` on the open PR; it now pushes only when the tree differs from the branch.
+5. The promote job's new PR had no marker, so the next day's run commented the same list; the marker is in the body too.
+6. A push resetting `security/sweep` past a workflow change may be refused without the Workflows permission (unverified); the doc says what to do.
+7. Rulesets only: classic branch protection isn't read; the doc says so.
+
+Nits taken: tools pinned (`pip-audit==2.9.0`, `uv==0.10.9`) and no token left in `.git/config` for a package build (the push passes it); pip-audit fails the step on any exit but 1; a stale fix PR closes when `dev` is clean; the auto-merge notice says it couldn't be enabled rather than guessing why; a package held back by one unfixed advisory is explained in the issue; the doc says the script's command line must reach `main` with the workflow. Not taken: SHA-pinning `create-github-app-token` (the repo pins actions by tag; Dependabot updates them).
+
+Run locally on this branch's `uv.lock`: pip-audit finds nothing, `plan` prints nothing, `report` opens no issue, as the PR's dry run should.
