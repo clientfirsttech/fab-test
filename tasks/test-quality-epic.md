@@ -125,7 +125,7 @@ An independent AIDD review found one blocking issue and seven should-fix; all fi
 7. A module skipped whole (`importorskip`) bypassed the policy; `pytest_make_collect_report` now enforces it too, with a test.
 8. Three near-vacuous asserts reverted (above).
 
-Nits taken: the allow-list is anchored (`runs on Windows only$`); the tool prints `->`, not `→`, so a cp1252 console doesn't fail; a `+++` line inside a hunk no longer resets the file; the skill now says exactly what the ratchet counts. Not taken: `FAB_TEST_REQUIRE_TOOLS` with `FAB_TEST_LIVE_RECORD` (recording is a local act); `test_config_loader.py` is 714 lines, over its soft budget before this epic (+11 here), under its hard one.
+Nits taken: the allow-list is anchored (`runs on Windows only$`); the tool prints `->`, not `→`, so a cp1252 console doesn't fail; a `+++` line inside a hunk no longer resets the file; the skill now says exactly what the ratchet counts. Not taken: `FAB_TEST_REQUIRE_TOOLS` with `FAB_TEST_LIVE_RECORD` (recording is a local act); `test_config_loader.py` is 703 lines (695 before this epic, already over its soft budget of 500; +8 here), under its hard one.
 
 ## Follow-ups
 
@@ -134,3 +134,5 @@ Nits taken: the allow-list is anchored (`runs on Windows only$`); the tool print
 - `validate_config` accepts `format: xml` and an RDL overlay severity of `"loud"`.
 - After a week of PR summaries, decide whether changed-line coverage gates.
 - Enforce `FAB_TEST_REQUIRE_TOOLS` in `build.yml` once its Linux skips (no .NET, no Node, no credentials) are each on the allow-list or fixed.
+
+**Quality gates, done 2026-11-28.** ruff clean; complexity and module-budget ratchets pass; fast half 3928 passed / 25 skipped (coverage with branches 87%); playwright half 207 passed / 16 skipped, total **89.79%** with branches (floor 80%); CI-env run 3928 passed. The 16 playwright skips are the live parity tests, which need `.fab-test/.env` credentials this worktree doesn't have (live CI runs them). No dependency changes, so the audit is unchanged.
