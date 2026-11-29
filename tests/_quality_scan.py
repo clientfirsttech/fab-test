@@ -63,16 +63,19 @@ def _tests(tree: ast.Module) -> list[ast.FunctionDef | ast.AsyncFunctionDef]:
     return [f for f in found if f.name.startswith("test")]
 
 
-def _asserted_names(function: ast.AST) -> set[str]:
-    asserts = [a for a in ast.walk(function) if isinstance(a, ast.Assert)]
-    return {n.id for a in asserts for n in ast.walk(a) if isinstance(n, ast.Name)}
+def _read_names(function: ast.AST) -> set[str]:
+    """Names whose content the test reads: `exc.value`, `str(exc)`; never a bare `assert exc`."""
+    attributes = {n.value.id for n in ast.walk(function)
+                  if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name)}
+    arguments = {a.id for n in ast.walk(function) if isinstance(n, ast.Call) for a in n.args if isinstance(a, ast.Name)}
+    return attributes | arguments
 
 
 def _unmatched_raises(function: ast.AST) -> list[Occurrence]:
-    """`pytest.raises` with no `match=`, unless what it caught (`as exc`) is asserted on."""
-    asserted = _asserted_names(function)
+    """`pytest.raises` with no `match=`, unless what it caught (`as exc`) is read and checked."""
+    read = _read_names(function)
     bound = {id(item.context_expr) for w in ast.walk(function) if isinstance(w, (ast.With, ast.AsyncWith))
-             for item in w.items if isinstance(item.optional_vars, ast.Name) and item.optional_vars.id in asserted}
+             for item in w.items if isinstance(item.optional_vars, ast.Name) and item.optional_vars.id in read}
     return [Occurrence(n.lineno, "raises-without-match") for n in ast.walk(function)
             if _is_raises(n) and not _has_match(n) and id(n) not in bound]
 
@@ -84,13 +87,21 @@ def _checks_by_call(function: ast.AST) -> bool:
 
 
 def _is_weak(test: ast.expr) -> bool:
-    """`x is not None`, or `"literal" in x`: true of most wrong answers too."""
+    """True of most wrong answers too: `x is not None`, `isinstance(x, T)`, `assert x`, `"word" in x`.
+
+    A literal with whitespace in it is a phrase or a sentence, which a wrong answer rarely contains.
+    """
+    if isinstance(test, (ast.Name, ast.Constant)):
+        return True
+    if isinstance(test, ast.Call):
+        return _name(test.func) == "isinstance"
     if not isinstance(test, ast.Compare) or len(test.ops) != 1:
         return False
-    op, right = test.ops[0], test.comparators[0]
+    op, right, left = test.ops[0], test.comparators[0], test.left
     if isinstance(op, ast.IsNot):
         return isinstance(right, ast.Constant) and right.value is None
-    return isinstance(op, ast.In) and isinstance(test.left, ast.Constant) and isinstance(test.left.value, str)
+    return (isinstance(op, ast.In) and isinstance(left, ast.Constant) and isinstance(left.value, str)
+            and not any(c.isspace() for c in left.value))
 
 
 def weak_assertions(source: str) -> list[Occurrence]:

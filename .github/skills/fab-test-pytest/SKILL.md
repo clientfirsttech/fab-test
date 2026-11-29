@@ -11,7 +11,10 @@ the code, not that it would notice the code being wrong; a test that can't
 fail is worse than none, because it reads as proof.
 
 Machines check part of this: `tests/test_quality_ratchets.py` counts weak
-assertions and mocks per file against `tests/test_quality_budgets.json`,
+assertions (a `raises` whose catch is never read, no assert, or only
+`is not None`/`isinstance`/truthiness/`"word" in` checks; calls named `assert*`, `check*`, `expect*`,
+`verify*` count as checks) and mocks per file against `tests/test_quality_budgets.json`
+(`FAB_TEST_RECORD_BUDGETS=1` lowers; `=raise`, with a reason in the commit, raises),
 and under `FAB_TEST_REQUIRE_TOOLS=1` (live CI) a skip fails unless the
 runner can't run the test (`tests/_skip_policy.py`). The rest is review.
 

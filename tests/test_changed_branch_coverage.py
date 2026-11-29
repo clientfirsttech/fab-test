@@ -68,8 +68,9 @@ def _coverage(missing_lines, missing_branches):
 
 
 def test_given_coverage_should_report_only_what_is_on_changed_lines():
-    report = tool.gaps(_coverage([12, 99], [[11, 12], [50, 51]]), tool.changed_lines(DIFF))
+    report = tool.gaps(_coverage([12, 99], [[11, 12], [12, 13], [50, 51]]), tool.changed_lines(DIFF))
 
+    # 12->13 is out of a line that never ran: the line already says it
     assert report == {"src/fab_test/scripts/a.py": {"lines": [12], "branches": [(11, 12)]}}
 
 
@@ -82,11 +83,25 @@ def test_given_a_branch_to_the_exit_should_show_it_as_exit():
 
     assert tool.markdown(report) == (
         "| File | Changed lines never run | Branches never taken |\n|---|---|---|\n"
-        "| `src/fab_test/scripts/a.py` |  | 13→exit |\n")
+        "| `src/fab_test/scripts/a.py` |  | 13->exit |\n")
 
 
 def test_given_no_gaps_should_say_so_in_one_line():
-    assert tool.markdown({}) == "Every changed line ran, and every branch out of one was taken.\n"
+    assert tool.markdown({}) == "Every measured changed line ran, and every branch out of one was taken.\n"
+
+
+def test_given_changed_files_coverage_doesnt_measure_should_name_them():
+    not_measured = tool.unmeasured(_coverage([], []), tool.changed_lines(DIFF))
+
+    assert not_measured == ["tests/test_a.py"]
+    assert tool.markdown({}, not_measured).endswith("\nNot measured (outside `src/fab_test`): `tests/test_a.py`\n")
+
+
+def test_given_an_added_line_that_starts_with_plus_plus_should_stay_in_its_file():
+    diff = ("--- a/src/x.py\n+++ b/src/x.py\n@@ -1,0 +2,2 @@\n+++ counter\n+y = 1\n"
+            "@@ -9,0 +11 @@\n+z = 2\n")
+
+    assert tool.changed_lines(diff) == {"src/x.py": {2, 3, 11}}
 
 
 def test_given_the_cli_should_write_the_markdown_report(tmp_path):
@@ -99,4 +114,5 @@ def test_given_the_cli_should_write_the_markdown_report(tmp_path):
                           capture_output=True, text=True, check=False)
 
     assert proc.returncode == 0, proc.stderr
-    assert proc.stdout == "Every changed line ran, and every branch out of one was taken.\n"
+    assert proc.stdout.startswith("Every measured changed line ran")
+    assert "`tests/test_a.py`" in proc.stdout

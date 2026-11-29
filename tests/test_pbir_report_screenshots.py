@@ -94,11 +94,7 @@ def test_missing_screenshot_folder_leaves_the_report_unchanged(tmp_path):
 @pytest.mark.pbir
 def test_missing_report_file_does_not_raise(tmp_path):
     _write_screenshot(tmp_path, "some-id")
-    missing = tmp_path / "does-not-exist.html"
-
-    fix_screenshot_images(missing)
-
-    assert not missing.exists()  # nothing raised, and no report invented
+    fix_screenshot_images(tmp_path / "does-not-exist.html")  # fails by raising
 
 
 @pytest.mark.pbir

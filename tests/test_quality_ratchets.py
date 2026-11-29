@@ -5,16 +5,17 @@ code runs, not whether a test would notice it being wrong. These count the
 shapes that let a test pass on a wrong answer, per test file, against
 `tests/test_quality_budgets.json`:
 
-- weak assertions: `pytest.raises` without `match=` (unless the exception it
-  caught is asserted on), a test with no assertion at all, and a test whose
-  only checks are `is not None` or `"<literal>" in ...`;
+- weak assertions: `pytest.raises` without `match=` (unless what it caught,
+  `as exc`, is read: `exc.value`, `str(exc)`), a test with no assertion at all,
+  and a test whose only checks are `is not None`, `isinstance`, truthiness, or
+  `"<word>" in ...` (a literal with a space in it is a phrase, and counts as a check);
 - mocks: `patch(...)` in any spelling, `monkeypatch.setattr`, and
   `Mock`/`MagicMock`/`AsyncMock`/`create_autospec` built by hand.
 
 A file may fall below its budget but not rise above it, like
-`test_complexity_budget.py`. After a cleanup, or to record a deliberate
-increase (say why in the commit message), rerun with
-`FAB_TEST_RECORD_BUDGETS=1` and review the JSON diff.
+`test_complexity_budget.py`. After a cleanup, rerun with
+`FAB_TEST_RECORD_BUDGETS=1`, which only lowers budgets. A deliberate increase is
+`FAB_TEST_RECORD_BUDGETS=raise`, with the reason in the commit message.
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ pytestmark = pytest.mark.fab_test
 _TESTS = Path(__file__).resolve().parent
 _ROOT = _TESTS.parent
 _BUDGETS = _TESTS / "test_quality_budgets.json"
-_RECORD = os.environ.get("FAB_TEST_RECORD_BUDGETS") == "1"
+_RECORD = os.environ.get("FAB_TEST_RECORD_BUDGETS", "")
 _KINDS = {"weak_assertions": weak_assertions, "mocks": mock_sites}
 
 
@@ -53,6 +54,10 @@ def _kinds(source: str) -> list[str]:
     # the caught exception asserted on is as specific as match=
     ("def test_a():\n    with pytest.raises(SystemExit) as exc:\n        f()\n    assert exc.value.code == 2\n", []),
     ("def test_a():\n    with pytest.raises(SystemExit) as exc:\n        f()\n", ["raises-without-match"]),
+    # what it caught, checked through a name: as specific as match=
+    ("def test_a():\n    with pytest.raises(E) as e:\n        f()\n    m = str(e.value)\n    assert m == 'x'\n", []),
+    # but `assert exc` only says something was raised
+    ("def test_a():\n    with pytest.raises(E) as exc:\n        f()\n    assert exc\n", ["raises-without-match"]),
 ])
 def test_given_pytest_raises_should_count_it_only_without_match_or_a_check_on_what_it_caught(source, expected):
     assert _kinds(source) == expected
@@ -80,6 +85,13 @@ def test_given_a_test_should_count_it_when_nothing_in_it_checks_a_result(source,
     ("def test_a():\n    assert 'ok' not in f()\n", []),  # a negative check; the skill asks for a control
     ("def test_a():\n    assert x in f()\n", []),  # not a literal
     ("def test_a():\n    assert f() is None\n", []),
+    ("def test_a():\n    assert isinstance(f(), dict)\n", ["only-weak-assertion"]),
+    ("def test_a():\n    result = f()\n    assert result\n", ["only-weak-assertion"]),
+    ("def test_a():\n    assert path.exists()\n", []),  # a call's truth is a claim about something
+    ("def test_a():\n    assert True\n", ["only-weak-assertion"]),
+    # an exact sentence or phrase is a real check; a bare word is true of most wrong output too
+    ("def test_a():\n    assert 'exit 2 naming the report' in f()\n", []),
+    ("def test_a():\n    assert 'error' in f()\n", ["only-weak-assertion"]),
 ])
 def test_given_only_weak_checks_should_count_the_test_once(source, expected):
     assert _kinds(source) == expected
@@ -127,12 +139,35 @@ def counts() -> dict[str, dict[str, list]]:
     return found
 
 
+def recorded(old: dict[str, dict[str, int]], counts: dict[str, dict[str, list]], raise_: bool) -> dict:
+    """New budgets: each lowered to its count, and raised only when asked (`FAB_TEST_RECORD_BUDGETS=raise`)."""
+    result = {}
+    for kind, files in counts.items():
+        budget = {}
+        for path in sorted(set(old.get(kind, {})) | set(files)):
+            now, before = len(files.get(path, [])), old.get(kind, {}).get(path, 0)
+            if keep := (now if raise_ else min(now, before)):
+                budget[path] = keep
+        result[kind] = budget
+    return result
+
+
+def test_given_record_mode_should_lower_budgets_and_raise_only_when_asked():
+    old = {"mocks": {"a.py": 3, "b.py": 1}}
+    counts = {"mocks": {"a.py": [1, 2], "b.py": [1, 2, 3], "c.py": [1]}}
+
+    assert recorded(old, counts, raise_=False) == {"mocks": {"a.py": 2, "b.py": 1}}
+    assert recorded(old, counts, raise_=True) == {"mocks": {"a.py": 2, "b.py": 3, "c.py": 1}}
+
+
 @pytest.fixture(scope="module")
 def budgets(counts) -> dict[str, dict[str, int]]:
-    if _RECORD:
-        recorded = {kind: {path: len(o) for path, o in sorted(files.items())} for kind, files in counts.items()}
-        _BUDGETS.write_text(json.dumps(recorded, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    return json.loads(_BUDGETS.read_text(encoding="utf-8"))
+    old = json.loads(_BUDGETS.read_text(encoding="utf-8"))
+    if _RECORD not in ("1", "raise"):
+        return old
+    new = recorded(old, counts, raise_=_RECORD == "raise")
+    _BUDGETS.write_text(json.dumps(new, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return new
 
 
 @pytest.mark.parametrize("kind", list(_KINDS))
@@ -144,7 +179,7 @@ def test_no_test_file_grows_past_its_budget(kind, counts, budgets):
             lines = ", ".join(f"line {o.line} {o.kind}" for o in occurrences)
             over.append(f"  {path}: {len(occurrences)} > budget {budget} ({lines})")
     assert not over, (f"{kind} grew. Strengthen the new test (see .github/skills/fab-test-pytest/SKILL.md), "
-                      "or record a deliberate increase with FAB_TEST_RECORD_BUDGETS=1 and say why in the "
+                      "or record a deliberate increase with FAB_TEST_RECORD_BUDGETS=raise and say why in the "
                       "commit message:\n" + "\n".join(over))
 
 

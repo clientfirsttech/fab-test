@@ -25,6 +25,7 @@ _ROOT = Path(__file__).resolve().parent.parent
 
 @pytest.mark.parametrize("reason, expected", [
     ("Tabular Editor runs on Windows only", True),
+    ("PBIR Inspector unavailable: runs on Windows only? no: not found", False),  # only at the end
     ("PBIR Inspector unavailable: not found", False),
     ("Pinned promptfoo is required", False),
     ("opt-in: set FAB_TEST_LIVE_WORKSPACE and a service principal", False),
@@ -73,6 +74,22 @@ def test_given_require_tools_should_fail_a_tool_skip_and_keep_a_platform_skip(tm
     assert "1 failed, 1 passed, 1 skipped, 1 xfailed" in proc.stdout, proc.stdout
     assert "FAILED" in proc.stdout and "test_tool_missing" in proc.stdout
     assert f"{REQUIRE_TOOLS}=1" in proc.stdout
+
+
+def test_given_a_module_skipped_whole_should_fail_too(tmp_path):
+    sample = tmp_path / "test_module_skip.py"
+    sample.write_text("import pytest\npytest.importorskip('no_such_module_here')\n\ndef test_a():\n    pass\n",
+                      encoding="utf-8")
+    env = {**os.environ, REQUIRE_TOOLS: "1"}
+
+    proc = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-rfEs", "-p", "no:cacheprovider", "-p", "tests._skip_policy",
+         "--rootdir", str(tmp_path), "-c", os.devnull, str(sample)],
+        cwd=_ROOT, capture_output=True, text=True, env=env, check=False,
+    )
+
+    assert proc.returncode != 0, proc.stdout
+    assert "no_such_module_here" in proc.stdout and "not a limit of this runner" in proc.stdout, proc.stdout
 
 
 def test_given_no_require_tools_should_skip_as_before(tmp_path):

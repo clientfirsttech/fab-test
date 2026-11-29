@@ -109,17 +109,19 @@ jobs:
       # render real reports and turn correct renders into failures under CPU
       # contention, so they run serially and append to the same coverage data.
       #
-      # --cov-branch measures branches too (Test Quality epic): the floor then counts each
-      # branch not taken, and the report below lists the ones on this PR's changed lines.
-      # -rs lists every skip with its reason, so a check that quietly stopped running is visible.
+      # Branches are measured too (branch = true in pyproject.toml, Test Quality epic): the
+      # floor counts each branch not taken, and the report below lists the ones on this PR's
+      # changed lines. -rs lists every skip with its reason, so a check that quietly stopped
+      # running is visible.
       - name: Pytest
         run: |
-          pytest -q -rs -n auto -m "not playwright" --cov --cov-branch
-          pytest -q -rs -m playwright --cov --cov-branch --cov-append --cov-fail-under=80
+          pytest -q -rs -n auto -m "not playwright" --cov
+          pytest -q -rs -m playwright --cov --cov-append --cov-fail-under=80
 
       # Not a gate yet: whether it should fail the build is decided after a week of reports.
       - name: Coverage of changed lines (non-gating)
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        continue-on-error: true
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
