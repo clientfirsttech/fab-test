@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-29
+
+- 🔒 - Daily Security Sweep - `.github/workflows/security-sweep.yml` audits `dev`'s `uv.lock` every day instead of only on a push, moves each vulnerable package to the lowest version that fixes it, and opens one PR into `dev`. It keeps one issue for what it can't fix, and once a fix is on `dev`, opens or comments on the `dev` → `main` PR for review. Dependabot's version updates now target `dev`. Setup, including the GitHub App it needs, is in `docs/SECURITY-SWEEP.md`.
+
 ## 2026-11-28
 
 - 🧪 - Tests That Can't Fail Are Caught - `tests/test_quality_ratchets.py` counts, per test file, the shapes that let a test pass on a wrong answer (`pytest.raises` without `match=`, no assertion, only `is not None`/`isinstance`/one-word checks) and every mock, and fails when a file's count grows. Live CI fails a skipped test unless the runner can't run it, so a missing tool no longer leaves a check unverified while the run is green. Branches now count toward the 80% coverage floor, and each PR's summary lists its changed lines and branches that never ran. A `fab-test-pytest` skill tells agents and reviewers how to write a test that would notice a wrong answer.

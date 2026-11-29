@@ -92,6 +92,8 @@ Point both Dependabot ecosystems at `dev`.
 **Requirements**:
 - Given a maintainer with no context, should get from the doc to a working sweep without reading the workflow.
 
+**Done 2026-11-29.** Human: `docs/SECURITY-SWEEP.md` (the App, the repo settings, auto-merge, a table of what goes wrong), linked from the README. Pipeline: the workflow itself. Agent: `aidd-review` names the sweep next to its own audit. No `src/` change, so no version bump.
+
 ---
 
 ## Live Proof
