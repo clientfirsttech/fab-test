@@ -51,6 +51,9 @@ Constraints {
                      argparse's "unrecognized arguments"
   (secrets)       => credentials are never written to stdout, result envelopes, the run
                      manifest, or telemetry
+  (vulnerabilities) => a known vulnerability in a version uv.lock pins is found within
+                     a day, not at the next push, and its fix reaches main only
+                     through dev and a person's review
   (documentation) => an epic is not done until all three callers are documented: the
                      agent has a skill, the human has updated docs, and the pipeline
                      has YAML that is easy to produce. Any one missing => not done

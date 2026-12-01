@@ -59,6 +59,7 @@ _EXPECTED_WORKFLOWS = {
     "playwright-demo.yml",
     "live-ci.yml",
     "data-agent-live.yml",
+    "security-sweep.yml",
 }
 
 _SELF_STARTING_TRIGGERS = ("push", "pull_request", "pull_request_target", "schedule")
@@ -199,6 +200,15 @@ def test_dependabot_watches_pip_and_github_actions():
     ecosystems = {update["package-ecosystem"] for update in data["updates"]}
 
     assert ecosystems == {"pip", "github-actions"}, ecosystems
+
+
+@pytest.mark.fab_test
+def test_given_dependabot_should_send_every_update_to_dev():
+    """main is the default branch; updates that skip dev skip the review path (Security Sweep epic)."""
+    data = yaml.safe_load((_ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+
+    assert {u["package-ecosystem"]: u.get("target-branch") for u in data["updates"]} == {
+        "pip": "dev", "github-actions": "dev"}
 
 
 # --------------------------------------------------------------------------

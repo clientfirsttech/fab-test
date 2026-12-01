@@ -1,0 +1,238 @@
+name: Security sweep
+
+# Security Sweep epic (tasks/security-sweep-epic.md; setup in
+# docs/SECURITY-SWEEP.md). Every day: audit the versions dev's uv.lock pins,
+# lock the smallest fix, open or update one PR into dev, and keep one issue
+# for what can't be fixed. When a fix lands on dev, open (or comment on) the
+# dev -> main PR for review. tools/security_sweep.py is its only helper.
+#
+# A schedule fires only from the default branch's copy of this file, so the
+# daily run starts once this reaches main, and checks out dev explicitly.
+# On a pull request that changes the sweep it runs dry: audit, plan, lock and
+# report into the job summary, with no token, no push, no PR and no issue.
+
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths: [uv.lock]
+  pull_request:
+    paths:
+      - .github/workflows/security-sweep.yml
+      - tools/security_sweep.py
+
+# The default token only reads. Writes go through the GitHub App's token: a
+# PR opened with GITHUB_TOKEN would trigger no workflow, so build.yml would
+# never run on the bot's PR.
+permissions:
+  contents: read
+
+concurrency:
+  group: security-sweep-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the GitHub App is configured
+        if: github.event_name != 'pull_request'
+        env:
+          APP_ID: ${{ vars.SECURITY_BOT_APP_ID }}
+          HAS_KEY: ${{ secrets.SECURITY_BOT_PRIVATE_KEY != '' }}
+        run: |
+          if [ -z "$APP_ID" ] || [ "$HAS_KEY" != "true" ]; then
+            echo "::error::The security sweep needs its GitHub App: set the Actions variable SECURITY_BOT_APP_ID and the secret SECURITY_BOT_PRIVATE_KEY (docs/SECURITY-SWEEP.md)."
+            exit 1
+          fi
+
+      - name: App token
+        id: app
+        if: github.event_name != 'pull_request'
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.SECURITY_BOT_APP_ID }}
+          private-key: ${{ secrets.SECURITY_BOT_PRIVATE_KEY }}
+
+      # No credentials left in .git/config: `uv lock` may build a package
+      # from source, and that build mustn't be able to push. The push below
+      # passes the App token itself.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'dev' }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the audit tools
+        run: pip install "pip-audit==2.9.0" "uv==0.10.9" "packaging>=24"
+
+      # pip-audit exits 1 when it finds something; any other exit is the
+      # audit failing, and fails here rather than as unreadable JSON later.
+      # The same export build.yml's audit gate uses.
+      - name: Audit dev's uv.lock
+        run: |
+          uv export --frozen --all-extras --all-groups --no-hashes --no-emit-project -o "$RUNNER_TEMP/reqs.txt" -q
+          pip-audit -r "$RUNNER_TEMP/reqs.txt" --disable-pip --no-deps --format json -o "$RUNNER_TEMP/before.json" \
+            || [ $? -eq 1 ]
+
+      - name: Lock the smallest fix
+        id: lock
+        run: |
+          python tools/security_sweep.py plan "$RUNNER_TEMP/before.json" > "$RUNNER_TEMP/upgrades.txt"
+          if [ -s "$RUNNER_TEMP/upgrades.txt" ]; then
+            # One package whose fix conflicts mustn't block the others: on a
+            # failure, retry each alone, keeping every one that locked.
+            cp uv.lock "$RUNNER_TEMP/uv.lock.ok"
+            if ! uv lock $(cat "$RUNNER_TEMP/upgrades.txt"); then
+              cp "$RUNNER_TEMP/uv.lock.ok" uv.lock
+              while read -r arg; do
+                if uv lock "$arg"; then
+                  cp uv.lock "$RUNNER_TEMP/uv.lock.ok"
+                else
+                  echo "::warning::uv lock $arg failed; it stays in the issue."
+                  cp "$RUNNER_TEMP/uv.lock.ok" uv.lock
+                fi
+              done < "$RUNNER_TEMP/upgrades.txt"
+            fi
+            uv export --frozen --all-extras --all-groups --no-hashes --no-emit-project -o "$RUNNER_TEMP/reqs.txt" -q
+            pip-audit -r "$RUNNER_TEMP/reqs.txt" --disable-pip --no-deps --format json -o "$RUNNER_TEMP/after.json" \
+              || [ $? -eq 1 ]
+          else
+            cp "$RUNNER_TEMP/before.json" "$RUNNER_TEMP/after.json"
+          fi
+          python tools/security_sweep.py report "$RUNNER_TEMP/before.json" "$RUNNER_TEMP/after.json" --out "$RUNNER_TEMP/report.json"
+          jq -r .pr_body "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/pr.md"
+          jq -r '.issue_body // empty' "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/issue.md"
+          fixed=$(jq '.fixed | length' "$RUNNER_TEMP/report.json")
+          echo "fixed=$fixed" >> "$GITHUB_OUTPUT"
+          echo "remaining=$(jq '.remaining | length' "$RUNNER_TEMP/report.json")" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Security sweep"
+            if [ "$fixed" = 0 ]; then echo "Nothing to fix by locking."; else cat "$RUNNER_TEMP/pr.md"; fi
+            if [ -s "$RUNNER_TEMP/issue.md" ]; then echo; cat "$RUNNER_TEMP/issue.md"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Decided by what the report counts as fixed, not by whether uv.lock
+      # changed: a lock can change and fix nothing, and then there's no title.
+      - name: Open or update the fix PR into dev
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BOT: ${{ steps.app.outputs.app-slug }}[bot]
+          FIXED: ${{ steps.lock.outputs.fixed }}
+          REMAINING: ${{ steps.lock.outputs.remaining }}
+        run: |
+          pr=$(gh pr list --head security/sweep --base dev --state open --json number --jq '.[0].number // empty')
+          if [ "$FIXED" = 0 ]; then
+            if [ -n "$pr" ] && [ "$REMAINING" = 0 ]; then
+              gh pr close "$pr" --delete-branch --comment "dev's uv.lock has no known vulnerability now, so this fix isn't needed."
+            fi
+            echo "Nothing to fix by locking; no PR."
+            exit 0
+          fi
+          title=$(jq -r .pr_title "$RUNNER_TEMP/report.json")
+          git config user.name "$BOT"
+          git config user.email "$BOT@users.noreply.github.com"
+          git switch -C security/sweep
+          git commit -q -m "$title" -- uv.lock
+          # The same tree as the open branch: pushing again would rerun
+          # build.yml on the PR and could dismiss an approval, for nothing.
+          if git fetch -q origin security/sweep && git diff --quiet FETCH_HEAD HEAD; then
+            echo "security/sweep already holds this fix."
+          else
+            git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/security/sweep
+          fi
+          gh label create security --color B60205 --description "Security sweep" --force
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$title" --body-file "$RUNNER_TEMP/pr.md"
+          else
+            gh pr create --base dev --head security/sweep --title "$title" --body-file "$RUNNER_TEMP/pr.md" --label security
+            pr=$(gh pr list --head security/sweep --base dev --state open --json number --jq '.[0].number // empty')
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/rules/branches/dev" > "$RUNNER_TEMP/rules.json"
+          if [ "$(python tools/security_sweep.py auto-merge "$RUNNER_TEMP/rules.json")" = true ]; then
+            gh pr merge "$pr" --auto --squash \
+              || echo "::notice::Could not enable auto-merge on PR #$pr (is Allow auto-merge on?); it waits for review."
+          else
+            echo "::notice::No ruleset on dev requires status checks, so PR #$pr waits for review instead of merging itself."
+          fi
+
+      - name: Open, update or close the issue
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          title=$(jq -r .issue_title "$RUNNER_TEMP/report.json")
+          issue=$(gh issue list --label security --state open --search "\"$title\" in:title" --json number,title \
+            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [ -s "$RUNNER_TEMP/issue.md" ]; then
+            gh label create security --color B60205 --description "Security sweep" --force
+            if [ -n "$issue" ]; then
+              gh issue edit "$issue" --body-file "$RUNNER_TEMP/issue.md"
+            else
+              gh issue create --title "$title" --body-file "$RUNNER_TEMP/issue.md" --label security
+            fi
+          elif [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "Today's sweep found nothing it can't fix by locking a newer version."
+          fi
+
+  # A fix that reached dev (merged by a person, or by auto-merge) goes on to
+  # main only through a PR the user reviews. Runs on each uv.lock change on
+  # dev, and daily in case a push was missed; idempotent either way.
+  promote:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the GitHub App is configured
+        env:
+          APP_ID: ${{ vars.SECURITY_BOT_APP_ID }}
+          HAS_KEY: ${{ secrets.SECURITY_BOT_PRIVATE_KEY != '' }}
+        run: |
+          if [ -z "$APP_ID" ] || [ "$HAS_KEY" != "true" ]; then
+            echo "::error::The security sweep needs its GitHub App: set the Actions variable SECURITY_BOT_APP_ID and the secret SECURITY_BOT_PRIVATE_KEY (docs/SECURITY-SWEEP.md)."
+            exit 1
+          fi
+
+      - name: App token
+        id: app
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.SECURITY_BOT_APP_ID }}
+          private-key: ${{ secrets.SECURITY_BOT_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Open or comment on the dev -> main PR
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          fixes=$(git log origin/main..origin/dev --format='- %s' | grep -E '^- fix\(deps\): patch [0-9]+ known vulnerabilit' || true)
+          if [ -z "$fixes" ]; then
+            echo "No security fix on dev waiting for main."
+            exit 0
+          fi
+          body=$(printf 'dev carries security fixes from the daily sweep that main does not have yet:\n\n%s\n\nReview and merge to ship them.' "$fixes")
+          # The same fixes are named once, in the PR body or a comment.
+          marker="<!-- security-sweep $(printf '%s' "$fixes" | sha1sum | cut -c1-12) -->"
+          gh label create security --color B60205 --description "Security sweep" --force
+          pr=$(gh pr list --base main --head dev --state open --json number --jq '.[0].number // empty')
+          if [ -z "$pr" ]; then
+            gh pr create --base main --head dev --title "Promote security fixes from dev to main" \
+              --body "$(printf '%s\n\n%s' "$body" "$marker")" --label security
+            exit 0
+          fi
+          if gh pr view "$pr" --json body,comments --jq '.body, .comments[].body' | grep -qF "$marker"; then
+            echo "PR #$pr already names these fixes."
+          else
+            gh pr edit "$pr" --add-label security
+            gh pr comment "$pr" --body "$(printf '%s\n\n%s' "$body" "$marker")"
+          fi

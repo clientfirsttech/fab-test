@@ -39,6 +39,7 @@ Criteria {
       `uv export --frozen --all-extras --all-groups --no-hashes --no-emit-project -o <scratch>/locked-reqs.txt -q`
       `uvx pip-audit --desc -r <scratch>/locked-reqs.txt --disable-pip --no-deps`
       Write the export to a scratch/temp directory, never the repo. Any reported vulnerability is a blocking finding.
+      Between pushes, .github/workflows/security-sweep.yml runs the same audit daily on dev and opens the fix as a PR (docs/SECURITY-SWEEP.md); a diff that changes uv.lock on security/sweep is that fix.
   Prefix with `uv run` when the tools are not on PATH. Report every failure as a blocking finding, quoting the tool output.
 }
 
