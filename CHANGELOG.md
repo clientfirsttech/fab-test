@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-29
+
+- 🔒 - Daily Security Sweep - `.github/workflows/security-sweep.yml` audits `dev`'s `uv.lock` every day instead of only on a push, moves each vulnerable package to the lowest version that fixes it, and opens one PR into `dev`. It keeps one issue for what it can't fix, and once a fix is on `dev`, opens or comments on the `dev` → `main` PR for review. Dependabot's version updates now target `dev`. Setup, including the GitHub App it needs, is in `docs/SECURITY-SWEEP.md`.
+## 2026-12-01
+
+- 🔒 - CodeQL First-Scan Fixes - `tools/check_tool_updates.py` sends `GITHUB_TOKEN` only when the URL's host is `api.github.com`, not to any URL containing that text. `build.yml` and `playwright-demo.yml` declare a read-only token, and a test fails any workflow that leaves its token scope undeclared.
+
 ## 2026-11-28
 
 - 🐛 - `pbir --workspace` Applies Slicer Contracts - Against the workspace, a report that broke its slicer contract passed: Fabric exports a deployed report with a zeroed `logicalId`, so no contract paired and nothing said so. A deployed report now pairs with the contract of the local report of the same display name, and gets the same findings the local run gives. When two local reports with contracts share that name, the run adds a `CONTRACT.unapplied` finding (a warning; an error under CI) instead of passing. A run over every report names each contract that paired with no report.

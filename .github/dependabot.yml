@@ -1,13 +1,19 @@
 version: 2
+# Every update targets dev, which the user promotes to main by PR; the
+# default branch is main, so without target-branch they would skip dev.
+# Security fixes come daily from .github/workflows/security-sweep.yml
+# (Security Sweep epic), so version updates stay weekly.
 updates:
   # Python dependencies pinned in pyproject.toml.
   - package-ecosystem: "pip"
     directory: "/"
+    target-branch: "dev"
     schedule:
       interval: "weekly"
 
   # Actions pinned by SHA/tag in .github/workflows/*.yml.
   - package-ecosystem: "github-actions"
     directory: "/"
+    target-branch: "dev"
     schedule:
       interval: "weekly"

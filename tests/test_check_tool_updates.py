@@ -403,7 +403,15 @@ def test_main_without_fail_on_update_exits_zero_despite_drift(monkeypatch):
     assert c.main([]) == 0
 
 
-def test_get_json_sends_the_github_token_when_set(monkeypatch):
+@pytest.mark.parametrize(("url", "sends_token"), [
+    ("https://api.github.com/repos/x/y/releases", True),
+    # CodeQL py/incomplete-url-substring-sanitization: a substring check sent it to all of these
+    ("https://evil.example/?next=api.github.com", False),
+    ("https://api.github.com.evil.example/repos/x/y/releases", False),
+    ("https://evil.example/api.github.com/repos/x/y/releases", False),
+    ("https://pypi.org/pypi/pql-test/json", False),
+])
+def test_given_a_url_should_send_the_github_token_only_to_api_github_com(monkeypatch, url, sends_token):
     monkeypatch.setenv("GITHUB_TOKEN", "s3cr3t-token")
     captured = {}
 
@@ -423,9 +431,9 @@ def test_get_json_sends_the_github_token_when_set(monkeypatch):
 
     monkeypatch.setattr(c.urllib.request, "urlopen", _fake_urlopen)
 
-    c._get_json("https://api.github.com/repos/x/y/releases")
+    c._get_json(url)
 
-    assert captured["headers"].get("Authorization") == "Bearer s3cr3t-token"
+    assert captured["headers"].get("Authorization") == ("Bearer s3cr3t-token" if sends_token else None)
 
 
 def test_get_json_refuses_a_non_https_url():
