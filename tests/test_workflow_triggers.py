@@ -132,6 +132,17 @@ def test_the_tools_the_workflows_call_exist():
                     assert (_ROOT / token).exists(), f"{name} calls missing {token}"
 
 
+@pytest.mark.fab_test
+@pytest.mark.parametrize("name", sorted(_EXPECTED_WORKFLOWS))
+def test_given_a_workflow_should_declare_its_token_permissions(name):
+    """Without `permissions:`, a job gets the repository's default token scope (CodeQL
+    actions/missing-workflow-permissions). Declared at the top, or on every job."""
+    data = yaml.safe_load((_WORKFLOWS / name).read_text(encoding="utf-8"))
+    undeclared = [job for job, spec in data["jobs"].items() if "permissions" not in spec]
+
+    assert "permissions" in data or undeclared == [], f"{name}: {undeclared} run with the default token scope"
+
+
 # --------------------------------------------------------------------------
 # check-tool-updates.yml (Tool Version Currency epic)
 # --------------------------------------------------------------------------

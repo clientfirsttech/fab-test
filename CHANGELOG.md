@@ -3,6 +3,9 @@
 ## 2026-11-29
 
 - 🔒 - Daily Security Sweep - `.github/workflows/security-sweep.yml` audits `dev`'s `uv.lock` every day instead of only on a push, moves each vulnerable package to the lowest version that fixes it, and opens one PR into `dev`. It keeps one issue for what it can't fix, and once a fix is on `dev`, opens or comments on the `dev` → `main` PR for review. Dependabot's version updates now target `dev`. Setup, including the GitHub App it needs, is in `docs/SECURITY-SWEEP.md`.
+## 2026-12-01
+
+- 🔒 - CodeQL First-Scan Fixes - `tools/check_tool_updates.py` sends `GITHUB_TOKEN` only when the URL's host is `api.github.com`, not to any URL containing that text. `build.yml` and `playwright-demo.yml` declare a read-only token, and a test fails any workflow that leaves its token scope undeclared.
 
 ## 2026-11-28
 
