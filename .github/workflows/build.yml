@@ -5,6 +5,11 @@ on:
   push:
     branches: [main, dev]
 
+# The token only reads (CodeQL actions/missing-workflow-permissions); without
+# this, jobs get the repository's default scope.
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: Lint (ruff)

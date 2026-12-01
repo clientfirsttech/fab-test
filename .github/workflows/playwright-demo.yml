@@ -66,6 +66,11 @@ on:
         type: choice
         options: ["1", "2", "4", "8"]
 
+# The token only reads (CodeQL actions/missing-workflow-permissions); without
+# this, jobs get the repository's default scope.
+permissions:
+  contents: read
+
 jobs:
   playwright-demo:
     name: fab-test playwright (demo)

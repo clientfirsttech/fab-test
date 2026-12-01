@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-01
+
+- 🔒 - CodeQL First-Scan Fixes - `tools/check_tool_updates.py` sends `GITHUB_TOKEN` only when the URL's host is `api.github.com`, not to any URL containing that text. `build.yml` and `playwright-demo.yml` declare a read-only token, and a test fails any workflow that leaves its token scope undeclared.
+
 ## 2026-11-28
 
 - 🧪 - Tests That Can't Fail Are Caught - `tests/test_quality_ratchets.py` counts, per test file, the shapes that let a test pass on a wrong answer (`pytest.raises` without `match=`, no assertion, only `is not None`/`isinstance`/one-word checks) and every mock, and fails when a file's count grows. Live CI fails a skipped test unless the runner can't run it, so a missing tool no longer leaves a check unverified while the run is green. Branches now count toward the 80% coverage floor, and each PR's summary lists its changed lines and branches that never ran. A `fab-test-pytest` skill tells agents and reviewers how to write a test that would notice a wrong answer.
