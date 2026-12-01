@@ -52,7 +52,7 @@ jobs:
       - name: App token
         id: app
         if: github.event_name != 'pull_request'
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ vars.SECURITY_BOT_APP_ID }}
           private-key: ${{ secrets.SECURITY_BOT_PRIVATE_KEY }}
@@ -201,7 +201,7 @@ jobs:
 
       - name: App token
         id: app
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ vars.SECURITY_BOT_APP_ID }}
           private-key: ${{ secrets.SECURITY_BOT_PRIVATE_KEY }}
