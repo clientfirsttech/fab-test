@@ -244,6 +244,8 @@ def test_given_a_pbir_run_should_print_each_unused_contract_once(tmp_path, monke
     args = _RunAnalyzerArgs(tmp_path / "repo", tmp_path / "out", output_format="text")
     args.analyzer, args.as_of, args.contract = "pbir", datetime.date(2026, 11, 14), None
     prepare_contracts(args)
+    # Only the notice's wiring through _run_analyzer is under test; the real inspector run with
+    # contracts is tests/test_analyzers_live.py (pbir, local and --workspace).
     monkeypatch.setattr(fab_test_execution, "_preflight", lambda *a, **k: None)
     monkeypatch.setattr(fab_test_execution, "_run_one_artifact", lambda name, artifact, *a: (artifact.stem, 0))
 

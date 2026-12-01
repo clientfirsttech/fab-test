@@ -58,7 +58,7 @@ class TestRunInspector:
         inspector.chmod(0o755)
         output = tmp_path / "fab-test-results" / "pbir" / "SalesReport" / "envelope.json"
 
-        mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+        mock_run.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
 
         class Args:
             artifact_path = str(artifact)
@@ -206,7 +206,7 @@ class TestRunInspector:
             json.dumps({"Results": findings}), encoding="utf-8"
         )
 
-        mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+        mock_run.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
 
         class Args:
             artifact_path = str(artifact)
@@ -252,7 +252,7 @@ class TestRunInspector:
             json.dumps({"Results": findings}), encoding="utf-8"
         )
 
-        mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+        mock_run.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
 
         class Args:
             artifact_path = str(artifact)
@@ -298,7 +298,7 @@ class TestRunInspector:
             json.dumps({"Results": findings}), encoding="utf-8"
         )
 
-        mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+        mock_run.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
 
         class Args:
             artifact_path = str(artifact)
@@ -352,7 +352,7 @@ class TestRunInspector:
             json.dumps({"Results": findings}), encoding="utf-8"
         )
 
-        mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+        mock_run.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
 
         class Args:
             artifact_path = str(artifact)
@@ -433,7 +433,7 @@ class TestRunInspector:
             ).encode("utf-8")
         )
 
-        mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+        mock_run.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
 
         class Args:
             artifact_path = str(artifact)
@@ -481,7 +481,7 @@ class TestRunInspector:
             json.dumps({"Results": findings}), encoding="utf-8"
         )
 
-        mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+        mock_run.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
 
         class Args:
             artifact_path = str(artifact)
@@ -673,7 +673,7 @@ def test_given_a_contract_that_cant_apply_should_name_it_in_the_envelope_and_fai
     inspector.write_text("fake", encoding="utf-8")
     inspector.chmod(0o755)
     output = tmp_path / "out" / "envelope.json"
-    mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+    mock_run.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
 
     class Args:
         artifact_path = str(artifact)
@@ -703,7 +703,7 @@ def test_given_the_tool_never_ran_should_stay_an_error_with_an_unapplied_contrac
     inspector.write_text("fake", encoding="utf-8")
     inspector.chmod(0o755)
     output = tmp_path / "out" / "envelope.json"
-    mock_run.return_value = mock.Mock(returncode=134, stdout="", stderr="no runtime")
+    mock_run.return_value = subprocess.CompletedProcess([], 134, stdout="", stderr="no runtime")
 
     class Args:
         artifact_path = str(artifact)
