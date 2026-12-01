@@ -1,6 +1,6 @@
 name: Security sweep
 
-# Security Sweep epic (tasks/security-sweep-epic.md; setup in
+# Security Sweep epic (tasks/archive/2026-12-01-security-sweep.md; setup in
 # docs/SECURITY-SWEEP.md). Every day: audit the versions dev's uv.lock pins,
 # lock the smallest fix, open or update one PR into dev, and keep one issue
 # for what can't be fixed. When a fix lands on dev, open (or comment on) the
