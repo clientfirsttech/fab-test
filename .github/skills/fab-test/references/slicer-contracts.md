@@ -94,7 +94,9 @@ fab-test pbir --artifact Sales --as-of 2027-01-15   # reproduce a run on a given
 fab-test pbir --artifact Sales --contract path/to/contract.yaml   # skip pairing
 ```
 
-`--contract FILE` applies to every report in the run, so use it with one report (a deployed report exported for `--workspace` has no `logicalId` to pair on). `all`, `local` and `explain pbir` pair contracts too.
+`--contract FILE` applies to every report in the run, so use it with one report. `all`, `local` and `explain pbir` pair contracts too.
+
+Against the workspace (`--workspace`, `WS.Workspace/NAME`), a deployed report's export carries no `logicalId`, so it pairs by display name: with the contract of the local report (under `--artifact-dir` or `fab-tests/`) that has the same name. Run from the repository that holds the report. If two local reports with contracts share the name, the contract isn't applied and the run says so with a `CONTRACT.unapplied` finding (a warning; an error under CI). A run over every report names each contract that paired with no report.
 
 ## Linting a contract
 

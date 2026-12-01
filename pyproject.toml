@@ -140,7 +140,9 @@ include = ["fab_test*"]
 # CI invocation (--cov-fail-under=80), never here and never in pytest.ini,
 # where it would fail every granular `pytest -m <marker>` run.
 source = ["src/fab_test"]
-branch = false
+# Branches count toward the floor (Test Quality epic): an error branch never taken is as
+# untested as a line never run. Measured 2026-11-28: 87% for the fast half alone, lines 89%.
+branch = true
 
 # Operational scripts, not library code. Each needs a live service to
 # execute at all, so a unit test can only assert that its argument parser

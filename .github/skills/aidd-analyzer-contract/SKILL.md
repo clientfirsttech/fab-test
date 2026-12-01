@@ -68,11 +68,17 @@ Constraints {
     _WRAPPED_TOOLS, and doctor readiness via requires_runtime/requires_platform
   (in-house, pure Python) => doctor reports it ready with no install step
 
+  // Modes — the same checks wherever it runs (Service Mode Parity)
+  (supports --workspace or WS.Workspace/NAME) => every check, rules overlay and authored file applies in each mode: the local folder, local/NAME, WS.Workspace/NAME and --workspace
+  An export carries no stable identity (getDefinition zeroed a Report's .platform logicalId, probed 2026-11-28; probe other types before relying on theirs), so an authored file pairs with a deployed item by display name, through the local item that records the identity
+  (a check or authored file can't apply in a mode) => a finding naming it, a warning that is an error under CI; never a silent pass
+
   // Proof
   Add a pytest marker in pytest.ini and in conftest's _ANALYZER_MARKERS/_MARKER_SUFFIX
   (the change grows a file at its test_module_budget ceiling) => split on the module's seam
     or record the growth in its exemption; never let the suite fail on it
-  Run the analyzer alone, via `all`, and via `local` through the installed console script
+  Run the analyzer alone, via `all`, via `local`, and (supports it) with `--workspace`, through the installed console script
+  (supports --workspace) => a live test compares local and service findings item by item: tests/test_analyzers_live.py, or a *_live.py a fabric-demo workflow runs
   Document all three callers with the `document` skill before the epic is done
 }
 
@@ -82,7 +88,8 @@ addAnalyzer(name) {
   1. Read references/checklist.md and list every touch point this analyzer needs
   2. Read references/known-gaps.md; do not copy a sibling's known deviation
   3. Write the requirements into the epic as Given/should lines (one per contract
-     group above that applies), including the module-budget plan
+     group above that applies), including the module-budget plan and, for every
+     check and authored file, how it applies in each mode
   4. TDD the wrapper first (aidd-tdd), then registration, then aggregate wiring
   5. Verify through the real CLI: `fab-test <name>`, `all`, `local`, `list`,
      `explain`, `doctor`, `--report`, `--open-report`, `--output-format json`,
@@ -92,6 +99,7 @@ addAnalyzer(name) {
 
 reviewAnalyzer(diff) {
   Check the diff against every Constraint above |> report each unmet one with its checklist row
+  (a check, overlay or pairing that only one mode applies, or that no live test runs in both) => a finding
 }
 
 Commands {

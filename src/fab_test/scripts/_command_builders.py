@@ -158,7 +158,7 @@ def build_pbir_command(
     inspector = getattr(args, "_resolved_tool_path", None) or (
         getattr(args, "inspector_path", None) or _env("PBIR_INSPECTOR_PATH", _DEFAULT_INSPECTOR_PATH)
     )
-    rules_path, contract_summary = apply_slicer_contract(
+    rules_path, contract_summary, unapplied = apply_slicer_contract(
         artifact, args, output_dir, _resolve_pbir_rules_path(args, output_dir)
     )
     output = output_dir / "pbir" / results_stem(artifact) / "envelope.json"
@@ -183,6 +183,8 @@ def build_pbir_command(
     # so attach_report stands aside once that one exists.
     if contract_summary:
         command.extend(["--contract-summary", str(contract_summary)])
+    if unapplied:
+        command.extend(["--contract-unapplied", unapplied])
     if resolve_report(args):
         command.append("--emit-html")
     return command

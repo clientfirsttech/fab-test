@@ -17,7 +17,7 @@ import yaml
 
 from ._navigator_contract import NAVIGATORS_PROPERTY
 from ._slicer_contract import ENGINE
-from ._slicer_contract_run import report_logical_id
+from ._slicer_contract_run import is_service_export, report_logical_id
 
 Owner = tuple[Any, ...]  # ("slicer", page, table, column) or ("navigator", page)
 
@@ -40,6 +40,9 @@ def read_existing(path: Path, report: Path, force: bool) -> tuple[dict | None, d
     Raises ExistingContractError, saying how to fix it, for anything init couldn't write.
     """
     if not path.exists():
+        if is_service_export(report):
+            raise ExistingContractError(f"{report} is a service export (its .platform logicalId is zeroed), which "
+                                        "a contract can't pair by; run init on the local report in your repository")
         if not report_logical_id(report):
             raise ExistingContractError(f"{report} has no .platform logicalId, which a contract pairs by; "
                                         "save the report from Power BI Desktop or Fabric to create it")

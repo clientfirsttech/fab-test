@@ -59,6 +59,7 @@ _EXPECTED_WORKFLOWS = {
     "playwright-demo.yml",
     "live-ci.yml",
     "data-agent-live.yml",
+    "security-sweep.yml",
 }
 
 _SELF_STARTING_TRIGGERS = ("push", "pull_request", "pull_request_target", "schedule")
@@ -131,6 +132,17 @@ def test_the_tools_the_workflows_call_exist():
                     assert (_ROOT / token).exists(), f"{name} calls missing {token}"
 
 
+@pytest.mark.fab_test
+@pytest.mark.parametrize("name", sorted(_EXPECTED_WORKFLOWS))
+def test_given_a_workflow_should_declare_its_token_permissions(name):
+    """Without `permissions:`, a job gets the repository's default token scope (CodeQL
+    actions/missing-workflow-permissions). Declared at the top, or on every job."""
+    data = yaml.safe_load((_WORKFLOWS / name).read_text(encoding="utf-8"))
+    undeclared = [job for job, spec in data["jobs"].items() if "permissions" not in spec]
+
+    assert "permissions" in data or undeclared == [], f"{name}: {undeclared} run with the default token scope"
+
+
 # --------------------------------------------------------------------------
 # check-tool-updates.yml (Tool Version Currency epic)
 # --------------------------------------------------------------------------
@@ -188,6 +200,15 @@ def test_dependabot_watches_pip_and_github_actions():
     ecosystems = {update["package-ecosystem"] for update in data["updates"]}
 
     assert ecosystems == {"pip", "github-actions"}, ecosystems
+
+
+@pytest.mark.fab_test
+def test_given_dependabot_should_send_every_update_to_dev():
+    """main is the default branch; updates that skip dev skip the review path (Security Sweep epic)."""
+    data = yaml.safe_load((_ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+
+    assert {u["package-ecosystem"]: u.get("target-branch") for u in data["updates"]} == {
+        "pip": "dev", "github-actions": "dev"}
 
 
 # --------------------------------------------------------------------------

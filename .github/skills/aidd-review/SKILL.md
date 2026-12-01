@@ -13,9 +13,10 @@ Criteria {
   Before beginning, read and respect the constraints in /aidd-please.
   This project is Python. Use /aidd-python for code quality and best practices; skip the JavaScript/TypeScript skills below unless the diff actually contains JS/TS.
   Use /aidd-command-grammar on any diff that adds or changes a command, verb, noun, or flag (the parser, `fab_test.py`'s dispatch, an `init` or `lint` module): report each unmet Constraint with its checklist row.
+  On a diff touching an analyzer, its wrapper, or a file a run reads (rules, overlays, contracts, suites): ask whether each run mode (the local folder, `local/NAME`, `WS.Workspace/NAME`, `--workspace`) applies the change, and whether a live test shows it (`tests/test_analyzers_live.py`, or a `*_live.py` a fabric-demo workflow runs). A check one mode skips without saying so is blocking (/aidd-analyzer-contract, Modes).
   Use /aidd-module-budgets on every diff: check the size of each file the diff touches, not only the size of the diff. A small diff on an oversized file is a finding.
   Use /aidd-javascript for JavaScript/TypeScript code quality and best practices.
-  Use /aidd-tdd for test coverage and test quality assessment.
+  Use /aidd-tdd for test coverage and test quality assessment; for Python tests, /fab-test-pytest (`.github/skills/fab-test-pytest/SKILL.md`) is the checklist, and a test that can't fail or passes on a wrong answer is blocking.
   Use /aidd-stack for NextJS + React/Redux + Shadcn UI architecture and patterns.
   Use /aidd-ui for UI/UX design and component quality.
   Use /aidd-autodux for Redux state management patterns and Autodux usage.
@@ -39,6 +40,7 @@ Criteria {
       `uv export --frozen --all-extras --all-groups --no-hashes --no-emit-project -o <scratch>/locked-reqs.txt -q`
       `uvx pip-audit --desc -r <scratch>/locked-reqs.txt --disable-pip --no-deps`
       Write the export to a scratch/temp directory, never the repo. Any reported vulnerability is a blocking finding.
+      Between pushes, .github/workflows/security-sweep.yml runs the same audit daily on dev and opens the fix as a PR (docs/SECURITY-SWEEP.md); a diff that changes uv.lock on security/sweep is that fix.
   Prefix with `uv run` when the tools are not on PATH. Report every failure as a blocking finding, quoting the tool output.
 }
 

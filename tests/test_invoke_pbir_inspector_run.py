@@ -58,7 +58,7 @@ class TestRunInspector:
         inspector.chmod(0o755)
         output = tmp_path / "fab-test-results" / "pbir" / "SalesReport" / "envelope.json"
 
-        mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+        mock_run.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
 
         class Args:
             artifact_path = str(artifact)
@@ -206,7 +206,7 @@ class TestRunInspector:
             json.dumps({"Results": findings}), encoding="utf-8"
         )
 
-        mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+        mock_run.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
 
         class Args:
             artifact_path = str(artifact)
@@ -252,7 +252,7 @@ class TestRunInspector:
             json.dumps({"Results": findings}), encoding="utf-8"
         )
 
-        mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+        mock_run.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
 
         class Args:
             artifact_path = str(artifact)
@@ -298,7 +298,7 @@ class TestRunInspector:
             json.dumps({"Results": findings}), encoding="utf-8"
         )
 
-        mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+        mock_run.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
 
         class Args:
             artifact_path = str(artifact)
@@ -352,7 +352,7 @@ class TestRunInspector:
             json.dumps({"Results": findings}), encoding="utf-8"
         )
 
-        mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+        mock_run.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
 
         class Args:
             artifact_path = str(artifact)
@@ -433,7 +433,7 @@ class TestRunInspector:
             ).encode("utf-8")
         )
 
-        mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+        mock_run.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
 
         class Args:
             artifact_path = str(artifact)
@@ -481,7 +481,7 @@ class TestRunInspector:
             json.dumps({"Results": findings}), encoding="utf-8"
         )
 
-        mock_run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+        mock_run.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
 
         class Args:
             artifact_path = str(artifact)
@@ -652,3 +652,77 @@ class TestMain:
         assert passed_args.artifact_path == str(artifact)
         assert passed_args.rules_path == str(rules)
         assert passed_args.inspector_path == str(inspector)
+
+
+@pytest.mark.parametrize("ci, status, exit_code", [(False, "warning", 0), (True, "failed", 1)])
+@mock.patch("fab_test.scripts.invoke_pbir_inspector.subprocess.run")
+def test_given_a_contract_that_cant_apply_should_name_it_in_the_envelope_and_fail_under_ci(
+    mock_run, tmp_path: Path, monkeypatch, ci, status, exit_code
+):
+    """Service Mode Parity decision 1: a skipped contract is a finding, never a silent pass."""
+    for name in ("CI", "GITHUB_ACTIONS", "TF_BUILD"):
+        monkeypatch.delenv(name, raising=False)
+    if ci:
+        monkeypatch.setenv("CI", "true")
+    monkeypatch.chdir(tmp_path)
+    artifact = tmp_path / "Sales.Report"
+    artifact.mkdir()
+    rules = tmp_path / "rules.json"
+    rules.write_text("[]", encoding="utf-8")
+    inspector = tmp_path / "PBIRInspectorCLI"
+    inspector.write_text("fake", encoding="utf-8")
+    inspector.chmod(0o755)
+    output = tmp_path / "out" / "envelope.json"
+    mock_run.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
+
+    class Args:
+        artifact_path = str(artifact)
+        rules_path = str(rules)
+        inspector_path = str(inspector)
+        output_path = str(output)
+        emit_html = False
+        contract_unapplied = "2 local reports named 'Sales' have slicer contracts"
+
+    assert run_inspector(Args()) == exit_code
+    envelope = json.loads(output.read_text(encoding="utf-8"))
+    assert envelope["status"] == status
+    assert [(f["rule"], f["message"]) for f in envelope["findings"]] == [
+        ("CONTRACT.unapplied", "slicer contract not applied: 2 local reports named 'Sales' have slicer contracts")]
+
+
+@mock.patch("fab_test.scripts.invoke_pbir_inspector.subprocess.run")
+def test_given_the_tool_never_ran_should_stay_an_error_with_an_unapplied_contract(
+    mock_run, tmp_path: Path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    artifact = tmp_path / "Sales.Report"
+    artifact.mkdir()
+    rules = tmp_path / "rules.json"
+    rules.write_text("[]", encoding="utf-8")
+    inspector = tmp_path / "PBIRInspectorCLI"
+    inspector.write_text("fake", encoding="utf-8")
+    inspector.chmod(0o755)
+    output = tmp_path / "out" / "envelope.json"
+    mock_run.return_value = subprocess.CompletedProcess([], 134, stdout="", stderr="no runtime")
+
+    class Args:
+        artifact_path = str(artifact)
+        rules_path = str(rules)
+        inspector_path = str(inspector)
+        output_path = str(output)
+        emit_html = False
+        contract_unapplied = "ambiguous"
+
+    run_inspector(Args())
+    assert json.loads(output.read_text(encoding="utf-8"))["status"] == "error"
+
+
+def test_given_the_contract_unapplied_flag_should_reach_the_run(monkeypatch, tmp_path: Path):
+    seen = {}
+    monkeypatch.setattr(invoke_pbir_inspector, "run_inspector", lambda args: seen.setdefault("args", args) and 0)
+    monkeypatch.setattr(sys, "argv", ["invoke_pbir_inspector", "--artifact-path", "a", "--rules-path", "r",
+                                      "--inspector-path", "i", "--contract-unapplied", "two named Sales"])
+
+    main()
+
+    assert seen["args"].contract_unapplied == "two named Sales"
