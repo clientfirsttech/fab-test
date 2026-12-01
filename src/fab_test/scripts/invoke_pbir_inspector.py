@@ -35,7 +35,7 @@ from ._analyzer_envelope import (
 )
 from ._pbir_report_fixups import fix_favicon_link, fix_log_type_filter, fix_screenshot_images, mark_contract_ruleset
 from ._pbir_report_page import PAGE_NAME, write_pbir_report
-from ._pbir_rule_sources import contract_line, count_line, tag_sources, unpaired_reason
+from ._pbir_rule_sources import contract_line, count_line, tag_sources, unapplied_finding, unpaired_reason
 from ._table_style import findings_table
 
 _VERBOSITY_LEVELS = {"summary": 0, "default": 1, "verbose": 2, "debug": 3}
@@ -572,8 +572,9 @@ def run_inspector(args: argparse.Namespace) -> int:
 
     level = _verbosity()
     contract_summary = Path(args.contract_summary) if getattr(args, "contract_summary", None) else None
+    unapplied = getattr(args, "contract_unapplied", None) or ""
     _log_run_header(level, artifact_stem, artifact_path, rules_path, inspector_path, output_path, native_out,
-                    contract=contract_line(artifact_path, contract_summary))
+                    contract=contract_line(artifact_path, contract_summary, unapplied))
 
     # Ensure output directories exist before invoking the tool.
     native_out.parent.mkdir(parents=True, exist_ok=True)
@@ -617,6 +618,9 @@ def run_inspector(args: argparse.Namespace) -> int:
         mark_contract_ruleset(native_html_out)
 
     outcome = _classify_inspector_result(findings, proc.returncode, has_output=bool(raw_findings))
+    if unapplied and outcome["status"] != "error":  # a tool that never ran stays the error it is
+        findings.append(unapplied_finding(unapplied))
+        outcome = _classify_inspector_result(findings, proc.returncode)
     env = write_results(
         WrapperResult(
             output_path,
@@ -632,7 +636,7 @@ def run_inspector(args: argparse.Namespace) -> int:
         native_html_out=native_html_out,
         contract_summary=contract_summary,
         report_page=emit_html,
-        unpaired="" if contract_summary is not None else unpaired_reason(artifact_path),
+        unpaired="" if contract_summary is not None else unpaired_reason(artifact_path, unapplied),
     )
     _log_inspector_outcome(outcome, findings, env, level, paired=contract_summary is not None)
 
@@ -679,6 +683,11 @@ def main() -> int:
         "--contract-summary",
         default=None,
         help="Slicer contract summary JSON (as-of date, resolved values) to copy into the envelope",
+    )
+    parser.add_argument(
+        "--contract-unapplied",
+        default=None,
+        help="Why a slicer contract for this report could not apply; recorded as a finding",
     )
     parser.add_argument(
         "--emit-html",

@@ -439,8 +439,14 @@
    "status": "failed"
   },
   "SampleModel-DefaultState": {
-   "findings": [],
-   "status": "passed"
+   "findings": [
+    [
+     "CONTRACT.half-year-current",
+     "error",
+     "Standard Slicers"
+    ]
+   ],
+   "status": "failed"
   },
   "SampleModel-PQLAssert": {
    "findings": [

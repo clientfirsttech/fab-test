@@ -9,7 +9,8 @@
 
 ## 2026-11-28
 
-- 🧪 - Tests That Can't Fail Are Caught - `tests/test_quality_ratchets.py` counts, per test file, the shapes that let a test pass on a wrong answer (`pytest.raises` without `match=`, no assertion, only `is not None`/`isinstance`/one-word checks) and every mock, and fails when a file's count grows. Live CI fails a skipped test unless the runner can't run it, so a missing tool no longer leaves a check unverified while the run is green. Branches now count toward the 80% coverage floor, and each PR's summary lists its changed lines and branches that never ran. A `fab-test-pytest` skill tells agents and reviewers how to write a test that would notice a wrong answer.
+- 🐛 - `pbir --workspace` Applies Slicer Contracts - Against the workspace, a report that broke its slicer contract passed: Fabric exports a deployed report with a zeroed `logicalId`, so no contract paired and nothing said so. A deployed report now pairs with the contract of the local report of the same display name, and gets the same findings the local run gives. When two local reports with contracts share that name, the run adds a `CONTRACT.unapplied` finding (a warning; an error under CI) instead of passing. A run over every report names each contract that paired with no report.
+- 📝 - AIDD Skills Ask About Every Run Mode - `aidd-analyzer-contract`, `aidd-command-grammar` and `aidd-review` now require each check, overlay and authored file to apply locally and against the workspace (or say it can't), and a live test that compares the two.
 
 ## 2026-11-22
 

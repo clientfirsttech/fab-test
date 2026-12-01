@@ -41,11 +41,7 @@ _EXTRA = {"pbir": ["--as-of", _AS_OF], "rdl": ["--all"]}
 _LOCAL_ONLY_STEMS = {"rdl": {"ACC-03"}}
 # Items whose local and service runs differ for a known product gap, each with its epic. A ratchet:
 # when the gap closes the agreement test fails, asking for the entry to go.
-_KNOWN_GAPS = {
-    # pbir --workspace skips slicer contracts: an exported report has no logicalId to pair on.
-    # tasks/service-mode-parity-epic.md
-    "pbir": {"SampleModel-DefaultState"},
-}
+_KNOWN_GAPS: dict[str, set[str]] = {}
 _ANALYZERS = [
     "pbir", "a11y", "rdl",
     pytest.param("bpa", marks=pytest.mark.skipif(sys.platform != "win32",

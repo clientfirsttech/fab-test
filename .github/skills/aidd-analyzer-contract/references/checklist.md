@@ -62,6 +62,7 @@ manifest, summary tables and the run index (`fab_test_summary.py`,
 | Marker in `pytest.ini` and `tests/conftest.py` `_ANALYZER_MARKERS`/`_MARKER_SUFFIX` | none between the two |
 | `test_module_budget.py`: `fab_test_parser.py` sits at its exemption ceiling, so a new analyzer adds its subparser in its own module or records an exemption; `fab_test_registry.py` lost its exemption in the Core Module Split | the test |
 | Coverage floor 80% over `src/fab_test` | CI |
+| Local and `--workspace` give the same findings per item, every check and authored file applied in both | `tests/test_analyzers_live.py` (`_KNOWN_GAPS` is its ratchet), run by `live-ci.yml` |
 
 ## Documentation
 

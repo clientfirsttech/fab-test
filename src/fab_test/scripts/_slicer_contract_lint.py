@@ -36,7 +36,14 @@ from ._authoring_output import add_input_flags, level, next_command, print_paylo
 from ._scan import find_artifact_dirs
 from ._slicer_calendar import CalendarError, resolve_contract, today
 from ._slicer_contract import ContractError, load_contract
-from ._slicer_contract_run import AS_OF_HELP, CONTRACT_FILE_HELP, CONTRACT_SUFFIX, contract_files, report_logical_id
+from ._slicer_contract_run import (
+    AS_OF_HELP,
+    CONTRACT_FILE_HELP,
+    CONTRACT_SUFFIX,
+    contract_files,
+    is_service_export,
+    report_logical_id,
+)
 from ._slicer_init_output import (
     TARGET_HELP,
     InitError,
@@ -122,6 +129,9 @@ def paired_contract(report: Path, roots: list[Path], *, required: bool = True) -
     ``required=False`` (contract init) returns None when none pairs yet, instead of refusing.
     """
     logical_id = report_logical_id(report)
+    if is_service_export(report):
+        raise InitError(f"{report} is a service export (its .platform logicalId is zeroed), so no contract can "
+                        "pair with it; run this on the local report in your repository")
     if not logical_id:
         raise InitError(f"{report}/.platform has no logicalId, so no contract can pair with it")
     beside = report.parent / f"{report.name}{CONTRACT_SUFFIX}"

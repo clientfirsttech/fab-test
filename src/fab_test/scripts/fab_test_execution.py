@@ -61,6 +61,7 @@ from ._service_export import (
     ServiceExportError,
     service_skip_exit,
 )
+from ._slicer_contract_run import unused_contract_notices
 from .fab_test_registry import (
     ANALYZER_REGISTRY as _ANALYZER_REGISTRY,
 )
@@ -723,6 +724,8 @@ def _run_analyzer(
     else:
         results = [_run(pair) for pair in indexed]
 
+    for notice in unused_contract_notices(args) if name == "pbir" else []:
+        narrate(notice, output_format=output_format)
     return max(service_skip_exit(name, args), _print_summary(  # a skipped report never passed
         name,
         results,
