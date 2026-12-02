@@ -93,7 +93,7 @@ jobs:
           python-version: "3.12"
 
       # promptfoo 0.124.0 needs Node >= 22.22.0; fab-test installs it on first use.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
 
