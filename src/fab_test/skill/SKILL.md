@@ -1,6 +1,6 @@
 ---
 name: fab-test
-description: fab-test CLI reference for running Fabric artifact analyzers locally and against a workspace (fab-test 1.10.0b5). Covers all subcommands, flags, results, slicer contracts, and Data Agent test suites (writing, editing, running), and how fab-test differs from pytest. Use when invoking, troubleshooting, or extending artifact validation.
+description: fab-test CLI reference for running Fabric artifact analyzers locally and against a workspace (fab-test 1.10.0b6). Covers all subcommands, flags, results, slicer contracts, and Data Agent test suites (writing, editing, running), and how fab-test differs from pytest. Use when invoking, troubleshooting, or extending artifact validation.
 ---
 
 # fab-test
@@ -35,7 +35,7 @@ Discovery matches on folder suffix (`*.SemanticModel`, `*.Report`), never on con
 
 ```bash
 pip install -e .                          # from a checkout
-pip install "cft-fab-test==1.10.0b5"      # from PyPI (a beta: or pip install --pre cft-fab-test); the command is fab-test
+pip install "cft-fab-test==1.10.0b6"      # from PyPI (a beta: or pip install --pre cft-fab-test); the command is fab-test
 pip install "cft-fab-test[playwright]" && playwright install chromium   # before the first playwright run; Linux CI: --with-deps chromium
 ```
 

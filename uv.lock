@@ -262,7 +262,7 @@ requires-dist = [
     { name = "azure-kusto-ingest", marker = "extra == 'telemetry'" },
     { name = "azure-storage-file-datalake", marker = "extra == 'telemetry-lakehouse'", specifier = "==12.25.0" },
     { name = "playwright" },
-    { name = "pql-test", specifier = "==0.2.1" },
+    { name = "pql-test", specifier = "==0.3.0" },
     { name = "pre-commit", marker = "extra == 'dev'" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pytest", marker = "extra == 'playwright'" },
@@ -1091,7 +1091,7 @@ wheels = [
 
 [[package]]
 name = "pql-test"
-version = "0.2.1"
+version = "0.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "azure-identity" },
@@ -1108,9 +1108,9 @@ dependencies = [
     { name = "requests" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2f/71/549f617dbce0f6658f312a106c4ec941884a479c7daa25d014c9e0d9ef60/pql_test-0.2.1.tar.gz", hash = "sha256:c0ff61ef460adaa16f8dfd215b6364fcaa4c5b40e6318d6b65c0a93dcdde7ef2", size = 354949, upload-time = "2026-11-13T16:17:11.106Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fe/86/f9d8335851ab30903607327d7f22a94c5fdadb64c816c5a8703a87f9f18c/pql_test-0.3.0.tar.gz", hash = "sha256:760b44db72a9e0a824b5d4e018b7fa9fea6b4ebef665fdac6688c1432424a10b", size = 399140, upload-time = "2026-12-02T19:09:36.523Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/72/c2/915e5d19811dc6d864c7479f7aebb39a005c3853b2225c183695af786557/pql_test-0.2.1-py3-none-any.whl", hash = "sha256:eb122855ddcd9bdad49209ade204aa0dfb82e7c0ccbc24907ed9878041d4fe0a", size = 257180, upload-time = "2026-11-13T16:17:09.139Z" },
+    { url = "https://files.pythonhosted.org/packages/c1/10/2a564fa59ef4c6ad7fde1cc22b393d9511ec4d90145da3334cc212b1f4b3/pql_test-0.3.0-py3-none-any.whl", hash = "sha256:59569058d64a3ed0719d81823c475ab6050047a3c03c0f13147e72ff6d9eb510", size = 291845, upload-time = "2026-12-02T19:09:34.782Z" },
 ]
 
 [[package]]

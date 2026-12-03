@@ -70,7 +70,7 @@ jobs:
           dotnet-version: "10.0.x"
 
       # a11y builds pbir-a11y with npm, which the playwright image lacks.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
 

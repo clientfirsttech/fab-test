@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-02
+
+- 📦 - Version `1.10.0b6`. `1.10.0b5` is on PyPI, so the `pql-test` pin ships in the next beta. Install docs, pipeline examples and both fab-test skill copies name the new version.
+- 📦 - `pql-test` Pin `0.3.0` - Up from `0.2.1`; same license (AGPL-3.0-only), dependencies and Python floor, and an identical test runner. New in `pql-test`: `contract coverage` (with `--live` and `--min-coverage`) and `contract mapping`, and its own `skill --install copilot` now writes `.github/skills/<skill>/SKILL.md`; fab-test uses none of them. A `<name>.SemanticModel` path now selects the dataset by that name even when `PQL_DATASET_ID` is set, which fab-test never sets. Checked live against `SampleModel-PQLAssert` in `fab-test-working-area` on both versions, directly, through `all`, under `-q`, `-v` and `--format json`: the native JSON keys, the 86/78/8/0 counts, the eight failing tests and every finding match `0.2.1`, and a model with no tests reports the same `warning`; no wrapper change.
+
 ## 2026-11-29
 
 - 🔒 - Daily Security Sweep - `.github/workflows/security-sweep.yml` audits `dev`'s `uv.lock` every day instead of only on a push, moves each vulnerable package to the lowest version that fixes it, and opens one PR into `dev`. It keeps one issue for what it can't fix, and once a fix is on `dev`, opens or comments on the `dev` → `main` PR for review. Dependabot's version updates now target `dev`. Setup, including the GitHub App it needs, is in `docs/SECURITY-SWEEP.md`.

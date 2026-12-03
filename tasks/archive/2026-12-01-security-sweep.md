@@ -1,9 +1,9 @@
 # Security Sweep Epic
 
-**Status**: 🔄 IN PROGRESS 2026-11-29 on `feature/security-sweep`. The user asked for this to be built while away (2026-11-29), so decisions 1-6 are applied **provisionally** and await review. The live proof waits on the GitHub App the user will create.
+**Status**: ✅ COMPLETED (2026-12-01). Merged to `dev` in #84 and to `main` in #85; the first live run passed with the GitHub App. Decisions 1-6 were applied provisionally on 2026-11-29 and accepted when the user merged and closed the epic.
 **Goal**: a vulnerability in a pinned dependency is found within a day, fixed on `dev` by a bot, and offered to `main` as a PR for the user's review.
 
-**Decisions** (proposed and applied provisionally 2026-11-29, awaiting review):
+**Decisions** (applied provisionally 2026-11-29; accepted 2026-12-01):
 
 1. **A scheduled workflow, not Dependabot security updates.** Dependabot's security PRs always target the default branch (`main`), which skips `dev`. `security-sweep.yml` runs `pip-audit` on `dev`'s `uv.lock` every day and fixes on `dev`.
 2. **Daily at 05:00 UTC, plus by hand.** A schedule only fires from the default branch's copy of the workflow, so the sweep starts once this reaches `main`, and it checks out `dev` explicitly.
@@ -98,10 +98,14 @@ Point both Dependabot ecosystems at `dev`.
 
 ## Live Proof
 
-**Blocked on the GitHub App.** Run the sweep by hand on `dev` (`gh workflow run security-sweep.yml --ref dev`, once it is on `main`) and record the run. Until then, the dry run on this PR is the live proof.
+Run the sweep by hand once it is on `main` (`gh workflow run security-sweep.yml`) and record the run.
 
 **Requirements**:
 - Given a real run, should audit, report and leave no duplicate PR or issue on a second run.
+
+**Done 2026-12-01.** Dry run on #84 (no token, PR head checked out without credentials): `pip-audit` found nothing, and every write step and the App token step were skipped. First live run after #85 reached `main` ([run 46735137827](https://github.com/clientfirsttech/fab-test/actions/runs/46735137827), `workflow_dispatch`): the App token was issued in both jobs, `sweep` audited `dev` ("No known vulnerabilities found", "Nothing to fix by locking; no PR."), `promote` found no fix waiting for `main`, and the run left no `security` PR, issue or `security/sweep` branch. `dev` had nothing to fix, so the write path (push, PR, auto-merge against the `dev` ruleset, issue, `dev` → `main` PR) first runs on a real advisory; whether an App push needs the Workflows permission after `dev` changes a workflow is settled then (`docs/SECURITY-SWEEP.md`, troubleshooting).
+
+Repository settings done by the user: the App (owned by the org, installed on `fab-test` only), Dependabot alerts, secret scanning with push protection, CodeQL default setup, auto-merge, auto-deleted head branches, and a `dev` ruleset requiring `build`, `Tests` and `Lint (ruff)`. CodeQL's first scan found 22 alerts in existing code; #83 fixed the five real ones, and the rest are for triage in the Security tab.
 
 ---
 
@@ -132,4 +136,4 @@ Run locally on this branch's `uv.lock`: pip-audit finds nothing, `plan` prints n
 - CI env (`GITHUB_ACTIONS=true CI=true`): 3986 passed.
 - Complexity, module-budget and quality ratchets: pass (in the fast half).
 
-Left: the Live Proof task, which waits on the GitHub App.
+All tasks done.
