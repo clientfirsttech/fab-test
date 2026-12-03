@@ -1,6 +1,6 @@
 # Skill Command Parity Epic
 
-**Status**: 📋 PLANNED (2026-12-03). Decisions approved 2026-12-03 for all three CLIs (pql-test's twin epic lists them); pql-test goes first. The conventions' D1 (no install-everything flag), D2 (two harnesses: `claude` and `agents`) and D3 (skills named after the product; `fab-test` already is) apply.
+**Status**: ✅ IMPLEMENTED (2026-12-03) on `docs/cli-command-review` (#93), awaiting one check: a real VS Code Copilot session listing the skill installed by `--install agents`. Ships in `1.10.0b6` (unpublished, so no further bump). Decisions approved 2026-12-03 for all three CLIs (pql-test's twin epic lists them); pql-test goes first. The conventions' D1 (no install-everything flag), D2 (two harnesses: `claude` and `agents`) and D3 (skills named after the product; `fab-test` already is) apply.
 **Goal**: `fab-test skill` matches the shared `skill` contract, so it works like `pql-test skill` and `pql-lint skill`.
 
 ## Overview
@@ -62,3 +62,5 @@ C7.
 ## Quality Gates
 
 Whole-repo `ruff check .`; the complexity and module-budget ratchets (`_skill` already splits helpers to stay under the branch ratchet, so add new flags as helpers rather than raise it); coverage on the full suite; the CI-env run; `/aidd-command-grammar` and `/cli-command-review skill` with no finding left outside known-gaps.md; the fixed entries removed from known-gaps.md; a real Claude Code session and a real VS Code Copilot session that each list the installed skill.
+
+**Outcome (2026-12-03)**: `ruff check .` clean; complexity ratchet at 0 (`_skill` split into `_skill_from_resource`); the parser's module-budget exemption tightened 1131 → 1088 now that the sub-parser lives in `_skill_parser.py`; full suite 4278 passed (4055 + 223 playwright), coverage 89.74%; the affected tests pass under `GITHUB_ACTIONS=true CI=true`. `/cli-command-review skill`, run through the console script: C1.2, C3.2, C3.3, C5.1–C5.3 and C6.1.1–C6.1.9 conform; the seven fixed rows are gone from known-gaps.md. One finding was there before this epic, and every admin command shares it: `-q`/`--verbose` get argparse's "unrecognized arguments". It's recorded there. `/aidd-command-grammar` doesn't apply: `skill` authors no test file. The conventions match pql-test's `dev` copy (line endings aside); pq-lint has no copy on `dev` yet. Claude Code (headless `claude -p` in a scratch repo) listed `fab-test` after `--install claude` and `NONE` without it. The VS Code Copilot session is still to do.

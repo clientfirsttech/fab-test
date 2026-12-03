@@ -736,6 +736,33 @@ fab-test all \
 
 After all analyzers finish, `fab-test all` prints an aggregate summary table showing analyzer, artifact, status, errors, warnings, and output path, plus total errors and warnings across the run.
 
+### skill
+
+`fab-test skill` lists, prints and installs this skill; `skills` is a hidden alias. It is the same command as `pql-test skill` and `pql-lint skill` (shared CLI conventions, C6.1). How to install it for an agent, and remove an old Copilot copy, is in [Installing the skill for an agent](operations.md#installing-the-skill-for-an-agent).
+
+| Form / flag | Does |
+|---|---|
+| `fab-test skill` | Lists `fab-test` and each reference topic with its description |
+| `--list` | Names only, one per line |
+| `NAME` | Prints `fab-test` (the main file) or one topic (`flags`, `credentials`, ...); an unknown NAME exits `2` listing the valid ones |
+| `--install HARNESS` | Installs for `claude` (`.claude/skills/fab-test/`) or `agents` (`.agents/skills/fab-test/`, read by Copilot, Cursor and Devin). `copilot`, `cursor`, `windsurf`, `devin` are hidden aliases of `agents`; an unknown HARNESS exits `2` listing `claude, agents` |
+| `--show` | One state per harness: `not-installed`, `current`, `outdated`, `foreign` (no fab-test marker), `legacy` (the old `.github/instructions/fab-test/`) |
+| `--uninstall` | Removes what fab-test installed, for every harness; with `--install HARNESS`, only that one (`agents` includes the legacy folder) |
+| `--dry-run` | With `--install`/`--uninstall`: reports the same actions and changes nothing |
+| `--force` | With `--install`: overwrites a file that differs from what this version writes |
+| `--format {text,json}` | `text` |
+
+Install actions: `create`, `update` (an older fab-test wrote it), `unchanged`, `preserve` (differs and wasn't written by an older fab-test; exit `1`, `--force` overwrites). Uninstall actions: `remove`, `refuse` (no marker; never removed; exit `1`). Nothing to remove exits `0`. `--show` combined with another flag, a NAME with `--list`/`--install`/`--uninstall`, or `--dry-run`/`--force` without `--install`/`--uninstall` exits `2` naming why.
+
+`--format json`, one document per form, each with `version`:
+
+```text
+list (bare or --list): {"version", "skills": [{"name", "description", "source_path"}]}
+NAME:                  {"version", "name", "source_path", "content"}  (+ "reference_paths" for fab-test)
+--show:                {"version", "harnesses": [{"harness", "path", "state"}]}
+--install/--uninstall: {"version", "dry_run", "files": [{"harness", "path", "action"}]}
+```
+
 ## Service-mode flags (`bpa`, `pbir`, `a11y`, `rdl`, `all`)
 
 | Flag | Meaning |

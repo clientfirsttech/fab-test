@@ -1,13 +1,11 @@
-"""`fab-test skill`: print and install fab-test's own skill resource.
+"""`fab-test skill`: list, print and install fab-test's own agent skill.
 
-Ships the skill content inside the wheel (fab-test Skill Distribution
-epic) so a consumer's harness config can never drift from the installed
-CLI version by hand-copying a stale file. The resource is a directory --
-a main `SKILL.md` plus `references/*.md` (fab-test Skill Componentization
-epic split the original single 1065-line file, too many tokens to load
-for one subcommand's flags). Follows `fab_test_init._init`'s "idempotent,
-never clobber a differing local copy without --force, --dry-run reports
-the plan" pattern rather than inventing a new one.
+Ships the skill inside the wheel (fab-test Skill Distribution epic) so an
+installed copy can't drift from the CLI that wrote it. The resource is a
+main `SKILL.md` plus `references/*.md` topics. The command follows the
+shared CLI conventions' C6.1 (`cli-command-review/references/conventions.md`),
+the same contract as `pql-test skill` and `pql-lint skill`; where it writes
+and what it owns is `_skill_harness`.
 """
 
 from __future__ import annotations
@@ -15,124 +13,36 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 
 from fab_test import __version__ as _FAB_TEST_VERSION
 
+from . import _skill_harness as harness
 from ._cli_utils import narrate
 from ._fab_test_context import REPO_ROOT
 from ._metadata import resolve_skill_dir
 
-# Where each harness reads its own instructions from, and what its main
-# entry file is named. Claude Code keeps fab-test's own directory shape
-# (SKILL.md + references/) unchanged; Copilot has no "skill" concept, so
-# the closest one-entry-point equivalent is a scoped instructions file
-# (`.github/instructions/*.instructions.md`, `applyTo` glob instead of
-# `name`/`description`) with the same references/ alongside it.
-_HARNESS_BASE_DIRS: dict[str, Path] = {
-    "claude": Path(".claude") / "skills" / "fab-test",
-    "copilot": Path(".github") / "instructions" / "fab-test",
+_REFERENCE_TABLE_ROW = re.compile(
+    r"^\|\s*\[references/([\w-]+)\.md\]\(references/[\w-]+\.md\)\s*\|\s*(.+?)\s*\|\s*$",
+    re.MULTILINE,
+)
+_ACTION_NOTES = {
+    "preserve": " (differs from what this version writes; --force overwrites it)",
+    "refuse": " (not installed by fab-test; left in place)",
 }
-_MAIN_FILENAMES: dict[str, str] = {
-    "claude": "SKILL.md",
-    "copilot": "fab-test.instructions.md",
-}
-
-# Present in the shared description text regardless of harness, so
-# --uninstall can refuse to delete a directory this command did not
-# create without needing a second, harness-specific marker. Checked only
-# against the main file -- reference files carry no frontmatter of their
-# own to mark.
-_OWNERSHIP_MARKER = "fab-test CLI reference for running Fabric artifact analyzers locally"
-
-
-class SkillContentError(Exception):
-    """Raised when the resolved main SKILL.md cannot be adapted to a harness's shape.
-
-    Only ever raised for a repo-override file (`.fab-test/skill/SKILL.md` or
-    `.github/skills/fab-test/SKILL.md`) with no valid YAML frontmatter --
-    the packaged copy is guarded against this by test_skill_resource.py.
-    """
-
-
-def _component_relative_paths(resolved_dir: Path) -> list[Path]:
-    """Return SKILL.md plus every references/*.md, relative to resolved_dir."""
-    paths = [Path("SKILL.md")]
-    references_dir = resolved_dir / "references"
-    if references_dir.is_dir():
-        paths.extend(sorted(p.relative_to(resolved_dir) for p in references_dir.glob("*.md")))
-    return paths
-
-
-def _content_for_harness(harness: str, skill_content: str) -> str:
-    """Adapt the main SKILL.md's frontmatter to the target harness's shape.
-
-    Only Copilot needs a rewrite: its instructions files use `applyTo`
-    instead of `name`, so the frontmatter is rebuilt around the same
-    description and body rather than shipped as a Claude-shaped skill file.
-    Reference files carry no frontmatter and are never passed here.
-    """
-    if harness != "copilot":
-        return skill_content
-    parts = skill_content.split("---", 2)
-    if len(parts) != 3:
-        raise SkillContentError(
-            "the resolved SKILL.md has no YAML frontmatter (expected two "
-            "'---' delimiters) -- cannot build a Copilot instructions file from it"
-        )
-    _, frontmatter, body = parts
-    descriptions = [
-        line.split(":", 1)[1].strip()
-        for line in frontmatter.splitlines()
-        if line.startswith("description:")
-    ]
-    if not descriptions:
-        raise SkillContentError("the resolved SKILL.md's frontmatter has no 'description:' line")
-    # Interpolated into a double-quoted YAML scalar below -- an embedded "
-    # would otherwise close the string early and corrupt the frontmatter.
-    description = descriptions[0].replace('"', "'")
-    return f'---\napplyTo: "**"\ndescription: "{description}"\n---\n{body}'
-
-
-def _target_path(harness: str, relative: Path) -> Path:
-    """Return the installed path for one component, relative to REPO_ROOT."""
-    base = _HARNESS_BASE_DIRS[harness]
-    if relative == Path("SKILL.md"):
-        return base / _MAIN_FILENAMES[harness]
-    return base / relative
-
-
-def _main_target_path(harness: str) -> Path:
-    return REPO_ROOT / _target_path(harness, Path("SKILL.md"))
-
-
-def _installed_version(content: str) -> str | None:
-    match = re.search(r"\(fab-test ([^)\s]+)\)", content)
-    return match.group(1) if match else None
-
-
-def _skill_status(harness: str) -> dict[str, str]:
-    target = _main_target_path(harness)
-    if not target.is_file():
-        return {"status": "missing", "path": str(target)}
-    content = target.read_text(encoding="utf-8")
-    installed_version = _installed_version(content)
-    if installed_version is not None and installed_version != _FAB_TEST_VERSION:
-        return {"status": "version_mismatch", "path": str(target), "version": installed_version}
-    return {"status": "found", "path": str(target)}
 
 
 def _print_json(payload: dict) -> None:
     print(json.dumps(payload, indent=2))
 
 
-_REFERENCE_TABLE_ROW = re.compile(
-    r"^\|\s*\[references/([\w-]+)\.md\]\(references/[\w-]+\.md\)\s*\|\s*(.+?)\s*\|\s*$",
-    re.MULTILINE,
-)
+def _usage_error(message: str) -> int:
+    print(f"fab-test skill: {message}", file=sys.stderr)
+    return 2
 
 
-def _skill_frontmatter_description(main_content: str) -> str:
+def _frontmatter_description(main_content: str) -> str:
     for line in main_content.splitlines():
         if line.startswith("description:"):
             return line.split(":", 1)[1].strip()
@@ -140,232 +50,147 @@ def _skill_frontmatter_description(main_content: str) -> str:
 
 
 def _reference_topics(main_content: str) -> list[tuple[str, str]]:
-    """Parse SKILL.md's own "## Reference files" table (name, description)
-    per row -- the sub-topics a person means by "list the skill files" --
-    rather than hardcoding a second list that would drift from it."""
+    """SKILL.md's own "## Reference files" table, (name, description) per row,
+    rather than a second hand-kept list that would drift from it."""
     return _REFERENCE_TABLE_ROW.findall(main_content)
 
 
-def _skill_list(output_format: str, resolved) -> int:
-    main_content = (resolved.path / "SKILL.md").read_text(encoding="utf-8")
-    rows = [
-        {
-            "name": "fab-test",
-            "description": _skill_frontmatter_description(main_content),
-            "source_path": str(resolved.path / "SKILL.md"),
-        }
+def _skill_rows(resolved_dir: Path) -> list[dict]:
+    main_content = (resolved_dir / "SKILL.md").read_text(encoding="utf-8")
+    rows = [{
+        "name": "fab-test",
+        "description": _frontmatter_description(main_content),
+        "source_path": str(resolved_dir / "SKILL.md"),
+    }]
+    rows += [
+        {"name": name, "description": description, "source_path": str(resolved_dir / "references" / f"{name}.md")}
+        for name, description in _reference_topics(main_content)
     ]
-    for name, description in _reference_topics(main_content):
-        rows.append({
-            "name": name,
-            "description": description,
-            "source_path": str(resolved.path / "references" / f"{name}.md"),
-        })
+    return rows
+
+
+def _skill_list(output_format: str, resolved_dir: Path, *, names_only: bool) -> int:
+    rows = _skill_rows(resolved_dir)
     if output_format == "json":
-        print(json.dumps(rows, indent=2))
+        _print_json({"version": _FAB_TEST_VERSION, "skills": rows})
+    elif names_only:
+        for row in rows:
+            print(row["name"])
     else:
         for row in rows:
-            narrate(f"  {row['name']}: {row['description']}", output_format=output_format)
+            print(f"  {row['name']}: {row['description']}")
     return 0
 
 
-def _skill_print_reference(name: str, output_format: str, resolved) -> int:
-    target = resolved.path / "references" / f"{name}.md"
-    content = target.read_text(encoding="utf-8")
-    if output_format == "json":
-        _print_json({
-            "version": _FAB_TEST_VERSION,
-            "source_path": str(target),
-            "content": content,
-        })
-    else:
+def _skill_print(name: str, output_format: str, resolved_dir: Path) -> int:
+    rows = {row["name"]: row for row in _skill_rows(resolved_dir)}
+    if name not in rows:
+        return _usage_error(f"unknown skill '{name}' -- available: {', '.join(rows)}")
+    source = Path(rows[name]["source_path"])
+    content = source.read_text(encoding="utf-8")
+    if output_format != "json":
         print(content)
-    return 0
-
-
-def _skill_print_named(name: str, output_format: str, resolved) -> int:
-    """Resolve an explicit `name` positional to the main skill, a reference
-    topic, or an error -- split out of `_skill` to keep its own branch
-    count under the complexity ratchet."""
+        return 0
+    payload = {"version": _FAB_TEST_VERSION, "name": name, "source_path": str(source), "content": content}
     if name == "fab-test":
-        return _skill_print(output_format, resolved)
-
-    main_content = (resolved.path / "SKILL.md").read_text(encoding="utf-8")
-    topics = dict(_reference_topics(main_content))
-    if name in topics:
-        return _skill_print_reference(name, output_format, resolved)
-
-    available = ", ".join(["fab-test", *topics])
-    narrate(
-        f"fab-test skill: unknown skill '{name}' -- available: {available}",
-        output_format=output_format,
-    )
-    return 2
-
-
-def _skill_print(output_format: str, resolved) -> int:
-    main_content = (resolved.path / "SKILL.md").read_text(encoding="utf-8")
-    if output_format == "json":
-        reference_paths = [
-            str(resolved.path / relative)
-            for relative in _component_relative_paths(resolved.path)
-            if relative != Path("SKILL.md")
-        ]
-        _print_json({
-            "version": _FAB_TEST_VERSION,
-            "source_path": str(resolved.path / "SKILL.md"),
-            "content": main_content,
-            "reference_paths": reference_paths,
-        })
-    else:
-        print(main_content)
+        payload["reference_paths"] = [str(p) for p in sorted((resolved_dir / "references").glob("*.md"))]
+    _print_json(payload)
     return 0
 
 
-def _skill_show(output_format: str) -> int:
-    rows = {harness: _skill_status(harness) for harness in _HARNESS_BASE_DIRS}
+def _legacy_hint(output_format: str) -> None:
+    legacy = harness.legacy_install(REPO_ROOT)
+    if legacy:
+        narrate(
+            f"  legacy: {legacy} -- an older fab-test installed it for Copilot; "
+            "`fab-test skill --uninstall --install agents` removes it",
+            output_format=output_format,
+        )
+
+
+def _skill_show(output_format: str, resolved_dir: Path) -> int:
+    rows = harness.show_rows(REPO_ROOT, harness.expected_files(resolved_dir))
     if output_format == "json":
-        _print_json(rows)
-    else:
-        for harness, row in rows.items():
-            narrate(f"  {harness}: {row['status']} ({row['path']})", output_format=output_format)
+        _print_json({"version": _FAB_TEST_VERSION, "harnesses": rows})
+        return 0
+    for row in rows:
+        hint = " -- `fab-test skill --uninstall --install agents` removes it" if row["state"] == "legacy" else ""
+        print(f"  {row['harness']}: {row['state']} ({row['path']}){hint}")
     return 0
 
 
-def _install_one(harness: str, relative: Path, content: str, *, dry_run: bool, force: bool) -> dict:
-    target = REPO_ROOT / _target_path(harness, relative)
-    existed_before = target.is_file()
-
-    if existed_before and target.read_text(encoding="utf-8") == content:
-        status = "unchanged"
-    elif existed_before and not force:
-        status = "differs"
-    elif dry_run:
-        status = "would_update" if existed_before else "would_create"
-    else:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
-        status = "updated" if existed_before else "created"
-
-    return {"relative": str(relative), "path": str(target), "status": status}
-
-
-def _skill_install(harness: str, resolved, *, output_format: str, dry_run: bool, force: bool) -> int:
-    try:
-        files = []
-        for relative in _component_relative_paths(resolved.path):
-            content = (resolved.path / relative).read_text(encoding="utf-8")
-            if relative == Path("SKILL.md"):
-                content = _content_for_harness(harness, content)
-            files.append(_install_one(harness, relative, content, dry_run=dry_run, force=force))
-    except SkillContentError as exc:
-        narrate(f"fab-test skill --install {harness}: {exc}", output_format=output_format)
-        return 1
-
-    statuses = {entry["status"] for entry in files}
-    if "differs" in statuses:
-        overall = "differs"
-    elif len(statuses) == 1:
-        overall = next(iter(statuses))
-    else:
-        overall = "mixed"
-    payload = {
-        "harness": harness,
-        "base_path": str(REPO_ROOT / _HARNESS_BASE_DIRS[harness]),
-        "status": overall,
-        "files": files,
-    }
+def _report_files(command: str, rows: list[dict], *, output_format: str, dry_run: bool) -> int:
+    """Print an install or uninstall report (C6.1.3, C6.1.5); exit 1 on a preserved or refused file."""
     if output_format == "json":
-        _print_json(payload)
-    else:
-        for entry in files:
-            narrate(
-                f"  fab-test skill --install {harness}: {entry['status']} ({entry['path']})",
-                output_format=output_format,
-            )
-    return 1 if "differs" in statuses else 0
+        _print_json({"version": _FAB_TEST_VERSION, "dry_run": dry_run, "files": rows})
+        return _report_exit_code(rows)
+    if dry_run:
+        print(f"  fab-test skill {command} --dry-run: nothing changed")
+    if not rows:
+        print(f"  fab-test skill {command}: nothing to remove")
+    for row in rows:
+        print(f"  {row['harness']}: {row['action']} {row['path']}{_ACTION_NOTES.get(row['action'], '')}")
+    return _report_exit_code(rows)
 
 
-def _skill_uninstall(harness: str | None, output_format: str) -> int:
-    if harness is None:
-        narrate(
-            "fab-test skill --uninstall needs --install <harness>",
-            output_format=output_format,
-        )
-        return 2
+def _report_exit_code(rows: list[dict]) -> int:
+    return 1 if any(row["action"] in _ACTION_NOTES for row in rows) else 0
 
-    main_target = _main_target_path(harness)
-    if not main_target.is_file():
-        payload = {"harness": harness, "path": str(main_target), "status": "missing"}
-    elif _OWNERSHIP_MARKER not in main_target.read_text(encoding="utf-8"):
-        payload = {"harness": harness, "path": str(main_target), "status": "not_fab_test_managed"}
-    else:
-        base = REPO_ROOT / _HARNESS_BASE_DIRS[harness]
-        removed = []
-        for path in sorted(base.rglob("*.md"), reverse=True):
-            path.unlink()
-            removed.append(str(path))
-        for directory in sorted(base.rglob("*"), reverse=True):
-            if directory.is_dir() and not any(directory.iterdir()):
-                directory.rmdir()
-        if base.is_dir() and not any(base.iterdir()):
-            base.rmdir()
-        payload = {"harness": harness, "path": str(base), "status": "removed", "removed": removed}
 
-    if output_format == "json":
-        _print_json(payload)
-    else:
-        narrate(
-            f"  fab-test skill --uninstall {harness}: {payload['status']} ({payload['path']})",
-            output_format=output_format,
-        )
-    return 1 if payload["status"] == "not_fab_test_managed" else 0
+def _usage_conflict(args: argparse.Namespace) -> str | None:
+    """Why these flags don't go together, or None; each refusal names the fix."""
+    name, install, uninstall = args.name, args.install, args.uninstall
+    others = [
+        flag for flag, given in (("--list", args.list), ("--install", install), ("--uninstall", uninstall)) if given
+    ]
+    if args.show and (others or name or args.dry_run or args.force):
+        return "--show takes no other flag"
+    if name and others:
+        return f"a NAME prints one skill; drop {others[0]}"
+    if args.list and (install or uninstall):
+        return "--list prints names; drop --install/--uninstall"
+    if (args.dry_run or args.force) and not (install or uninstall):
+        return "--dry-run and --force need --install or --uninstall"
+    return None
 
 
 def _skill(args: argparse.Namespace) -> int:
-    """`fab-test skill`: list skills and topics, print one by name, or install it.
+    """`fab-test skill`: the C6.1.1 forms.
 
-    Bare, lists the main "fab-test" skill plus one row per reference
-    topic (parsed from SKILL.md's own "## Reference files" table, so the
-    two can't drift apart) -- each with its description and the file
-    it'll print. `fab-test skill fab-test` prints the repo-override-first
-    resolved main SKILL.md (`--format json` wraps it with version/source
-    metadata and the reference file paths); `fab-test skill <topic>`
-    (e.g. `flags`, `credentials`) prints that references/*.md file the
-    same way, without the reference-paths list since it has none of its
-    own. `--install <harness>` writes or updates every component
-    (SKILL.md/instructions file plus references/*.md) for that harness;
-    `--show` reports install state per harness; `--uninstall` (paired
-    with `--install <harness>`) removes only a directory this command's
-    own marker text identifies as its.
+    Bare, lists the main "fab-test" skill and each reference topic (parsed
+    from SKILL.md's "## Reference files" table); `--list` prints the names
+    only; `NAME` prints one. `--install HARNESS` writes the marked component
+    set for `claude` or `agents`; `--show` reports each harness's state;
+    `--uninstall` removes marked installs, for every harness or the one
+    `--install` names. A repo override (`.fab-test/skill/`,
+    `.github/skills/fab-test/`) is resolved ahead of the packaged copy.
     """
     output_format = getattr(args, "output_format", "text")
+    conflict = _usage_conflict(args)
+    if conflict:
+        return _usage_error(conflict)
 
-    if getattr(args, "uninstall", False):
-        return _skill_uninstall(getattr(args, "install", None), output_format)
-    if getattr(args, "show", False):
-        return _skill_show(output_format)
+    if args.uninstall:
+        harnesses = [args.install] if args.install else list(harness.HARNESSES)
+        rows = harness.uninstall_rows(REPO_ROOT, harnesses, dry_run=args.dry_run)
+        return _report_files("--uninstall", rows, output_format=output_format, dry_run=args.dry_run)
 
-    resolved = resolve_skill_dir(REPO_ROOT)
-    if not (resolved.path / "SKILL.md").is_file():
-        narrate(
-            f"fab-test skill: resource missing at {resolved.path} -- reinstall cft-fab-test",
-            output_format=output_format,
-        )
+    resolved_dir = resolve_skill_dir(REPO_ROOT).path
+    if not (resolved_dir / "SKILL.md").is_file():
+        print(f"fab-test skill: resource missing at {resolved_dir} -- reinstall cft-fab-test", file=sys.stderr)
         return 1
+    return _skill_from_resource(args, output_format, resolved_dir)
 
-    install = getattr(args, "install", None)
-    if install:
-        return _skill_install(
-            install,
-            resolved,
-            output_format=output_format,
-            dry_run=getattr(args, "dry_run", False),
-            force=getattr(args, "force", False),
-        )
 
-    name = getattr(args, "name", None)
-    if name is None:
-        return _skill_list(output_format, resolved)
-
-    return _skill_print_named(name, output_format, resolved)
+def _skill_from_resource(args: argparse.Namespace, output_format: str, resolved_dir: Path) -> int:
+    if args.show:
+        return _skill_show(output_format, resolved_dir)
+    if args.install:
+        expected = harness.expected_files(resolved_dir)
+        rows = harness.install_rows(REPO_ROOT, args.install, expected, dry_run=args.dry_run, force=args.force)
+        exit_code = _report_files("--install", rows, output_format=output_format, dry_run=args.dry_run)
+        _legacy_hint(output_format)
+        return exit_code
+    if args.name:
+        return _skill_print(args.name, output_format, resolved_dir)
+    return _skill_list(output_format, resolved_dir, names_only=args.list)

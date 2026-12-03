@@ -36,8 +36,10 @@ TEST_HARD = 900
 # test_complexity_budget.py.
 EXEMPTIONS: dict[str, tuple[int, str]] = {
     "src/fab_test/scripts/fab_test_parser.py": (
-        1131,
+        1088,
         (
+            "2026-12-03: -43 lines (1131 -> 1088, Skill Command Parity epic): the skill sub-parser "
+            "moved to _skill_parser.py, as the 2026-11-21 note asked of the next addition. "
             "2026-11-21: +16 lines (1115 -> 1131, Data Agent Testing epic): the data-agent aliases, "
             "hiding disabled analyzers from typo suggestions, the noun-aware parse_known_args that "
             "makes `pbir contract` and `data-agent tests` real subparsers (decision 15), and the "
