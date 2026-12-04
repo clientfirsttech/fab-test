@@ -1,6 +1,6 @@
 # SQL Database Unit Testing (T-TEST) Epic
 
-**Status**: 📋 PLANNED — all decisions recorded; awaiting the example repository before verification.
+**Status**: 🔄 IN PROGRESS 2026-12-04 on `feature/sqldb-t-test`. Re-planned 2026-12-04 against the rules added since 2026-10-03 (command grammar, analyzer contract, polite HTTP, service-mode parity, live integration, fab-test-pytest). Decisions 1–8 are the user's; 9–10 are proposed. The live test and example-repository verification are blocked until the example repository arrives.
 **Goal**: Add a `sqldb-test` analyzer that installs [T-TEST](https://github.com/uratol/t-test) idempotently into a Microsoft Fabric SQL database, runs its pure T-SQL unit tests, and reports through the same envelope, HTML report, exit codes, and telemetry as every other fab-test check.
 
 ## Overview
@@ -21,6 +21,7 @@ Facts that shape the plan (verified against upstream `install.sql`, 20 KB, MIT):
 - `test.run` reports through `RAISERROR(..., 0, 1) WITH NOWAIT` info messages and throws on failure; there is **no results table**. Structured per-test results therefore have to come from fab-test enumerating `test.test` and executing each test itself.
 - `test.log` declares `WITH EXECUTE AS 'dbo'`, and the self-test uses `IS DISTINCT FROM` (SQL 2022 compat). Both need a live check on Fabric SQL database before readiness is declared.
 - T-TEST has no coverage feature, and neither do tSQLt nor Flyway; code coverage is parked (see the Parked section).
+- `sqldb-test` is a run, not an authoring command (decision 3): the `[tests]` procedures are part of the database's own definition, so they stay inside the `.SQLDatabase` folder (aidd-command-grammar, Files) and no `<noun> init|lint` verb is added.
 
 ---
 
@@ -31,99 +32,164 @@ Lock the contract before changing the parser or registry, as the Playwright epic
 **Requirements**:
 - Given `fab-test sqldb-test` with no workspace flag, should discover `*.SQLDatabase` folders under the CWD/`--artifact-dir`, resolve each by display name in the configured workspace (`--workspace`, `FABRIC_WORKSPACE_ID`, `workspace:` in config, or `--env`), and test each deployed database.
 - Given `--workspace WS --artifact DB`, should test only that deployed SQL database, accept a GUID or display name for each, and never scan the repository.
-- Given `--workspace WS` alone (no `--artifact`, no explicit `--artifact-dir`), should list every deployed SQLDatabase in the workspace and test each (decision 6, Playwright's standalone behaviour), naming each database it will install into in the run output and `--dry-run`.
+- Given `--workspace WS` alone (no `--artifact`, no explicit `--artifact-dir`), should list every deployed SQLDatabase in the workspace and test each (decision 6), naming each database it will install into in the run output and `--dry-run`; given more than 50 matches, should refuse with exit 2 unless `--all` is passed, as every service-mode analyzer does.
 - Given `--artifact-dir PATH --workspace WS`, should use the local folders as the denominator and resolve their names in WS, including when PATH is `.`.
 - Given the positional target grammar, should accept `WS.Workspace/DB.SQLDatabase` for remote and `./src/DB.SQLDatabase` / `DB.SQLDatabase` for repository, via `ANALYZER_SCOPES["sqldb_test"] = {"path", "workspace"}`.
-- Given a missing, ambiguous, or wrong-type name, should name the failure and remediation (use a GUID), never pick one arbitrarily.
-- Given a service principal (`FABRIC_TENANT_ID` + `FABRIC_SERVICE_PRINCIPAL_ID`/`FABRIC_CLIENT_ID` + secret, env > `--env-file` > `.fab-test/.env` > `./.env`), should authenticate non-interactively; given none, should fall back to `DefaultAzureCredential` (az login / VS Code / managed identity) — the existing `build_azure_credential` rule, so there is one credential path.
-- Given `--interactive` on a laptop, should sign in with `InteractiveBrowserCredential` (decision 7) in memory only: no device-code flow, no persistent or encrypted token cache (`cache_persistence_options` unset), nothing written to disk; the token lives for the process only. Given CI (`CI`/`GITHUB_ACTIONS`/`TF_BUILD` set) or no `--interactive`, should never prompt.
+- Given a missing, ambiguous, or wrong-type name, should name the failure and remediation (use a GUID) with exit 2, never pick one arbitrarily.
+- Given a service principal (`FABRIC_TENANT_ID` + `FABRIC_SERVICE_PRINCIPAL_ID`/`FABRIC_CLIENT_ID` + secret, env > `--env-file` > `.fab-test/.env` > `./.env`), should authenticate non-interactively; given none, should fall back to `DefaultAzureCredential` — the existing `build_azure_credential` rule, so there is one credential path.
+- Given `--interactive`, should take the shared service flag from `_service_flags.add_service_flags` and obey `interactive_refusal` (never in CI, `FAB_TEST_INTERACTIVE_AUTH=0`, `interactive_auth: off`), signing in with `InteractiveBrowserCredential` in memory only — no device code, no `cache_persistence_options`, nothing written to disk.
 - Given a partially configured principal, should fail with `IncompleteServicePrincipalError`'s remediation rather than fall back.
-- **Decisions** (recorded 2026-10-03 at review):
+- **Decisions** (1–8 recorded 2026-10-03 at review; 9–10 proposed 2026-12-04):
   1. ✅ Subcommand `sqldb-test`, registry key `sqldb_test`, alias `t-test`.
   2. ✅ SQL driver: `mssql-python` (pip-only, built-in Entra auth, no ODBC install) as a new optional extra `sqldb`. Missing extra => exit `127` naming `pip install "cft-fab-test[sqldb]"`, as other analyzers do for a missing tool.
   3. ✅ Repository mode is **run-only**: test procedures reach the database through Fabric Git sync or the user's own deployment; fab-test never creates or alters `[tests]` procedures (deployment stays a vision non-goal).
   4. ✅ A database with no user `[tests]` procedures is `skipped`, with a hint pointing to the `t-test` skill.
   5. ✅ Upstream version: track the **latest** `install.sql` from the T-TEST default branch, verified by checksum — fab-test records the sha256 (and commit SHA) of the script it installs, compares it with the database's marker to decide no-op vs. upgrade, and the tool-update check surfaces when upstream changes.
   6. ✅ `--workspace WS` alone tests every deployed SQLDatabase in the workspace.
-  7. ✅ `--interactive` offers a browser sign-in for laptop users — no device code, and the token is never saved, cached to disk, or stored encrypted; `az login` / `DefaultAzureCredential` remains the default.
+  7. ✅ `--interactive` offers a browser sign-in for laptop users — no device code, and the token is never saved, cached to disk, or stored encrypted; `az login` / `DefaultAzureCredential` remains the default. Implemented with the existing shared `--interactive` service flag, not a second one.
   8. ✅ `sqldb-test` runs in `fab-test all` only when a workspace is configured; never in `fab-test local`.
+  9. ❓ Proposed: `--auth az|service-principal`, the same choices (`_credentials.AUTH_CHOICES`) and help string as `data-agent`, so a developer whose `.env` holds a principal without database rights can run as their `az login`. Default: the principal if set, else `DefaultAzureCredential`.
+  10. ❓ Proposed: in repository mode, a `[tests]` procedure defined in the local `.SQLDatabase` folder but missing from the deployed database is a `TTEST-DRIFT` warning (an error under CI), so an un-synced Git workspace never passes having run fewer tests than the repository holds (service-mode parity: a check that can't apply is a finding, never a silent pass).
 
 ---
 
-## Idempotent T-TEST Installation
+## Register Behind The Feature Flag
+
+Make `sqldb-test` a known command that still does nothing while its flag is off.
+
+**Requirements**:
+- Given `FAB_TEST_ENABLE_SQLDB_TEST` unset, should keep `fab-test sqldb-test` the disabled stub (exit 2, "not enabled in this release"), attempt no connection or credential, and leave `--help`, `list`, `explain` and `doctor` unchanged.
+- Given the flag set, should register `sqldb_test` in `ANALYZER_REGISTRY`, `ANALYZER_SCOPES`, `_COMMAND_BUILDERS`, `_CLOUD_ANALYZERS`, readiness, the `t-test` alias maps, and `analyzers.json` (`analyzer_registry`, `artifact_analyzers.SQLDatabase.dynamic`), so `test_analyzer_contract_parity.py` passes with no new `_KNOWN_GAPS` entry.
+- Given the artifact map, should add `.SQLDatabase` → `SQLDatabase` so discovery, `list`, and `explain` recognise the type.
+- Given `fab_test_parser.py` at its module-budget ceiling, should add the subparser in its own module (`_sqldb_parser.py`) and the analyzer as a `sqldb_test/` package like `playwright_validation/`, never raising an exemption.
+- Given tests, should add the `sqldb_test` marker in `pytest.ini` and `tests/conftest.py`'s `_ANALYZER_MARKERS`/`_MARKER_SUFFIX`.
+
+---
+
+## Resolve Targets
+
+Turn the invocation into a list of deployed databases, without connecting to any of them.
+
+**Requirements**:
+- Given repository mode, should pair each `*.SQLDatabase` folder with its deployed database by display name (a SQL database export carries no stable identity to pair on), and report a folder with no deployed match as an error finding naming the workspace.
+- Given two local folders with the same display name, should report that neither can be paired rather than test one.
+- Given a workspace and database (name or GUID), should resolve the connection via Fabric REST `GET /v1/workspaces/{ws}/sqlDatabases/{id}` (`properties.serverFqdn`, `databaseName`), reusing the existing Fabric service client and workspace resolver.
+- Given a 2xx body missing `serverFqdn` or `databaseName`, should fail that database with what came back, never a `KeyError`.
+- Given `--dry-run`, should list each database it would test and where it was resolved, without opening a SQL connection.
+
+---
+
+## Connect
+
+Open an encrypted, token-authenticated connection, or say exactly why not.
+
+**Requirements**:
+- Given the `sqldb` extra is missing, should exit 127 naming `pip install "cft-fab-test[sqldb]"` before resolving credentials.
+- Given a credential, should acquire a token for `https://database.windows.net/.default` and connect with TLS (`Encrypt=yes`); tokens and secrets must never reach stdout, the envelope, manifest, or telemetry (`redact_secrets`).
+- Given a login failure (18456) or a missing database user, should fail that database with one sentence naming the identity's source (principal, az login, interactive) and the fix (`CREATE USER [...] FROM EXTERNAL PROVIDER`), never a driver traceback.
+- Given a transient connect failure (40613 database unavailable or resuming, 40501/49918–49920 throttled, a reset or timed-out socket), should retry in this one layer with capped, jittered backoff inside `--timeout`, with the driver's own connect retries off, and report the last cause.
+- Given a DNS or TLS-verification failure, should fail after one attempt naming the host (and for a certificate, the proxy or `SSL_CERT_FILE` fix).
+- Given the same final cause on every database of a run, should say it once at run level.
+
+---
+
+## Fetch The Upstream Install Script
+
+Get the latest `install.sql`, know exactly which one it is, and keep working offline.
+
+**Requirements**:
+- Given a run, should fetch the latest `install.sql` from the T-TEST default branch (cached under the tool cache, refreshed per the existing update-check rules) and compute its sha256 and the commit SHA.
+- Given a 429 or 5xx, should honour `Retry-After` as a floor and retry the GET in one layer within `--timeout`; given 403/404 or a DNS/TLS failure, should treat it as final after one request.
+- Given a final download failure, should fall back to the cached copy with a `warning` naming the host and cause, or exit 1 with remediation when none is cached.
+- Given the upstream script as an external tool, should register `tool_install.release_source` in `analyzers.json`, a `THIRD-PARTY.md` row (MIT), `_WRAPPED_TOOLS`, and `tools/check_tool_updates.py` coverage, so upstream changes surface like other tool updates.
+
+---
+
+## Install T-TEST Idempotently
 
 Install or upgrade the framework without ever failing on a database that already has it.
 
 **Requirements**:
-- Given a database with no `test` schema, should execute upstream `install.sql` split on `GO` batches, skipping the trailing `EXEC test.run` batch so install never reports self-test output as user results.
-- Given a run, should fetch the latest `install.sql` from the T-TEST default branch (cached under the tool cache, refreshed per the existing update-check rules) and compute its sha256; given a download failure, should fall back to the cached copy with a `warning`, or exit with remediation when none is cached.
-- Given a database whose marker (`sys.extended_properties` on schema `test`, e.g. `fab_test.t_test_sha256` plus `fab_test.t_test_commit`) matches the script's sha256, should detect it and do nothing.
+- Given a database with no `test` schema, should execute `install.sql` split on `GO` batches, skipping the trailing `EXEC test.run` batch so install never reports self-test output as user results.
+- Given a database whose marker (`sys.extended_properties` on schema `test`: `fab_test.t_test_sha256`, `fab_test.t_test_commit`) matches the script's sha256, should do nothing.
 - Given a marker with a different sha256, or a `test` schema with no marker, should upgrade by rewriting each `CREATE` batch for the `test` schema to `CREATE OR ALTER` (schemas guarded with `IF SCHEMA_ID(...) IS NULL`), then update the marker; should never drop or alter anything in `[tests]` except the upstream self-test procedures.
-- Given the upstream self-tests in `[tests]` (`test.*`), should install them only when `--include-framework-tests` is set, and always exclude them from user runs and results.
-- Given `--install never`, should fail readiness with remediation if T-TEST is absent; given `--install auto` (default) should install/upgrade; given `--install only`, should install and exit without running tests (CI pre-step).
+- Given an install batch that fails or times out, should not retry it blindly: DDL may have taken effect, so the next run re-reads the marker and re-plans.
+- Given the upstream self-tests in `[tests]` (`test.*`), should install them only with `--include-framework-tests`, and always exclude them from user runs and results.
+- Given `--install never`, should fail readiness with remediation if T-TEST is absent; `--install auto` (default) should install/upgrade; `--install only` should install and exit without running tests (CI pre-step).
 - Given the caller lacks `CREATE SCHEMA`/`ALTER` permission, should exit with an error envelope naming the required role (`db_owner` or `db_ddladmin`) rather than a raw driver error.
-- Given `--dry-run`, should print the planned install action (none/install/upgrade) without connecting for writes.
-- Given the same command run twice, should produce identical database state and a `no-op` install record in the envelope — an explicit idempotency test against a fake connection and once live.
-- Given the upstream install script as an external tool, should register `tool_install.release_source` in `analyzers.json`, a `THIRD-PARTY.md` row (MIT), `_WRAPPED_TOOLS`, and `tools/check_tool_updates.py` coverage so upstream changes surface like other tool updates.
+- Given `--dry-run`, should print the planned install action (none/install/upgrade), reading the marker but writing nothing.
+- Given the same command run twice against a fake connection, should produce identical database state and a `no-op` install record in the envelope.
 
 ---
 
-## Connect, Resolve, And Run Tests
+## Run Tests
 
-Turn each targeted database into a list of executed tests with structured results.
+Turn each installed database into a list of executed tests with structured results.
 
 **Requirements**:
-- Given a workspace and database (name or GUID), should resolve the connection via Fabric REST `GET /v1/workspaces/{ws}/sqlDatabases/{id}` (`properties.serverFqdn`/`connectionString`, `databaseName`), reusing the existing Fabric service client and workspace resolver.
-- Given a credential, should acquire a token for `https://database.windows.net/.default` and connect with TLS (`Encrypt=yes`); tokens and secrets must never reach stdout, the envelope, manifest, or telemetry (`redact_secrets`).
 - Given an installed framework, should enumerate tests from `test.test` (`test_proc_full_name`, `tested_object_full_name`, `tested_action`), honoring `--test-names`, `--exclude-test-names`, `--schemas`, `--exclude-schemas` with T-TEST's own semantics.
-- Given each selected test, should execute it individually (`EXEC test.run @test_names = N'<name>'`) so `@before_callback` and logging semantics stay upstream's, capturing pass/fail, error number, message, info messages, and duration.
+- Given each selected test, should execute it individually (`EXEC test.run @test_names = N'<name>'`) so `@before_callback` and logging stay upstream's, capturing pass/fail, error number, message, info messages, and duration.
+- Given a test that fails, errors or times out, should never re-run it in the same run: a test without its own `BEGIN TRAN/ROLLBACK` may already have written.
 - Given `--limit-failed N`, should stop after N failures and mark the remainder `skipped`, mirroring upstream `@limit_failed`.
-- Given a test that leaves an open transaction, should roll it back and record a `warning` finding (T-TEST relies on `BEGIN TRAN / ROLLBACK` for isolation).
-- Given `--timeout`, should cancel a hung test, record it as `error`, and continue.
-- Given results, should emit `test_results` in the test shape (`suite_name` = tested object schema, `test_name`, `passed`, `expected`, `actual` parsed from `assert_equals` messages where present) and one `error` finding per failed test (`rule` `TTEST-FAIL` / `TTEST-ERROR`, `object` = test proc), so existing summary and HTML tables render unchanged.
-- Given the analyzer contract, should exit 0 when all pass, 1 on any failure or tool/connection error (always writing an error envelope first), and honour `ANALYZER_OUTPUT_MODE=json`, `ANALYZER_VERBOSITY`, `-q`, and `--verbose`.
+- Given a test that leaves an open transaction, should roll it back and record a `warning` finding.
+- Given `--timeout`, should cancel a hung test, record it as `error`, and continue with the remaining budget.
 - Given zero user tests in `[tests]`, should report `skipped` (decision 4) with a hint to the `t-test` skill.
-- Given `--native-output`, should write `native.txt` with the raw info-message stream so users can compare with an SSMS run.
+- Given repository mode and decision 10, should compare the local folder's `[tests]` procedure names with `test.test` and report each missing one as `TTEST-DRIFT`.
 
 ---
 
-## HTML Report, Summary, And Telemetry
+## Envelope, Report, And Output Modes
 
-Make results visible through the surfaces every analyzer already uses.
+Make results read like every other analyzer's, for every caller.
 
 **Requirements**:
-- Given an envelope, should call `attach_report` before `write_envelope` so `--report` / `--open-report` produce the per-artifact HTML with the test-results table and the findings table rendered by `_report_html.py`.
-- Given a run over several databases, should appear in the run index, summary table, run manifest, CI annotations, and PR review comments with no new code in those consumers (envelope path parity: `<output>/sqldb_test/<db>/envelope.json`).
-- Given telemetry is enabled, should route to `fabric_dynamic_analysis` in `_telemetry_table` (it executes against a live service), with `artifact_type` `SQLDatabase`, test counts, install action, and duration — never server names with credentials, tokens, or connection strings.
+- Given results, should emit `test_results` in the test shape (`suite_name` = tested object schema, `test_name`, `passed`, `expected`, `actual` parsed from `assert_equals` messages where present) and one `error` finding per failed test (`TTEST-FAIL` / `TTEST-ERROR`, `object` = test proc).
+- Given an envelope, should write it to `<output>/sqldb_test/<results_stem>/envelope.json`, call `attach_report` before `write_envelope`, and keep `Timer`'s `started_at`.
+- Given the analyzer contract, should exit 0 when all pass, 1 on any failure or tool/connection error (always writing an error envelope first).
+- Given `-q`, should print only the one result line per database from the envelope, nothing on a passing run beyond it; given the default, name each path once; given `-v`, add per-test lines; given `--format json`, keep stdout one document with logs on stderr.
+- Given `--native-output`, should write `native.txt` with the raw info-message stream beside the envelope, recording `native_output_path` only if written.
+- Given a run over several databases, should appear in the run index, summary table, run manifest, CI annotations, and PR review comments with no new code in those consumers.
+
+---
+
+## Telemetry
+
+**Requirements**:
+- Given telemetry is enabled, should route to `fabric_dynamic_analysis` in `_telemetry_table`, with `artifact_type` `SQLDatabase`, test counts, install action, and duration — never server names with credentials, tokens, or connection strings.
 - Given `--telemetry --dry-run`, should show the payload that would ship.
 
 ---
 
-## Registration And Reach
+## Aggregate Commands And Config
 
-Make the analyzer discoverable like its siblings (per `aidd-analyzer-contract` checklist).
+Make the analyzer reachable from `all`, `doctor`, and `fab-test.yml`.
 
 **Requirements**:
-- Given the [Feature Flags epic](feature-flags-epic.md), should register the real builder (and `sqldb_test` in every registry, bundle, and readiness surface) only when `is_enabled("sqldb_test")`; while `FAB_TEST_ENABLE_SQLDB_TEST` is unset, `fab-test sqldb-test` is the disabled stub (exit `2`, "not enabled in this release"), no connection or credential is attempted, and `--help` is unchanged. Releasing the epic deletes the flag's entry.
-- Given the artifact map, should add `.SQLDatabase` → `SQLDatabase` so discovery, `list`, and `explain` recognise the type.
-- Given the registry, should add `ANALYZER_REGISTRY`, `ANALYZER_SCOPES`, `_COMMAND_BUILDERS`, `_CLOUD_ANALYZERS`, readiness, and `analyzers.json` (`analyzer_registry`, `artifact_analyzers.SQLDatabase.dynamic`).
-- Given `fab_test_registry.py` and `fab_test_parser.py` sit at their module-budget ceilings, should split on their existing seams (or a new `_sqldb_target.py` / `sqldb_test/` package like `playwright_validation/`) rather than raise exemptions.
-- Given `fab-test doctor`, should report readiness: driver extra installed, credential resolvable, and (with `--workspace`) connectivity and T-TEST install state, each with a named remediation.
 - Given `fab-test all`, should include `sqldb-test` only when a workspace is configured, and otherwise list it as skipped with the flag that enables it; given `fab-test local`, should never include it (decision 8).
-- Given a `rules.sqldb_test` overlay is not needed (no rules), should instead expose defaults (`install`, `schemas`, `limit_failed`) in `fab-test.schema.json` / `_config.py`.
-- Given tests, should add a `sqldb_test` pytest marker in `pytest.ini` and `tests/conftest.py`, with a fake-connection seam so unit tests need no database, plus one opt-in `integration` test against the example repo.
+- Given `fab-test doctor`, should report readiness: driver extra installed, credential resolvable, and (with `--workspace`) connectivity and T-TEST install state, each with a named remediation.
+- Given no rules to overlay, should expose defaults (`install`, `schemas`, `limit_failed`, `auth`) in `fab-test.schema.json` / `_config.py`, each resolving flag → env → `fab-test.yml` → packaged.
+
+---
+
+## Live Test
+
+Prove the analyzer against the real service in CI (Live Integration Per Command epic). Blocked until the example repository arrives.
+
+**Requirements**:
+- Given `tests/test_sqldb_test_live.py`, marked `integration` and `sqldb_test` and opt-in by `SQLDB_TEST_WORKSPACE`, should run the real CLI as a subprocess and assert every test's pass/fail against a recording in `tests/fixtures/sqldb-test-live/`, from a database that fails some tests on purpose.
+- Given repository mode and remote mode over the same databases, should produce identical verdicts, database by database.
+- Given a second consecutive run, should record `install: no-op` and identical verdicts.
+- Given `tests/test_live_tests_run_in_ci.py`, should be named by a `fabric-demo` workflow's pytest step.
 
 ---
 
 ## Verify Against The Example Repository
 
-Prove both modes end to end with the user-supplied repo.
+Prove both modes end to end through the installed console script. Blocked until the example repository arrives.
 
 **Requirements**:
-- Given the example repo (to be provided) checked out, should run repository mode with a service principal and with `az login`, and record per-database test counts and install action.
-- Given the same databases, should run remote mode from an empty directory with names and with GUIDs and produce identical results.
-- Given a second consecutive run, should show `install: no-op` and identical test verdicts.
-- Given the real CLI, should run `sqldb-test`, `all`, `list`, `explain`, `doctor`, `--report`, `--open-report`, `--output-format json`, `-q`, and `--telemetry --dry-run` (blast-radius rule).
+- Given the example repo checked out, should run repository mode with a service principal and with `az login`, and remote mode from an empty directory with names and with GUIDs.
+- Given the real CLI, should run `sqldb-test`, `all`, `list`, `explain`, `doctor`, `--report`, `--open-report`, `--format json`, `-q`, `-v`, `--dry-run`, and `--telemetry --dry-run` (blast-radius rule).
 
 ---
 
@@ -131,19 +197,20 @@ Prove both modes end to end with the user-supplied repo.
 
 **Requirements**:
 - Given the human caller, should update README and `docs/QUICK-VALIDATION.md` with install, repository-mode, and remote-mode examples (names and GUIDs), auth options, and report screenshots.
-- Given the pipeline caller, should add copy-pasteable GitHub Actions and Azure DevOps snippets under `docs/examples/` (service principal secrets, `--install only` pre-step, JUnit-style results publish if needed).
-- Given the agent caller, should update the fab-test skill (`.github/skills/fab-test/` and `references/flags.md`, `reports.md`, `targeting-and-discovery.md`, `credentials.md`) in SudoLang, synced byte-for-byte to `src/fab_test/skill/`.
-- Given agents also need to *write* tests, should add a new `t-test` skill (`.github/skills/t-test/SKILL.md`, via `aidd-upskill`) covering naming (`[tests].[schema.object@action]`), `BEGIN TRAN/ROLLBACK`, assertion functions, the sentinel exception pattern, and when not to wrap in a transaction — linking to the `sqldb-*` skills for querying.
-- Given an epic-sized `src/` change, should bump MINOR in `src/fab_test/__init__.py` (`.dev1`) and re-stamp both skill frontmatters; add a CHANGELOG entry via `aidd-log`.
+- Given the pipeline caller, should add copy-pasteable GitHub Actions and Azure DevOps snippets under `docs/examples/` (service principal secrets, `--install only` pre-step).
+- Given the agent caller, should update the fab-test skill (`SKILL.md`, `references/flags.md`, `reports.md`, `targeting-and-discovery.md`, `credentials.md`) in SudoLang, synced byte-for-byte to `src/fab_test/skill/`.
+- Given agents also need to *write* tests, should add a `t-test` skill via `aidd-upskill` covering naming (`[tests].[schema.object@action]`), `BEGIN TRAN/ROLLBACK`, assertion functions, the sentinel exception pattern, and when not to wrap in a transaction — linking to the `sqldb-*` skills for querying.
+- Given an epic-sized `src/` change, should bump the version per the release rule at the time (no bump while the current beta is unpublished), re-stamp both skill frontmatters, and add a CHANGELOG entry via `aidd-log`.
 
 ---
 
 ## Quality Gates
 
+Always the last task of every epic -- nothing is planned after it.
+
 **Requirements**:
-- Given the whole repository, should pass `ruff check .`, `tests/test_complexity_budget.py` (with ruff installed), and `tests/test_module_budget.py`.
-- Given the full suite, should pass with `--cov --cov-fail-under=80` over `src/fab_test`.
-- Given CI-dependent tests, should pass once with `GITHUB_ACTIONS=true CI=true`.
+- Given the finished epic, should pass `ruff check .` over the whole repo, the complexity and module-budget ratchets, and the coverage floor on the full suite, run as CI runs them, and once with `GITHUB_ACTIONS=true CI=true` (vision.md, Definition of Done).
+- Given every new test, should meet `fab-test-pytest`: each would fail on a near-miss answer, mocks stand in only for the database and HTTP transport, and no skip hides a missing seam.
 
 ---
 
