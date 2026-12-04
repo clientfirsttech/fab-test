@@ -27,7 +27,8 @@ pytestmark = pytest.mark.fab_test
 _ROOT = Path(__file__).resolve().parent.parent
 _SHARED_INPUTS = ("--artifact", "--artifact-dir", "--format", "--tests-dir")
 _CONFIG_DEFAULTED = ("--artifact-dir", "--format")  # a literal default would skip fab-test.yml
-_FILE_FLAG = {"contract": "--contract", "tests": "--tests"}  # --<noun> FILE overrides the pairing
+# --<noun> FILE overrides the pairing
+_FILE_FLAG = {"contract": "--contract", "tests": "--tests", "procedures": "--procedures"}
 _SKILL_FLAGS = (".github/skills/fab-test/references/flags.md", "src/fab_test/skill/references/flags.md")
 
 
@@ -138,21 +139,31 @@ _CHECKS: dict[str, Callable[[], set[str]]] = {
 _KNOWN_GAPS: dict[str, set[str]] = {
     # contract init writes the contract that pairs with the report, in fab-tests/pbir/; --contract is refused
     # naming the run instead of naming a file to write (known-gaps.md, `pbir contract init`).
-    "file flag": {"pbir contract init: --contract"},
+    "file flag": {"pbir contract init: --contract",
+                  # T-TEST procedures live inside the SQL database's own folder, so there is no pairing to
+                  # override and no tests folder to point at (known-gaps.md, `sqldb-test procedures`).
+                  "sqldb-test procedures init: --procedures", "sqldb-test procedures lint: --procedures"},
+    "shared inputs": {"sqldb-test procedures init: --tests-dir", "sqldb-test procedures lint: --tests-dir"},
+    # The fab-test skill documents the verbs in the sqldb-test epic's Document task.
+    "listed": {"sqldb-test procedures init: flags.md", "sqldb-test procedures lint: flags.md"},
 }
 
 
-def test_the_parser_registers_both_authoring_flows():
-    """Not vacuous: the checks below see every verb of both flows."""
+def test_the_parser_registers_every_authoring_flow(monkeypatch):
+    """Not vacuous: the checks below see every verb of every flow."""
+    monkeypatch.setenv("FAB_TEST_ENABLE_DATA_AGENT", "1")
+    monkeypatch.setenv("FAB_TEST_ENABLE_SQLDB_TEST", "1")
     assert {(word, noun, verb) for word, noun, verb, _run, _parser in _verbs()} == {
         ("pbir", "contract", "init"), ("pbir", "contract", "lint"),
-        ("data-agent", "tests", "init"), ("data-agent", "tests", "lint")}
+        ("data-agent", "tests", "init"), ("data-agent", "tests", "lint"),
+        ("sqldb-test", "procedures", "init"), ("sqldb-test", "procedures", "lint")}
 
 
 @pytest.mark.parametrize("check", sorted(_CHECKS))
 def test_every_authoring_verb_reads_as_its_run(check, monkeypatch):
     """Given every authoring verb, should match its run at each grammar touch point except recorded gaps."""
     monkeypatch.setenv("FAB_TEST_ENABLE_DATA_AGENT", "1")
+    monkeypatch.setenv("FAB_TEST_ENABLE_SQLDB_TEST", "1")
     actual = _CHECKS[check]()
     expected = _KNOWN_GAPS.get(check, set())
     assert actual == expected, (

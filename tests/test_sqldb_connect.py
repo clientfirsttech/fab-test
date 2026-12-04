@@ -215,7 +215,7 @@ def test_given_no_principal_should_fall_back_to_the_default_chain(monkeypatch, t
 # --------------------------------------------------------------------------- #
 
 
-def _run_wrapper(tmp_path, monkeypatch, outcome):
+def _run_wrapper(tmp_path, monkeypatch, outcome, *, ttest=True):
     import json
 
     from fab_test.scripts import invoke_sqldb_test
@@ -234,6 +234,7 @@ def _run_wrapper(tmp_path, monkeypatch, outcome):
 
     monkeypatch.setattr(invoke_sqldb_test, "connect", _connect)
     monkeypatch.setattr(invoke_sqldb_test, "sql_identity", lambda *_a, **_k: _identity())
+    monkeypatch.setattr(invoke_sqldb_test, "read_state", lambda _c: type("S", (), {"ttest": ttest})())
     output = tmp_path / "envelope.json"
     code = invoke_sqldb_test.main([
         "--artifact-path", str(tmp_path / "Orders.SQLDatabase"), "--output-path", str(output),
@@ -261,3 +262,11 @@ def test_given_a_connection_should_close_it_and_still_not_pass_until_tests_run(t
     assert (code, envelope["status"], closed) == (1, "error", True)
     assert envelope["message"] == ("connected to Orders as the service principal; "
                                    "sqldb-test can't run tests yet: the T-TEST runner is still being built")
+
+
+def test_given_no_t_test_in_the_database_should_exit_2_naming_procedures_init(tmp_path, monkeypatch):
+    code, envelope, closed = _run_wrapper(tmp_path, monkeypatch, None, ttest=False)
+
+    assert (code, envelope["status"], closed) == (2, "error", True)
+    assert envelope["message"] == ("T-TEST isn't installed in Orders: run `fab-test sqldb-test procedures init` "
+                                   "first, then commit its objects from Fabric Source control")

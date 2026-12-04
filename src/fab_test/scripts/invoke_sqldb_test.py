@@ -13,6 +13,7 @@ from pathlib import Path
 from ._analyzer_envelope import EnvelopeIdentity, Timer, build_envelope, write_envelope
 from ._report_html import attach_report
 from ._sqldb_connect import SqlConnectError, connect, sql_identity
+from ._ttest_install import read_state
 
 NOT_BUILT = "sqldb-test can't run tests yet: the T-TEST runner is still being built"
 _CONNECT_BUDGET_SECONDS = 120.0
@@ -47,7 +48,14 @@ def _outcome(args: argparse.Namespace, name: str) -> tuple[str, str, list[dict],
         connection = connect(args.server, args.database, identity, budget=budget)
     except SqlConnectError as exc:
         return "error", str(exc), [_finding("TTEST-CONNECT", name, str(exc))], exc.code
-    connection.close()
+    try:
+        installed = read_state(connection).ttest
+    finally:
+        connection.close()
+    if not installed:
+        message = (f"T-TEST isn't installed in {name}: run `fab-test sqldb-test procedures init` first, "
+                   "then commit its objects from Fabric Source control")
+        return "error", message, [], 2
     return "error", f"connected to {name} as {identity.label}; {NOT_BUILT}", [], 1
 
 

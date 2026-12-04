@@ -422,6 +422,10 @@ def _authoring_dispatch(parser: argparse.ArgumentParser, args: argparse.Namespac
         from ._data_agent_authoring import tests_main
 
         return tests_main(args, unknown, parser)
+    if noun == "procedures":
+        from ._sqldb_procedures import procedures_main
+
+        return procedures_main(args, unknown)
     return None
 
 

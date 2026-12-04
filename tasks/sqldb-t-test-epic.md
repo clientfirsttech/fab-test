@@ -121,6 +121,8 @@ Get the latest `install.sql`, know exactly which one it is, and keep working off
 
 `fab-test sqldb-test procedures init [TARGET]` installs or upgrades T-TEST in the deployed database and writes starter test procedures into the local `.SQLDatabase` folder; the run never writes to a database (decision 14).
 
+**Status**: 🔄 2026-12-04, built; brown-field live check pending. `_ttest_install.py` runs upstream's script unmodified behind fab-test's marker (live on `sql-fab-testbed`: installed 38 objects in 2.7 s, then no-op; extended properties and `?` parameters work on Fabric). `_sqldb_procedures.py` is the command on the run's own discovery, with `--questions`/`--answers`, `--dry-run`, `--force`, `-q`/`-v`/`--format json`, run flags refused, a near miss (`sqldb-test init`) answered with the exact command, and the next step. Starters use upstream's `test.assert_object_exists`, so a fresh starter passes. The run exits 2 naming `procedures init` when T-TEST is missing (live on `sql-fab-test-brown-field`). `test_authoring_grammar_parity.py` now covers the third flow; `--procedures FILE` and `--tests-dir` don't apply to in-definition files (known gaps), and `flags.md` waits for the Document task. Pending: the brown-field run, once `sql-fab-test-brown-field` holds user objects.
+
 **Requirements**:
 - Given `/command-grammar plan sqldb-test procedures`, should meet every row of the skill's checklist: noun subparser, shared input flags, `--questions`/`--answers`, `--dry-run`, `-q`/default/`-v`/`--format json`, refusing the run's flags with exit 2, Ctrl-C 130, and naming the next step (`procedures lint`, then the run, then the CI snippet).
 - Given a pipeline with no answers file, should run without prompting: no question needs a human (decision 16).
