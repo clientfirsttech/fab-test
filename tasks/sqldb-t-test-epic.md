@@ -138,10 +138,10 @@ Get the latest `install.sql`, know exactly which one it is, and keep working off
 - Given the caller lacks `CREATE SCHEMA`/`ALTER` permission, should exit with an error envelope naming the required role (`db_owner` or `db_ddladmin`) rather than a raw driver error.
 - Given `--dry-run`, should print the planned install action (no-op/install/upgrade) and the starter files, reading the marker but writing nothing.
 - Given the same command run twice against a fake connection, should run the script once and report `no-op` the second time.
-- **Proposed decisions** (2026-12-04, from upstream's rewrite):
-  11. ❓ Upstream always installs its self-tests in `[tests]`; fab-test can't skip them without editing the script (a fork), so `--include-framework-tests` is dropped. They are always excluded from user results.
-  12. ❓ Keep upstream's closing self-test run during install: it proves T-TEST works on this engine (Fabric SQL database's compatibility is otherwise unverified) at the cost of install time, paid only when the marker is missing or stale.
-  13. ❓ Upstream now ships `.github/skills/t-test/SKILL.md`. Rather than write a parallel `t-test` skill, the fab-test skill points agents at upstream's for writing tests (facade, not fork); the Document task changes accordingly.
+- **Decisions** (2026-12-04, from upstream's rewrite; 11-13 accepted by the user the same day, each option a):
+  11. ✅ Upstream always installs its self-tests in `[tests]`; fab-test can't skip them without editing the script (a fork), so `--include-framework-tests` is dropped. They are always excluded from user results.
+  12. ✅ Keep upstream's closing self-test run during install: it proves T-TEST works on this engine (Fabric SQL database's compatibility is otherwise unverified) at the cost of install time, paid only when the marker is missing or stale.
+  13. ✅ Upstream now ships `.github/skills/t-test/SKILL.md`. Rather than write a parallel `t-test` skill, the fab-test skill points agents at upstream's for writing tests (facade, not fork); the Document task changes accordingly.
 - **Decisions** (accepted 2026-12-04, the user: "follow our skill commands for consistency"):
   14. ✅ Installing moves out of the run into `procedures init`, per aidd-command-grammar (amended: init may install the framework the authored files need, and is the only command that writes to a service). The run is read-only apart from executing tests; `--install never|auto|only` is dropped.
   15. ✅ T-TEST's objects are committed to Git with the database (option a): Fabric Source control lists them after `procedures init`, and Git sync deploys them from then on.
@@ -239,7 +239,7 @@ Prove both modes end to end through the installed console script. Blocked until 
 - Given the human caller, should update README and `docs/QUICK-VALIDATION.md` with install, repository-mode, and remote-mode examples (names and GUIDs), auth options, and report screenshots.
 - Given the pipeline caller, should add copy-pasteable GitHub Actions and Azure DevOps snippets under `docs/examples/` (service principal secrets, `procedures lint` then `procedures init` before the run).
 - Given the agent caller, should update the fab-test skill (`SKILL.md`, `references/flags.md`, `reports.md`, `targeting-and-discovery.md`, `credentials.md`) in SudoLang, synced byte-for-byte to `src/fab_test/skill/`.
-- Given agents also need to *write* tests, should add a `t-test` skill via `aidd-upskill` covering naming (`[tests].[schema.object@action]`), `BEGIN TRAN/ROLLBACK`, assertion functions, the sentinel exception pattern, and when not to wrap in a transaction — linking to the `sqldb-*` skills for querying.
+- Given agents also need to *write* tests, should point them from the fab-test skill to upstream's `.github/skills/t-test/SKILL.md` (decision 13) rather than ship a second one, and link the `sqldb-*` skills for querying.
 - Given an epic-sized `src/` change, should bump the version per the release rule at the time (no bump while the current beta is unpublished), re-stamp both skill frontmatters, and add a CHANGELOG entry via `aidd-log`.
 
 ---
