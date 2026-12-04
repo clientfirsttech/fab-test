@@ -9,5 +9,6 @@
   ".Eventhouse": "Eventhouse",
   ".Warehouse": "Warehouse",
   ".Lakehouse": "Lakehouse",
-  ".Environment": "Environment"
+  ".Environment": "Environment",
+  ".SQLDatabase": "SQLDatabase"
 }

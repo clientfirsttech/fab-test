@@ -186,6 +186,19 @@ def _playwright_service_resolved_target(args: argparse.Namespace) -> list[Path] 
     return None
 
 
+def _discover_without_scanning(name: str, args: argparse.Namespace) -> list[Path]:
+    """Analyzers whose denominator isn't a folder scan: deployed items, or the repository itself."""
+    if name == "sqldb_test":
+        from ._sqldb_run import discover_sqldb_databases
+
+        return discover_sqldb_databases(args)
+    if name == "data_agent":
+        from ._data_agent_run import discover_data_agents
+
+        return discover_data_agents(args)
+    return [Path(".")]
+
+
 def _discover_for(name: str, args: argparse.Namespace, glob: str) -> list[Path]:
     """Return the artifacts ``name`` will run against.
 
@@ -193,10 +206,8 @@ def _discover_for(name: str, args: argparse.Namespace, glob: str) -> list[Path]:
     against the repo metadata, and impact-manifest- or dataset-driven
     Playwright validates a service-resolved set whatever exists locally.
     """
-    if _is_repository_scoped(name) or name == "data_agent":
-        from ._data_agent_run import discover_data_agents
-
-        return discover_data_agents(args) if name == "data_agent" else [Path(".")]
+    if _is_repository_scoped(name) or name in ("data_agent", "sqldb_test"):
+        return _discover_without_scanning(name, args)
     if is_service_run(name, args):
         return export_for_analyzer(name, args, Path(getattr(args, "output_dir", RESULTS_ROOT)))
     if name == "playwright":

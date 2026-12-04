@@ -182,6 +182,13 @@
         }
       }
     },
+    "sqldb_test": {
+      "type": "dynamic",
+      "implementation": "python",
+      "description": "Installs T-TEST idempotently into deployed Fabric SQL databases and runs its T-SQL unit tests",
+      "exit_code_success": 0,
+      "reference": "https://github.com/uratol/t-test"
+    },
     "tabular_editor_bpa": {
       "type": "static",
       "implementation": "python",
@@ -265,6 +272,12 @@
     "Environment": {
       "static": [],
       "dynamic": []
+    },
+    "SQLDatabase": {
+      "static": [],
+      "dynamic": [
+        "sqldb_test"
+      ]
     }
   }
 }

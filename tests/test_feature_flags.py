@@ -165,7 +165,7 @@ def test_top_level_help_advertises_only_enabled_implementations():
 
     assert off.returncode == on.returncode == 0
     assert "data-agent (agent, data_agent)" in on.stdout
-    assert "sqldb-test" not in on.stdout
+    assert "sqldb-test (t-test, sqldb_test)" in on.stdout
     for name in _FEATURES:  # primary spellings; a bare alias like "agent" is ordinary prose
         assert flags.FEATURE_SPELLINGS[name][0] not in off.stdout
 

@@ -1,6 +1,6 @@
 # SQL Database Unit Testing (T-TEST) Epic
 
-**Status**: 🔄 IN PROGRESS 2026-12-04 on `feature/sqldb-t-test`. Re-planned 2026-12-04 against the rules added since 2026-10-03 (command grammar, analyzer contract, polite HTTP, service-mode parity, live integration, fab-test-pytest). Decisions 1–8 are the user's; 9–10 are proposed. The live test and example-repository verification are blocked until the example repository arrives.
+**Status**: 🔄 IN PROGRESS 2026-12-04 on `feature/sqldb-t-test`. Re-planned 2026-12-04 against the rules added since 2026-10-03 (command grammar, analyzer contract, polite HTTP, service-mode parity, live integration, fab-test-pytest). Decisions 1–8 are the user's; 9–10 were proposed 2026-12-04 and accepted by the user the same day. The live test and example-repository verification are blocked until the example repository arrives.
 **Goal**: Add a `sqldb-test` analyzer that installs [T-TEST](https://github.com/uratol/t-test) idempotently into a Microsoft Fabric SQL database, runs its pure T-SQL unit tests, and reports through the same envelope, HTML report, exit codes, and telemetry as every other fab-test check.
 
 ## Overview
@@ -29,6 +29,8 @@ Facts that shape the plan (verified against upstream `install.sql`, 20 KB, MIT):
 
 Lock the contract before changing the parser or registry, as the Playwright epic did.
 
+**Status**: ✅ 2026-12-04, all ten decisions accepted. The requirements below are delivered by the tasks that follow.
+
 **Requirements**:
 - Given `fab-test sqldb-test` with no workspace flag, should discover `*.SQLDatabase` folders under the CWD/`--artifact-dir`, resolve each by display name in the configured workspace (`--workspace`, `FABRIC_WORKSPACE_ID`, `workspace:` in config, or `--env`), and test each deployed database.
 - Given `--workspace WS --artifact DB`, should test only that deployed SQL database, accept a GUID or display name for each, and never scan the repository.
@@ -39,7 +41,7 @@ Lock the contract before changing the parser or registry, as the Playwright epic
 - Given a service principal (`FABRIC_TENANT_ID` + `FABRIC_SERVICE_PRINCIPAL_ID`/`FABRIC_CLIENT_ID` + secret, env > `--env-file` > `.fab-test/.env` > `./.env`), should authenticate non-interactively; given none, should fall back to `DefaultAzureCredential` — the existing `build_azure_credential` rule, so there is one credential path.
 - Given `--interactive`, should take the shared service flag from `_service_flags.add_service_flags` and obey `interactive_refusal` (never in CI, `FAB_TEST_INTERACTIVE_AUTH=0`, `interactive_auth: off`), signing in with `InteractiveBrowserCredential` in memory only — no device code, no `cache_persistence_options`, nothing written to disk.
 - Given a partially configured principal, should fail with `IncompleteServicePrincipalError`'s remediation rather than fall back.
-- **Decisions** (1–8 recorded 2026-10-03 at review; 9–10 proposed 2026-12-04):
+- **Decisions** (1–8 recorded 2026-10-03 at review; 9–10 accepted 2026-12-04):
   1. ✅ Subcommand `sqldb-test`, registry key `sqldb_test`, alias `t-test`.
   2. ✅ SQL driver: `mssql-python` (pip-only, built-in Entra auth, no ODBC install) as a new optional extra `sqldb`. Missing extra => exit `127` naming `pip install "cft-fab-test[sqldb]"`, as other analyzers do for a missing tool.
   3. ✅ Repository mode is **run-only**: test procedures reach the database through Fabric Git sync or the user's own deployment; fab-test never creates or alters `[tests]` procedures (deployment stays a vision non-goal).
@@ -48,14 +50,16 @@ Lock the contract before changing the parser or registry, as the Playwright epic
   6. ✅ `--workspace WS` alone tests every deployed SQLDatabase in the workspace.
   7. ✅ `--interactive` offers a browser sign-in for laptop users — no device code, and the token is never saved, cached to disk, or stored encrypted; `az login` / `DefaultAzureCredential` remains the default. Implemented with the existing shared `--interactive` service flag, not a second one.
   8. ✅ `sqldb-test` runs in `fab-test all` only when a workspace is configured; never in `fab-test local`.
-  9. ❓ Proposed: `--auth az|service-principal`, the same choices (`_credentials.AUTH_CHOICES`) and help string as `data-agent`, so a developer whose `.env` holds a principal without database rights can run as their `az login`. Default: the principal if set, else `DefaultAzureCredential`.
-  10. ❓ Proposed: in repository mode, a `[tests]` procedure defined in the local `.SQLDatabase` folder but missing from the deployed database is a `TTEST-DRIFT` warning (an error under CI), so an un-synced Git workspace never passes having run fewer tests than the repository holds (service-mode parity: a check that can't apply is a finding, never a silent pass).
+  9. ✅ `--auth az|service-principal`, the same choices (`_credentials.AUTH_CHOICES`) and help string as `data-agent`, so a developer whose `.env` holds a principal without database rights can run as their `az login`. Default: the principal if set, else `DefaultAzureCredential`.
+  10. ✅ In repository mode, a `[tests]` procedure defined in the local `.SQLDatabase` folder but missing from the deployed database is a `TTEST-DRIFT` warning (an error under CI), so an un-synced Git workspace never passes having run fewer tests than the repository holds (service-mode parity: a check that can't apply is a finding, never a silent pass).
 
 ---
 
 ## Register Behind The Feature Flag
 
 Make `sqldb-test` a known command that still does nothing while its flag is off.
+
+**Status**: ✅ 2026-12-04. `_sqldb_parser.py` (the real subcommand, only when the flag is on), `invoke_sqldb_test.py` (a skeleton that writes an error envelope and exits 1, so a run never passes having tested nothing), `build_sqldb_test_command`, the registry, scopes, `_CLOUD_ANALYZERS`, alias maps (derived from `FEATURE_SPELLINGS`, which gained `t-test`), `analyzers.json`, `.SQLDatabase` in the artifact map, and the marker. `add_service_flags(keep_export=False)`: the database is tested in place, so `--keep-export` isn't offered. Both flag-gated parsers moved to `_feature_flags.add_enabled_parsers` to keep `fab_test_parser.py` at its ceiling. The marker's `_MARKER_SUFFIX` glob waits for a `.SQLDatabase` fixture from the example repository; until then `pytest -m sqldb_test` would fail its zero-artifact check. Verified through the console script with the flag off (exit 2, `list` and `doctor` unchanged) and on (`--help`, `list`, `-q`, `--format json`).
 
 **Requirements**:
 - Given `FAB_TEST_ENABLE_SQLDB_TEST` unset, should keep `fab-test sqldb-test` the disabled stub (exit 2, "not enabled in this release"), attempt no connection or credential, and leave `--help`, `list`, `explain` and `doctor` unchanged.
@@ -70,12 +74,14 @@ Make `sqldb-test` a known command that still does nothing while its flag is off.
 
 Turn the invocation into a list of deployed databases, without connecting to any of them.
 
+**Status**: ✅ 2026-12-04. `_sqldb_run.py` pairs local folders by `.platform` display name (the folder name when there is none), enumerates for `--workspace` alone (exit 2 over 50 without `--all`), takes a GUID or name target, and looks up `serverFqdn`/`databaseName`. A database that can't be paired or looked up stays in the run carrying why, and the wrapper reports it as a `TTEST-TARGET` error finding, so a run never quietly tests fewer databases. The lookup is a new polite GET, `_fabric_get.py` (on `_http_policy`; one test per failure class), rather than another call on `FabricServiceClient._rest_request`, a polite-HTTP known gap. The workspace-only mode rule moved from `_data_agent_run` to `_mode.resolve_service_only_mode`, shared by both analyzers. `--dry-run` uses no token on local folders; with `--workspace` alone it lists the workspace (read-only) to name each database, but never looks up connections. An empty workspace says so rather than naming a folder that was never scanned. Verified through the console script: no workspace (exit 2), a local dry run, and a live listing of `fab-test-working-area` (no SQL databases there yet).
+
 **Requirements**:
 - Given repository mode, should pair each `*.SQLDatabase` folder with its deployed database by display name (a SQL database export carries no stable identity to pair on), and report a folder with no deployed match as an error finding naming the workspace.
 - Given two local folders with the same display name, should report that neither can be paired rather than test one.
 - Given a workspace and database (name or GUID), should resolve the connection via Fabric REST `GET /v1/workspaces/{ws}/sqlDatabases/{id}` (`properties.serverFqdn`, `databaseName`), reusing the existing Fabric service client and workspace resolver.
 - Given a 2xx body missing `serverFqdn` or `databaseName`, should fail that database with what came back, never a `KeyError`.
-- Given `--dry-run`, should list each database it would test and where it was resolved, without opening a SQL connection.
+- Given `--dry-run`, should list each database it would test without a SQL connection or a connection lookup; only `--workspace` alone lists the workspace, since nothing else names the denominator.
 
 ---
 

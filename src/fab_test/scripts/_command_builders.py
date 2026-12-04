@@ -493,6 +493,30 @@ def build_dependencies_command(
     return cmd
 
 
+def build_sqldb_test_command(
+    artifact: Path,
+    args: argparse.Namespace,
+    output_dir: Path,
+) -> list[str]:
+    """Build the T-TEST runner command for one SQL database, carrying where discovery resolved it."""
+    output = output_dir / "sqldb_test" / results_stem(artifact) / "envelope.json"
+    command = [
+        sys.executable,
+        "-m",
+        _script_module("invoke_sqldb_test"),
+        "--artifact-path",
+        str(artifact),
+        "--output-path",
+        str(output),
+    ]
+    database = getattr(args, "sqldb_test_databases", {}).get(artifact)
+    if database is None:
+        return command
+    fields = {"--database-name": database.name, "--item-id": database.item_id, "--server": database.server,
+              "--database": database.database, "--problem": database.problem}
+    return command + [part for flag, value in fields.items() if value for part in (flag, value)]
+
+
 _COMMAND_BUILDERS: dict[str, Any] = {
     "bpa": build_bpa_command,
     "pbir": build_pbir_command,
@@ -503,6 +527,7 @@ _COMMAND_BUILDERS: dict[str, Any] = {
     "dependencies": build_dependencies_command,
     "rdl": build_rdl_command,
     "data_agent": build_data_agent_command,
+    "sqldb_test": build_sqldb_test_command,
 }
 
 

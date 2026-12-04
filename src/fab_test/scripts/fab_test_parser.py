@@ -22,7 +22,8 @@ from ._fab_test_context import (
     REPO_ROOT,
     RESULTS_ROOT,
 )
-from ._feature_flags import add_disabled_stubs, is_enabled
+from ._feature_flags import FEATURE_SPELLINGS, add_disabled_stubs, is_enabled
+from ._feature_parsers import add_enabled_parsers
 from ._service_flags import add_service_flags, add_workspace_flag
 from ._skill_parser import add_skill_parser
 from ._slicer_contract_run import add_contract_flags
@@ -205,6 +206,7 @@ _SUBCOMMAND_ALIASES = {
     "data-agent": "data_agent",
     "data_agent": "data_agent",
     "agent": "data_agent",
+    **dict.fromkeys(FEATURE_SPELLINGS["sqldb_test"], "sqldb_test"),
     "pql-test": "pql_test",
     "pql_test": "pql_test",
     "pql-lint": "pql_lint",
@@ -216,7 +218,7 @@ _SUBCOMMAND_ALIASES = {
 # for the handful where they diverge. Result directories (fab-test-results/
 # <key>/...) stay on the registry key so historical results remain readable.
 _CANONICAL_TO_REGISTRY_KEY = {
-    "data-agent": "data_agent",
+    **{spellings[0]: key for key, spellings in FEATURE_SPELLINGS.items()},
     "pql-test": "pql_test",
     "pql-lint": "pql_lint",
 }
@@ -1067,9 +1069,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     for add_subparser in _SUBPARSER_BUILDERS:
         add_subparser(subs)
-    if is_enabled("data_agent"):
-        from ._data_agent_authoring import add_data_agent_parser
-        add_data_agent_parser(subs, _add_common_flags)
+    add_enabled_parsers(subs, _add_common_flags)
     stubs = add_disabled_stubs(subs)
 
     # Read back from the subparser table rather than maintained by hand, so

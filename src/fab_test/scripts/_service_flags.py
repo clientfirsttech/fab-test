@@ -30,14 +30,19 @@ def add_workspace_flag(parser: argparse.ArgumentParser, *, aliases: bool = True,
     )
 
 
-def add_service_flags(parser: argparse.ArgumentParser) -> None:
-    """``--keep-export``, ``--all`` and ``--interactive`` for service mode."""
-    parser.add_argument(
-        "--keep-export",
-        action="store_true",
-        dest="keep_export",
-        help="Keep exported deployed definitions under the output dir (default: delete after the run)",
-    )
+def add_service_flags(parser: argparse.ArgumentParser, *, keep_export: bool = True) -> None:
+    """``--keep-export``, ``--all`` and ``--interactive`` for service mode.
+
+    ``keep_export=False`` for an analyzer that tests the deployed item in
+    place (sqldb-test), so it never offers to keep an export it doesn't make.
+    """
+    if keep_export:
+        parser.add_argument(
+            "--keep-export",
+            action="store_true",
+            dest="keep_export",
+            help="Keep exported deployed definitions under the output dir (default: delete after the run)",
+        )
     parser.add_argument(
         "--all",
         action="store_true",

@@ -15,9 +15,11 @@ from fab_test.scripts._analyzer_report import AnalyzerReporter, _resolve_verbosi
 from tests._skip_policy import pytest_make_collect_report, pytest_runtest_makereport  # noqa: F401
 
 # pytest markers that belong to the analyzer contract tier.
-_ANALYZER_MARKERS = {"bpa", "pbir", "pql_test", "pql_lint", "rdl", "data_agent"}
+_ANALYZER_MARKERS = {"bpa", "pbir", "pql_test", "pql_lint", "rdl", "data_agent", "sqldb_test"}
 
-# Artifact glob per marker — used by zero-artifact detection.
+# Artifact glob per marker — used by zero-artifact detection. sqldb_test has
+# none until fabric-artifacts/ holds a .SQLDatabase from the example repository
+# (sqldb-t-test epic, Live Test task); until then any artifact satisfies it.
 _MARKER_SUFFIX = {
     "bpa": "*.SemanticModel",
     "pbir": "*.Report",

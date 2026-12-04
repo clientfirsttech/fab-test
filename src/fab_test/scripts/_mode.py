@@ -85,3 +85,28 @@ def resolve_mode(
 
     path = str(target.path) if target is not None and target.path is not None else _shown(artifact_dir)
     return ResolvedMode("local", None, "target" if target is not None else "default", path)
+
+
+def resolve_service_only_mode(args, command: str) -> ResolvedMode:
+    """Service mode for an analyzer that only tests deployed items; local folders only name the denominator.
+
+    The workspace comes from the target, then --workspace, FABRIC_WORKSPACE_ID, and workspace: in fab-test.yml.
+    """
+    target = getattr(args, "resolved_target", None)
+    flag = getattr(args, "workspace_id", "") or ""
+    inherited_mode = getattr(args, "resolved_mode", None)
+    if (getattr(args, "analyzer", None) == "all" and inherited_mode and inherited_mode.source != "flag"
+            and not getattr(args, "workspace_flag_given", False)):
+        flag = ""  # all may have resolved a config workspace to a GUID; that did not make it an explicit flag
+    if target is not None and target.scope == "desktop":
+        raise ModeError(f"{command} cannot run local/NAME; it tests deployed items. Pass --workspace NAME_OR_ID.")
+    if target is not None and target.workspace:
+        return ResolvedMode("service", target.workspace, "target")
+    sources = [
+        (flag, "flag"), (os.getenv("FABRIC_WORKSPACE_ID", ""), "env"),
+        ((getattr(args, "file_config", None) or {}).get("workspace", ""), "config"),
+    ]
+    for workspace, source in sources:
+        if workspace:
+            return ResolvedMode("service", workspace, source)
+    raise ModeError(f"{command} needs --workspace NAME_OR_ID, FABRIC_WORKSPACE_ID, or workspace: in fab-test.yml.")

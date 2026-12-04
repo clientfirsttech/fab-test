@@ -25,7 +25,7 @@ _FEATURES: dict[str, bool] = {
 # rather than "unknown analyzer" or a "did you mean" for some other command.
 FEATURE_SPELLINGS: dict[str, tuple[str, ...]] = {
     "data_agent": ("data-agent", "agent", "data_agent"),
-    "sqldb_test": ("sqldb-test", "sqldb_test"),
+    "sqldb_test": ("sqldb-test", "t-test", "sqldb_test"),
 }
 
 _TRUTHY = frozenset({"1", "true", "yes"})
