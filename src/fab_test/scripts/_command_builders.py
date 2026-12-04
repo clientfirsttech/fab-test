@@ -513,8 +513,11 @@ def build_sqldb_test_command(
     if database is None:
         return command
     fields = {"--database-name": database.name, "--item-id": database.item_id, "--server": database.server,
-              "--database": database.database, "--problem": database.problem}
-    return command + [part for flag, value in fields.items() if value for part in (flag, value)]
+              "--database": database.database, "--problem": database.problem,
+              "--auth": getattr(args, "sqldb_test_auth", ""), "--env-file": getattr(args, "playwright_env_file", None),
+              "--timeout": getattr(args, "timeout", None)}
+    command += [part for flag, value in fields.items() if value for part in (flag, str(value))]
+    return command + (["--interactive"] if getattr(args, "interactive", False) else [])
 
 
 _COMMAND_BUILDERS: dict[str, Any] = {

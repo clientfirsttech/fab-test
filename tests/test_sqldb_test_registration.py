@@ -143,8 +143,8 @@ def test_given_a_resolved_database_should_pass_where_to_connect_to_the_wrapper(_
         "--database-name", "Orders", "--item-id", "id-1", "--server", "srv.fabric", "--database", "db-1"]
 
 
-def test_given_the_runner_is_not_built_should_write_an_error_envelope_and_exit_1(tmp_path):
-    """The wrapper never passes having run nothing; the later tasks replace this outcome."""
+def test_given_no_resolved_server_should_write_an_error_envelope_and_exit_1(tmp_path):
+    """Run alone, the wrapper has nothing to connect to; it never passes having tested nothing."""
     output = tmp_path / "envelope.json"
 
     result = subprocess.run(
@@ -156,4 +156,6 @@ def test_given_the_runner_is_not_built_should_write_an_error_envelope_and_exit_1
     envelope = json.loads(output.read_text(encoding="utf-8"))
     assert result.returncode == 1
     assert (envelope["analyzer"], envelope["status"]) == ("sqldb_test", "error")
+    assert envelope["message"] == ("no server or database for Orders: run `fab-test sqldb-test`, "
+                                   "which resolves them from Fabric")
     assert envelope["started_at"]

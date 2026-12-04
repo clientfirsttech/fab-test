@@ -89,6 +89,8 @@ Turn the invocation into a list of deployed databases, without connecting to any
 
 Open an encrypted, token-authenticated connection, or say exactly why not.
 
+**Status**: ✅ 2026-12-04. `_sqldb_connect.py` on `mssql-python` (new `sqldb` extra, also in `dev`): the azure-identity credential goes to the driver as `token_provider`, fab-test is the only retry layer (no `retry_policy`, `ConnectRetryCount=0`), and a refused login, DNS or certificate failure is final after one attempt while a resuming or throttled database is retried inside the budget. The first live run caught what the stubs couldn't: the driver rejects `Connection Timeout`, so the login timeout is the ODBC attribute `SQL_ATTR_LOGIN_TIMEOUT`, and a test now checks every keyword against the driver's own allow-list. Live-verified against `sql-fab-testbed` and `sql-fab-test-brown-field` as the service principal, `--auth az`, and `DefaultAzureCredential`, by GUID target and by `--workspace` alone. Left for the Envelope task: the default summary shows `1 finding(s)` without the message, a GUID target names its results folder by the GUID rather than the display name, and the run-level "same cause said once" needs the summary, not the wrapper.
+
 **Requirements**:
 - Given the `sqldb` extra is missing, should exit 127 naming `pip install "cft-fab-test[sqldb]"` before resolving credentials.
 - Given a credential, should acquire a token for `https://database.windows.net/.default` and connect with TLS (`Encrypt=yes`); tokens and secrets must never reach stdout, the envelope, manifest, or telemetry (`redact_secrets`).
@@ -117,6 +119,9 @@ Install or upgrade the framework without ever failing on a database that already
 
 **Requirements**:
 - Given a database with no `test` schema, should execute `install.sql` split on `GO` batches, skipping the trailing `EXEC test.run` batch so install never reports self-test output as user results.
+- Given a brown-field database (user schemas, tables, procedures and data already present), should create or alter only T-TEST's own objects in `test` and the upstream self-tests in `[tests]`, and leave every other object, its definition and its data exactly as it was.
+- Given a `test` schema that exists but holds none of T-TEST's signature objects (`test.run`, `test.test`) and no fab-test marker, should refuse with an error envelope naming the schema clash rather than alter someone else's `test` schema.
+- Given T-TEST installed by hand (no fab-test marker) with user `[tests]` procedures, should upgrade in place, write the marker, and keep every user test.
 - Given a database whose marker (`sys.extended_properties` on schema `test`: `fab_test.t_test_sha256`, `fab_test.t_test_commit`) matches the script's sha256, should do nothing.
 - Given a marker with a different sha256, or a `test` schema with no marker, should upgrade by rewriting each `CREATE` batch for the `test` schema to `CREATE OR ALTER` (schemas guarded with `IF SCHEMA_ID(...) IS NULL`), then update the marker; should never drop or alter anything in `[tests]` except the upstream self-test procedures.
 - Given an install batch that fails or times out, should not retry it blindly: DDL may have taken effect, so the next run re-reads the marker and re-plans.
@@ -179,9 +184,11 @@ Make the analyzer reachable from `all`, `doctor`, and `fab-test.yml`.
 
 ## Live Test
 
-Prove the analyzer against the real service in CI (Live Integration Per Command epic). Blocked until the example repository arrives.
+Prove the analyzer against the real service in CI (Live Integration Per Command epic). The green-field database is `sql-fab-testbed` (workspace `2aea22b0-2e68-485a-8902-e8e5da32e3ef`, item `92600133-be9c-4909-bc01-9c9e3bff9fe3`, supplied 2026-12-04); the recording of failing-on-purpose tests still waits for the example repository.
 
 **Requirements**:
+- Given the empty `sql-fab-testbed`, should install T-TEST on the first run and report `install: no-op` with identical database state on the second (green-field idempotency).
+- Given a brown-field database (existing user objects and data, a hand-installed T-TEST, and an older fab-test install), should leave every user object and row unchanged, upgrade only T-TEST's objects, and report `no-op` on the run after (brown-field idempotency), checked by comparing `sys.objects`/`sys.sql_modules` definitions and row counts before and after.
 - Given `tests/test_sqldb_test_live.py`, marked `integration` and `sqldb_test` and opt-in by `SQLDB_TEST_WORKSPACE`, should run the real CLI as a subprocess and assert every test's pass/fail against a recording in `tests/fixtures/sqldb-test-live/`, from a database that fails some tests on purpose.
 - Given repository mode and remote mode over the same databases, should produce identical verdicts, database by database.
 - Given a second consecutive run, should record `install: no-op` and identical verdicts.
