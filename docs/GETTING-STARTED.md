@@ -365,5 +365,5 @@ For more symptoms and the evidence files, see [PLAYWRIGHT-CI.md → Troubleshoot
 ## Next
 
 - **CI:** put the same three values in a GitHub Environment's secrets and use [`examples/github-actions/playwright-live.yml`](examples/github-actions/playwright-live.yml). See [PLAYWRIGHT-CI.md → Run it in GitHub Actions](PLAYWRIGHT-CI.md#next-run-it-in-github-actions).
-- **AI agents:** run `fab-test skill --install claude` or `fab-test skill --install copilot` so your agent has the full CLI reference.
+- **AI agents:** run `fab-test skill --install claude` (Claude Code) or `fab-test skill --install agents` (GitHub Copilot, Cursor, Devin) so your agent has the full CLI reference.
 - **Cleanup:** to remove everything from step 3, run `az ad app delete --id "$APP_ID"` (this also deletes the service principal), then `az ad group delete --group "$GROUP_ID"` if the group was created only for this.
