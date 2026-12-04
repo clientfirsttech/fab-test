@@ -117,11 +117,13 @@ Get the latest `install.sql`, know exactly which one it is, and keep working off
 
 ---
 
-## Install T-TEST Idempotently
+## Procedures Init: Install T-TEST And Start Tests
 
-Install or upgrade the framework without ever failing on a database that already has it.
+`fab-test sqldb-test procedures init [TARGET]` installs or upgrades T-TEST in the deployed database and writes starter test procedures into the local `.SQLDatabase` folder; the run never writes to a database (decision 14).
 
 **Requirements**:
+- Given `/command-grammar plan sqldb-test procedures`, should meet every row of the skill's checklist: noun subparser, shared input flags, `--questions`/`--answers`, `--dry-run`, `-q`/default/`-v`/`--format json`, refusing the run's flags with exit 2, Ctrl-C 130, and naming the next step (`procedures lint`, then the run, then the CI snippet).
+- Given a pipeline with no answers file, should run without prompting: no question needs a human (decision 16).
 - Given a database without fab-test's marker, should run upstream `install.sql` unmodified, batch by batch on `GO`, outside a transaction, including its closing self-test batch (decision 12); a batch that fails reports upstream's own message and the batch number, never a driver traceback.
 - Given a brown-field database (user schemas, tables, procedures and data already present), should create or alter only T-TEST's own objects in `test` and the upstream self-tests in `[tests]`, and leave every other object, its definition and its data exactly as it was.
 - Given a `test` schema that exists but holds none of T-TEST's signature objects (`test.run`, `test.test`) and no fab-test marker, should refuse with an error envelope naming the schema clash rather than alter someone else's `test` schema.
@@ -130,14 +132,31 @@ Install or upgrade the framework without ever failing on a database that already
 - Given a marker with a different sha256, should run the script again (an upgrade) and update the marker only after every batch succeeded.
 - Given an install batch that fails or times out, should not retry it: DDL may have taken effect, so the marker stays unwritten and the next run starts over, which upstream's idempotency makes safe.
 - Given the upstream self-tests in `[tests]`, should always exclude them (tested schema `test`) from user runs and results (decision 11).
-- Given `--install never`, should fail readiness with remediation if T-TEST is absent; `--install auto` (default) should install/upgrade; `--install only` should install and exit without running tests (CI pre-step).
+- Given objects in the local project with no `[tests]` procedure, should write one starter `[tests].[<schema>.<object>@<case>]` procedure file per object inside the `.SQLDatabase` folder (`tests/StoredProcedures/`), following upstream's naming and `BEGIN TRAN/ROLLBACK` pattern; existing procedures are kept, and changed only with `--force` (decision 17).
+- Given T-TEST newly installed in a Git-connected database, should say that Fabric Source control now lists T-TEST's objects to commit, and that committing them is the intended next step (decision 15).
+- Given the run (`fab-test sqldb-test`) on a database without T-TEST, should exit 2 naming `fab-test sqldb-test procedures init`; with a stale marker, should run and warn that `procedures init` upgrades it.
 - Given the caller lacks `CREATE SCHEMA`/`ALTER` permission, should exit with an error envelope naming the required role (`db_owner` or `db_ddladmin`) rather than a raw driver error.
-- Given `--dry-run`, should print the planned install action (no-op/install/upgrade), reading the marker but writing nothing.
-- Given the same command run twice against a fake connection, should run the script once and record `no-op` the second time.
+- Given `--dry-run`, should print the planned install action (no-op/install/upgrade) and the starter files, reading the marker but writing nothing.
+- Given the same command run twice against a fake connection, should run the script once and report `no-op` the second time.
 - **Proposed decisions** (2026-12-04, from upstream's rewrite):
   11. ❓ Upstream always installs its self-tests in `[tests]`; fab-test can't skip them without editing the script (a fork), so `--include-framework-tests` is dropped. They are always excluded from user results.
   12. ❓ Keep upstream's closing self-test run during install: it proves T-TEST works on this engine (Fabric SQL database's compatibility is otherwise unverified) at the cost of install time, paid only when the marker is missing or stale.
   13. ❓ Upstream now ships `.github/skills/t-test/SKILL.md`. Rather than write a parallel `t-test` skill, the fab-test skill points agents at upstream's for writing tests (facade, not fork); the Document task changes accordingly.
+- **Decisions** (accepted 2026-12-04, the user: "follow our skill commands for consistency"):
+  14. ✅ Installing moves out of the run into `procedures init`, per aidd-command-grammar (amended: init may install the framework the authored files need, and is the only command that writes to a service). The run is read-only apart from executing tests; `--install never|auto|only` is dropped.
+  15. ✅ T-TEST's objects are committed to Git with the database (option a): Fabric Source control lists them after `procedures init`, and Git sync deploys them from then on.
+  16. ✅ `procedures init` asks nothing that needs a person; a pipeline runs it without `--answers`.
+  17. ✅ `procedures init` writes starter test procedures into the `.SQLDatabase` folder, as init creates the authored file from the artifact.
+
+---
+
+## Procedures Lint
+
+`fab-test sqldb-test procedures lint [TARGET]` checks the local test procedures offline, with no database or Fabric call.
+
+**Requirements**:
+- Given `[tests]` procedure files in a `.SQLDatabase` folder, should report a name that isn't `[tests].[<schema>.<object>@<case>]`, a tested object missing from the local project, and a file that doesn't parse as one `CREATE PROCEDURE`, each as a finding (exit 1), and exit 0 when clean.
+- Given no TARGET, should check every `.SQLDatabase` folder under `--artifact-dir`, with one `{ok, procedures: [...], next}` JSON shape either way, writing nothing and no envelope.
 
 ---
 
@@ -152,7 +171,7 @@ Turn each installed database into a list of executed tests with structured resul
 - Given `--limit-failed N`, should stop after N failures and mark the remainder `skipped`, mirroring upstream `@limit_failed`.
 - Given a test that leaves an open transaction, should roll it back and record a `warning` finding.
 - Given `--timeout`, should cancel a hung test, record it as `error`, and continue with the remaining budget.
-- Given zero user tests in `[tests]`, should report `skipped` (decision 4) with a hint to the `t-test` skill.
+- Given zero user tests in `[tests]`, should report `skipped` (decision 4), naming `fab-test sqldb-test procedures init` to write starter tests.
 - Given repository mode and decision 10, should compare the local folder's `[tests]` procedure names with `test.test` and report each missing one as `TTEST-DRIFT`.
 
 ---
@@ -186,7 +205,7 @@ Make the analyzer reachable from `all`, `doctor`, and `fab-test.yml`.
 **Requirements**:
 - Given `fab-test all`, should include `sqldb-test` only when a workspace is configured, and otherwise list it as skipped with the flag that enables it; given `fab-test local`, should never include it (decision 8).
 - Given `fab-test doctor`, should report readiness: driver extra installed, credential resolvable, and (with `--workspace`) connectivity and T-TEST install state, each with a named remediation.
-- Given no rules to overlay, should expose defaults (`install`, `schemas`, `limit_failed`, `auth`) in `fab-test.schema.json` / `_config.py`, each resolving flag → env → `fab-test.yml` → packaged.
+- Given no rules to overlay, should expose defaults (`schemas`, `limit_failed`, `auth`) in `fab-test.schema.json` / `_config.py`, each resolving flag → env → `fab-test.yml` → packaged.
 
 ---
 
@@ -218,7 +237,7 @@ Prove both modes end to end through the installed console script. Blocked until 
 
 **Requirements**:
 - Given the human caller, should update README and `docs/QUICK-VALIDATION.md` with install, repository-mode, and remote-mode examples (names and GUIDs), auth options, and report screenshots.
-- Given the pipeline caller, should add copy-pasteable GitHub Actions and Azure DevOps snippets under `docs/examples/` (service principal secrets, `--install only` pre-step).
+- Given the pipeline caller, should add copy-pasteable GitHub Actions and Azure DevOps snippets under `docs/examples/` (service principal secrets, `procedures lint` then `procedures init` before the run).
 - Given the agent caller, should update the fab-test skill (`SKILL.md`, `references/flags.md`, `reports.md`, `targeting-and-discovery.md`, `credentials.md`) in SudoLang, synced byte-for-byte to `src/fab_test/skill/`.
 - Given agents also need to *write* tests, should add a `t-test` skill via `aidd-upskill` covering naming (`[tests].[schema.object@action]`), `BEGIN TRAN/ROLLBACK`, assertion functions, the sentinel exception pattern, and when not to wrap in a transaction — linking to the `sqldb-*` skills for querying.
 - Given an epic-sized `src/` change, should bump the version per the release rule at the time (no bump while the current beta is unpublished), re-stamp both skill frontmatters, and add a CHANGELOG entry via `aidd-log`.
