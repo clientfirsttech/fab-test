@@ -1,4 +1,4 @@
-"""One polite Fabric REST GET (skill aidd-polite-http), for calls added outside the shared client.
+"""One polite HTTP GET (skill aidd-polite-http), for calls added outside the shared Fabric client.
 
 ``FabricServiceClient._rest_request`` is a known gap (one request, ``Retry-After``
 unread, the service's words hidden); new calls use this instead so they don't
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import random
+import ssl
 import time
 import urllib.error
 import urllib.parse
@@ -16,12 +17,15 @@ import urllib.request
 from datetime import UTC, datetime
 from typing import Any
 
+import certifi
+
 from ._credentials import redact_secrets
 from ._http_policy import FINAL, WAIT, backoff, classify, describe_http, describe_network, network_class, retry_after
 
 MAX_ATTEMPTS = 4
 BACKOFF_BASE_SECONDS = 2.0
 _REQUEST_TIMEOUT_SECONDS = 30
+_USER_AGENT = "fab-test"  # GitHub's API refuses requests without one
 
 
 class FabricGetError(Exception):
@@ -41,7 +45,18 @@ class _RefuseRedirects(urllib.request.HTTPRedirectHandler):
                              "redirects with a token.")
 
 
-_open = urllib.request.build_opener(_RefuseRedirects()).open
+def _tls_context(cafile: str | None = None) -> ssl.SSLContext:
+    """The system store (a corporate proxy's CA, ``SSL_CERT_FILE``) plus certifi's bundle.
+
+    On 2026-12-04 the Windows store lacked api.github.com's issuer while certifi had it; trusting
+    both means neither gap fails a download.
+    """
+    context = ssl.create_default_context()
+    context.load_verify_locations(cafile=cafile or certifi.where())
+    return context
+
+
+_open = urllib.request.build_opener(_RefuseRedirects(), urllib.request.HTTPSHandler(context=_tls_context())).open
 _sleep = time.sleep
 _clock = time.monotonic
 _now = time.time
@@ -60,10 +75,14 @@ def _iso(epoch: float) -> str:
     return datetime.fromtimestamp(epoch, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _read(url: str, token: str, host: str) -> dict[str, Any]:
-    request = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})  # noqa: S310 -- https only
+def _read(url: str, token: str) -> str:
+    headers = {"User-Agent": _USER_AGENT, **({"Authorization": f"Bearer {token}"} if token else {})}
+    request = urllib.request.Request(url, headers=headers)  # noqa: S310 -- https only
     with _open(request, timeout=_REQUEST_TIMEOUT_SECONDS) as response:
-        payload = response.read().decode("utf-8", errors="replace")
+        return response.read().decode("utf-8", errors="replace")
+
+
+def _json_object(payload: str, host: str) -> dict[str, Any]:
     try:
         data = json.loads(payload) if payload else {}
     except ValueError:
@@ -75,13 +94,18 @@ def _read(url: str, token: str, host: str) -> dict[str, Any]:
 
 
 def get_json(url: str, token: str, *, budget: float = 60.0) -> dict[str, Any]:
-    """GET ``url`` as JSON. Retries only what can recover, never past ``budget`` seconds or ``MAX_ATTEMPTS``."""
+    """GET ``url`` as a JSON object, politely: retries only what can recover, within ``budget`` and ``MAX_ATTEMPTS``."""
+    return _json_object(get_text(url, token, budget=budget), urllib.parse.urlsplit(url).hostname or url)
+
+
+def get_text(url: str, token: str = "", *, budget: float = 60.0) -> str:
+    """GET ``url`` as text, politely; ``token`` is sent only when given."""
     host = urllib.parse.urlsplit(url).hostname or url
     deadline = _clock() + budget
     for attempt in range(MAX_ATTEMPTS):
         last = attempt == MAX_ATTEMPTS - 1
         try:
-            return _read(url, token, host)
+            return _read(url, token)
         except urllib.error.HTTPError as exc:
             body = _body(exc)
             delay = retry_after(exc.headers, _now())

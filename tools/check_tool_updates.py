@@ -225,6 +225,24 @@ def _check_npm(name: str, tool_install: dict[str, Any]) -> dict[str, Any]:
     return _result(name, tool_install, available=available, url=url)
 
 
+def _check_github_path(name: str, tool_install: dict[str, Any]) -> dict[str, Any]:
+    """Check a file fab-test fetches at its latest commit (T-TEST's install.sql, decision 5 of its epic).
+
+    There's no release to compare: ``version`` is the commit a maintainer last reviewed, and any
+    newer commit touching the file is an update to review. Commits aren't ordered by value, so
+    this compares for equality rather than through ``_parse_version``.
+    """
+    release_source = tool_install["release_source"]
+    repo, path = release_source["repo"], release_source["path"]
+    commits = _get_json(f"https://api.github.com/repos/{repo}/commits?path={path}&per_page=1")
+    latest = commits[0].get("sha") if isinstance(commits, list) and commits and isinstance(commits[0], dict) else None
+    current = tool_install.get("version")
+    if not latest or not current:
+        return _result(name, tool_install, available=None, url=None, status=STATUS_UNKNOWN)
+    status = STATUS_CURRENT if latest == current else STATUS_UPDATE_AVAILABLE
+    return _result(name, tool_install, available=latest, url=commits[0].get("html_url"), status=status)
+
+
 def _result(
     name: str,
     tool_install: dict[str, Any],
@@ -258,6 +276,7 @@ _CHECKERS = {
     "url_template": _check_url_template,
     "pypi": _check_pypi,
     "npm": _check_npm,
+    "github_path": _check_github_path,
 }
 
 

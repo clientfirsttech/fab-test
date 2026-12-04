@@ -138,3 +138,28 @@ def test_given_a_redirect_should_refuse_to_carry_the_token_elsewhere():
 
     with pytest.raises(_fabric_get.FabricGetError, match=r"redirect to 'evil\.example'; fab-test does not follow"):
         handler.redirect_request(None, None, 302, "Found", {}, "https://evil.example/x")
+
+
+def test_given_a_ca_bundle_should_trust_it_on_top_of_the_system_store(tmp_path):
+    """Live 2026-12-04: the Windows store lacked api.github.com's issuer while certifi had it."""
+    import datetime
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "fab-test bundle-only CA")])
+    now = datetime.datetime.now(datetime.UTC)
+    ca = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+          .serial_number(x509.random_serial_number()).not_valid_before(now)
+          .not_valid_after(now + datetime.timedelta(days=1))
+          .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True).sign(key, hashes.SHA256()))
+    bundle = tmp_path / "bundle.pem"
+    bundle.write_bytes(ca.public_bytes(serialization.Encoding.PEM))
+
+    context = _fabric_get._tls_context(str(bundle))
+    subjects = [dict(pair[0] for pair in cert["subject"]) for cert in context.get_ca_certs()]
+
+    assert {"commonName": "fab-test bundle-only CA"} in subjects

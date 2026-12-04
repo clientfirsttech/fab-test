@@ -23,6 +23,7 @@ one tool in this file that actually reaches every installer's environment.
 | [fab-inspector](https://github.com/NatVanG/fab-inspector) (PBIR Inspector) | `pbir` | MIT | [NatVanG/fab-inspector license](https://github.com/NatVanG/fab-inspector/blob/main/LICENSE) |
 | [pbir-a11y](https://github.com/Juls-BI/pbir-a11y) | `a11y` | PolyForm Shield 1.0.0 | [Juls-BI/pbir-a11y license](https://github.com/Juls-BI/pbir-a11y/blob/main/LICENSE) |
 | [promptfoo](https://github.com/promptfoo/promptfoo) | `data_agent` | MIT | [promptfoo/promptfoo license](https://github.com/promptfoo/promptfoo/blob/main/LICENSE) |
+| [T-TEST](https://github.com/uratol/t-test) (`install.sql`, fetched at its latest commit and run in the database under test) | `sqldb_test` | MIT | [uratol/t-test license](https://github.com/uratol/t-test/blob/master/LICENSE.txt) |
 | [pql-test](https://pypi.org/project/pql-test/) | `pql_test` | GNU Affero General Public License v3.0 only (AGPL-3.0-only) | Bundled at `pql_test-<version>.dist-info/licenses/LICENSE.txt` in any `fab-test` install |
 
 ## pbir-a11y: PolyForm Shield 1.0.0

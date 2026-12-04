@@ -47,6 +47,8 @@ dependencies = [
     "playwright",
     "pyyaml",
     "azure-identity",
+    # The CA bundle polite downloads trust beside the system store (_fabric_get._tls_context).
+    "certifi",
 ]
 
 [project.optional-dependencies]

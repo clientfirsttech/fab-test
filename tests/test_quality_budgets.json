@@ -4,7 +4,7 @@
   "tests/test_analyzer_process.py": 1,
   "tests/test_auth.py": 27,
   "tests/test_bpa_test_results.py": 2,
-  "tests/test_check_tool_updates.py": 23,
+  "tests/test_check_tool_updates.py": 25,
   "tests/test_config_loader.py": 1,
   "tests/test_credentials.py": 4,
   "tests/test_data_agent_authoring_lint.py": 4,
@@ -114,7 +114,8 @@
   "tests/test_telemetry_identity.py": 7,
   "tests/test_telemetry_reporting.py": 3,
   "tests/test_telemetry_secrets.py": 8,
-  "tests/test_tool_runtime_fallback.py": 3
+  "tests/test_tool_runtime_fallback.py": 3,
+  "tests/test_ttest_script.py": 2
  },
  "weak_assertions": {
   "tests/test_a11y_documentation.py": 2,

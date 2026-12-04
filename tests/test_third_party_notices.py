@@ -22,6 +22,7 @@ _WRAPPED_TOOLS = (
     ("pbir_inspector", "fab-inspector"),
     ("pbir_a11y", "pbir-a11y"),
     ("data_agent", "promptfoo"),
+    ("sqldb_test", "T-TEST"),
 )
 
 # Pinned pip dependencies whose license is not a short permissive one --

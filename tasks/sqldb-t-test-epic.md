@@ -14,12 +14,14 @@ Two callers drive the design, mirroring Playwright's workspace-discovery contrac
 | **Repository** | `fab-test sqldb-test` (bare) or `--artifact-dir PATH` | Every `*.SQLDatabase` folder found in the repo (Fabric Git-integration layout); each is resolved by display name in the workspace and tested there |
 | **Remote** | `fab-test sqldb-test --workspace WS --artifact DB` (names or GUIDs) | Exactly the named deployed database; no repository scan |
 
-Facts that shape the plan (verified against upstream `install.sql`, 20 KB, MIT):
+Facts that shape the plan (re-checked 2026-12-04 against upstream `install.sql` at `5432fc4b`, 170 KB, 110 `GO` batches, MIT; the 2026-10-03 facts described a 20 KB script that has since been rewritten):
 
-- `install.sql` uses plain `CREATE SCHEMA/VIEW/FUNCTION/PROCEDURE` — **not idempotent**; a second run fails on the first existing object. fab-test must own idempotency.
-- It ends with `EXEC test.run`, which runs the bundled self-tests in `[tests]` (e.g. `[tests].[test.format_message]`). Those self-tests would pollute user results unless excluded.
-- `test.run` reports through `RAISERROR(..., 0, 1) WITH NOWAIT` info messages and throws on failure; there is **no results table**. Structured per-test results therefore have to come from fab-test enumerating `test.test` and executing each test itself.
-- `test.log` declares `WITH EXECUTE AS 'dbo'`, and the self-test uses `IS DISTINCT FROM` (SQL 2022 compat). Both need a live check on Fabric SQL database before readiness is declared.
+- `install.sql` is **idempotent upstream** ("Existing framework objects are updated; existing user tests are retained"): schemas and tables are created only when missing (`IF SCHEMA_ID(...) IS NULL`, `IF OBJECT_ID(...) IS NULL`), every module is `CREATE OR ALTER`, and older function versions are dropped. fab-test no longer needs to rewrite it.
+- It refuses to run inside a transaction, and ends by running its own self-tests in a `TRY/CATCH` that rethrows, printing `Installation and tests complete.` A failed self-test therefore fails the install, which is the signal that T-TEST works on this engine.
+- Its self-tests live in `[tests]` as `[tests].[test.<object>@<case>]` (the tested object is in schema `test`), so excluding tested schema `test` keeps them out of user results.
+- Assertions are now procedures (`EXEC test.assert_equals ...`) raising error 70001 with the message, not scalar functions.
+- Upstream ships `uninstall.sql`, installation tests, and its own `.github/skills/t-test/SKILL.md`.
+- `test.run` still reports through info messages and throws on failure; there is no results table, so per-test results still come from fab-test running each test itself.
 - T-TEST has no coverage feature, and neither do tSQLt nor Flyway; code coverage is parked (see the Parked section).
 - `sqldb-test` is a run, not an authoring command (decision 3): the `[tests]` procedures are part of the database's own definition, so they stay inside the `.SQLDatabase` folder (aidd-command-grammar, Files) and no `<noun> init|lint` verb is added.
 
@@ -105,6 +107,8 @@ Open an encrypted, token-authenticated connection, or say exactly why not.
 
 Get the latest `install.sql`, know exactly which one it is, and keep working offline.
 
+**Status**: ✅ 2026-12-04. `_ttest_script.py` asks GitHub for the last commit touching `install.sql`, downloads it at that commit, and caches it by commit beside its sha256 (a cached copy that no longer matches is downloaded again); with GitHub unreachable it uses the newest cached copy with a warning, or names how to recover. `_fabric_get` gained `get_text` and a `User-Agent`, and now trusts certifi's bundle on top of the system store: the live run found the Windows store lacked `api.github.com`'s issuer (`requests` worked, `urllib` didn't), which every user on such a machine would hit. `tools/check_tool_updates.py` has a `github_path` type comparing the reviewed commit (`tool_install.version`) with the latest. Live-verified: commit `5432fc4b`, 170,310 characters, second call from cache. The bootstrap's own GitHub downloads (`_analyzer_tool_bootstrap._download`) use plain `urllib` and may hit the same trust gap; that's its polite-HTTP known gap, not changed here.
+
 **Requirements**:
 - Given a run, should fetch the latest `install.sql` from the T-TEST default branch (cached under the tool cache, refreshed per the existing update-check rules) and compute its sha256 and the commit SHA.
 - Given a 429 or 5xx, should honour `Retry-After` as a floor and retry the GET in one layer within `--timeout`; given 403/404 or a DNS/TLS failure, should treat it as final after one request.
@@ -118,18 +122,22 @@ Get the latest `install.sql`, know exactly which one it is, and keep working off
 Install or upgrade the framework without ever failing on a database that already has it.
 
 **Requirements**:
-- Given a database with no `test` schema, should execute `install.sql` split on `GO` batches, skipping the trailing `EXEC test.run` batch so install never reports self-test output as user results.
+- Given a database without fab-test's marker, should run upstream `install.sql` unmodified, batch by batch on `GO`, outside a transaction, including its closing self-test batch (decision 12); a batch that fails reports upstream's own message and the batch number, never a driver traceback.
 - Given a brown-field database (user schemas, tables, procedures and data already present), should create or alter only T-TEST's own objects in `test` and the upstream self-tests in `[tests]`, and leave every other object, its definition and its data exactly as it was.
 - Given a `test` schema that exists but holds none of T-TEST's signature objects (`test.run`, `test.test`) and no fab-test marker, should refuse with an error envelope naming the schema clash rather than alter someone else's `test` schema.
-- Given T-TEST installed by hand (no fab-test marker) with user `[tests]` procedures, should upgrade in place, write the marker, and keep every user test.
-- Given a database whose marker (`sys.extended_properties` on schema `test`: `fab_test.t_test_sha256`, `fab_test.t_test_commit`) matches the script's sha256, should do nothing.
-- Given a marker with a different sha256, or a `test` schema with no marker, should upgrade by rewriting each `CREATE` batch for the `test` schema to `CREATE OR ALTER` (schemas guarded with `IF SCHEMA_ID(...) IS NULL`), then update the marker; should never drop or alter anything in `[tests]` except the upstream self-test procedures.
-- Given an install batch that fails or times out, should not retry it blindly: DDL may have taken effect, so the next run re-reads the marker and re-plans.
-- Given the upstream self-tests in `[tests]` (`test.*`), should install them only with `--include-framework-tests`, and always exclude them from user runs and results.
+- Given T-TEST installed by hand (no fab-test marker) with user `[tests]` procedures, should run the script over it (upstream keeps user tests), write the marker, and keep every user test.
+- Given a database whose marker (`sys.extended_properties` on schema `test`: `fab_test.t_test_sha256`, `fab_test.t_test_commit`) matches the script's sha256, should do nothing and record `install: no-op`.
+- Given a marker with a different sha256, should run the script again (an upgrade) and update the marker only after every batch succeeded.
+- Given an install batch that fails or times out, should not retry it: DDL may have taken effect, so the marker stays unwritten and the next run starts over, which upstream's idempotency makes safe.
+- Given the upstream self-tests in `[tests]`, should always exclude them (tested schema `test`) from user runs and results (decision 11).
 - Given `--install never`, should fail readiness with remediation if T-TEST is absent; `--install auto` (default) should install/upgrade; `--install only` should install and exit without running tests (CI pre-step).
 - Given the caller lacks `CREATE SCHEMA`/`ALTER` permission, should exit with an error envelope naming the required role (`db_owner` or `db_ddladmin`) rather than a raw driver error.
-- Given `--dry-run`, should print the planned install action (none/install/upgrade), reading the marker but writing nothing.
-- Given the same command run twice against a fake connection, should produce identical database state and a `no-op` install record in the envelope.
+- Given `--dry-run`, should print the planned install action (no-op/install/upgrade), reading the marker but writing nothing.
+- Given the same command run twice against a fake connection, should run the script once and record `no-op` the second time.
+- **Proposed decisions** (2026-12-04, from upstream's rewrite):
+  11. ❓ Upstream always installs its self-tests in `[tests]`; fab-test can't skip them without editing the script (a fork), so `--include-framework-tests` is dropped. They are always excluded from user results.
+  12. ❓ Keep upstream's closing self-test run during install: it proves T-TEST works on this engine (Fabric SQL database's compatibility is otherwise unverified) at the cost of install time, paid only when the marker is missing or stale.
+  13. ❓ Upstream now ships `.github/skills/t-test/SKILL.md`. Rather than write a parallel `t-test` skill, the fab-test skill points agents at upstream's for writing tests (facade, not fork); the Document task changes accordingly.
 
 ---
 
