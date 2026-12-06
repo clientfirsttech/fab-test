@@ -55,7 +55,8 @@ def test_given_a_scheduled_run_should_check_out_dev_not_the_default_branch():
 
 
 def test_given_a_pull_request_should_run_only_when_the_sweep_changes():
-    assert _triggers()["pull_request"] == {"paths": [".github/workflows/security-sweep.yml", "tools/security_sweep.py"]}
+    assert _triggers()["pull_request"] == {"paths": [".github/workflows/security-sweep.yml", "tools/security_sweep.py",
+                                                     "tools/security_release.py"]}
 
 
 @pytest.mark.parametrize("job", ["sweep", "promote"])
@@ -169,3 +170,75 @@ def test_given_a_new_dev_to_main_pr_should_carry_the_marker_the_next_run_looks_f
 
     assert '--body "$(printf \'%s\\n\\n%s\' "$body" "$marker")" --label security' in run
     assert "--json body,comments --jq '.body, .comments[].body'" in run
+
+
+# --- Security Release Automation epic --------------------------------------
+
+_RELEASE_WORKFLOW = _ROOT / ".github" / "workflows" / "security-release.yml"
+
+
+def test_given_a_fix_should_decide_the_release_only_from_what_a_pypi_install_pulls_in():
+    step = _step("sweep", "Decide the release")
+    run = " ".join(step["run"].split())
+
+    assert step["if"] == "steps.lock.outputs.fixed != '0'"
+    # dev is an extra here, so the base export takes no extras and each other extra is exported alone
+    assert 'for extra in $(python tools/security_release.py extras pyproject.toml); do' in run
+    assert "--all-extras" not in run
+    assert "python tools/security_release.py release" in run
+
+
+@pytest.mark.parametrize(("workflow", "job", "step"), [
+    (_WORKFLOW, "sweep", "Decide the release"),
+    (_WORKFLOW, "promote", "Open or comment on the dev -> main PR"),
+    (_RELEASE_WORKFLOW, "release", "Decide whether main's version publishes itself"),
+])
+def test_given_pypi_is_unreachable_should_fail_the_step_rather_than_decide_without_it(workflow, job, step):
+    steps = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"][job]["steps"]
+    run = next(s for s in steps if s.get("name") == step)["run"]
+    # GitHub's default bash has no pipefail: piped, a failed curl would hand jq nothing and the step would go on
+    fetch = 'curl -fsS "https://pypi.org/pypi/$dist/json" -o "$RUNNER_TEMP/pypi.json"'
+    assert run.count("pypi.org") == 1
+    assert fetch in run
+    assert f"{fetch} ||" not in run
+
+
+def test_given_a_raised_floor_should_relock_without_moving_a_pin():
+    run = _step("sweep", "Decide the release")["run"]
+
+    assert "if ! git diff --quiet -- pyproject.toml; then uv lock; fi" in run
+    assert "--upgrade" not in run
+
+
+def test_given_a_release_should_commit_the_floor_and_the_version_with_the_lock():
+    run = _step("sweep", "Open or update the fix PR into dev")["run"]
+
+    assert 'git commit -q -m "$title" -- uv.lock pyproject.toml src/fab_test/__init__.py' in run
+
+
+def test_given_the_dev_to_main_pr_should_say_whether_merging_publishes():
+    run = _step("promote", "Open or comment on the dev -> main PR")["run"]
+
+    assert "python tools/security_release.py publish-check" in run
+    assert run.index("publish-check") < run.index("gh pr create")
+
+
+def _release_workflow() -> dict:
+    return yaml.safe_load(_RELEASE_WORKFLOW.read_text(encoding="utf-8"))
+
+
+def test_given_a_version_change_on_main_should_check_for_a_security_release():
+    data = _release_workflow()
+
+    assert data.get("on", data.get(True))["push"] == {"branches": ["main"], "paths": ["src/fab_test/__init__.py"]}
+    assert data["permissions"] == {"contents": "read", "actions": "write"}
+
+
+def test_given_the_release_check_should_publish_only_through_publish_yml_after_the_verdict():
+    steps = _release_workflow()["jobs"]["release"]["steps"]
+    publish = next(s for s in steps if s.get("name") == "Publish through publish.yml")
+
+    assert publish["if"] == "steps.check.outputs.publish == 'true'"
+    assert publish["run"].strip() == 'gh workflow run publish.yml --ref main -f version="$VERSION"'
+    # A local tag goes nowhere without a push, and an App token would be the only way a push starts publish.yml.
+    assert all(w not in str(steps) for w in ("git push", "SECURITY_BOT"))
