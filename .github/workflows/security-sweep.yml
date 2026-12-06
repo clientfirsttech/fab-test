@@ -4,7 +4,11 @@ name: Security sweep
 # docs/SECURITY-SWEEP.md). Every day: audit the versions dev's uv.lock pins,
 # lock the smallest fix, open or update one PR into dev, and keep one issue
 # for what can't be fixed. When a fix lands on dev, open (or comment on) the
-# dev -> main PR for review. tools/security_sweep.py is its only helper.
+# dev -> main PR for review. tools/security_sweep.py plans the lock and
+# tools/security_release.py decides whether the fix needs a PyPI release: a
+# fix to a package users install raises its floor in pyproject.toml and moves
+# __version__ in the same commit, and security-release.yml publishes it from
+# main (Security Release Automation epic).
 #
 # A schedule fires only from the default branch's copy of this file, so the
 # daily run starts once this reaches main, and checks out dev explicitly.

@@ -1,6 +1,6 @@
 # Security Release Automation Epic
 
-**Status**: 🔄 IN PROGRESS
+**Status**: ✅ IMPLEMENTED (2026-12-06) -- live proof pending: the first scheduled sweep that fixes a shipped package
 **Goal**: A security fix that reaches what PyPI users install ships to PyPI without anyone bumping or tagging by hand.
 
 ## Overview
