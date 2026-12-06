@@ -859,16 +859,20 @@ Unlike the other repository-only skills, the `fab-test` CLI reference skill (`SK
 
 ```bash
 fab-test skill                    # list the main skill and its reference topics
+fab-test skill --list             # names only, one per line
 fab-test skill fab-test           # print the resolved main SKILL.md
 fab-test skill flags              # print one reference topic (e.g. flags, credentials)
 
-fab-test skill --install claude   # write .claude/skills/fab-test/ (SKILL.md + references/)
-fab-test skill --install copilot  # write .github/instructions/fab-test/ (Copilot's applyTo shape)
-fab-test skill --show             # report install state for every known harness
-fab-test skill --install claude --uninstall   # remove a directory this command created
+fab-test skill --install claude   # write .claude/skills/fab-test/ (Claude Code)
+fab-test skill --install agents   # write .agents/skills/fab-test/ (GitHub Copilot, Cursor, Devin)
+fab-test skill --show             # not-installed, current, outdated, foreign or legacy, per harness
+fab-test skill --uninstall        # remove what fab-test installed, for every harness
+fab-test skill --uninstall --install claude   # ...or for one
 ```
 
-A repo-level override (`.fab-test/skill/SKILL.md` or `.github/skills/fab-test/SKILL.md`) is resolved ahead of the packaged copy when present, so a fork can customize the skill without patching the wheel. `--install` is idempotent and never clobbers a differing local copy without `--force`; `--dry-run` reports the plan first.
+It's the same command as `pql-test skill` and `pql-lint skill`, and `skills` works as well as `skill`. A repo-level override (`.fab-test/skill/SKILL.md` or `.github/skills/fab-test/SKILL.md`) is resolved ahead of the packaged copy when present, so a fork can customize the skill without patching the wheel. Every installed file carries an `<!-- Installed by fab-test skill vX -->` marker. Running `--install` again after an upgrade updates what an older fab-test wrote. It never overwrites a file it didn't write, or one you've edited, without `--force`, and `--uninstall` never removes a folder without the marker. `--dry-run` reports the plan first, and `--format json` reports every form as one document with `version`.
+
+`copilot`, `cursor`, `windsurf` and `devin` still work as names for `agents`. Up to 1.10.0b5, `--install copilot` wrote a Copilot instructions file to `.github/instructions/fab-test/`. `--show` now reports that folder as `legacy`, and `fab-test skill --uninstall --install agents` removes it.
 
 What the distribution *does* carry is the metadata the analyzers need, so `bpa`, `pbir`, and `doctor` work from a plain `pip install` with no checkout:
 

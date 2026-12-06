@@ -186,6 +186,7 @@ Every analyzer run writes one `fab-test-results/run.json`: read it instead of gl
  fab-test auth status      — Show which identity fab-test would use, verified for real
  fab-test auth login       — Delegate sign-in to the tool that owns the credential
  fab-test clean-tools      — Remove or inspect the .fab-test-tools downloaded-binary cache
+ fab-test skill            — List, print or install this skill for an agent (claude | agents) [alias: skills]
 ```
 
 Underscore spellings (`pql_test`) still work silently as aliases —
@@ -200,9 +201,9 @@ use the original underscore names regardless of which spelling you invoke.
 | [references/credentials.md](references/credentials.md) | You need to know how `fab-test` resolves an identity, or what `auth status`/`auth login` do |
 | [references/reports.md](references/reports.md) | You're generating or debugging the HTML `--report` output, the per-run index, or its search/sort/filter behavior |
 | [references/configuration.md](references/configuration.md) | You're touching `fab-test.yml`, precedence, telemetry, rule overlays, or metadata-file resolution |
-| [references/flags.md](references/flags.md) | You need the full global flag table or a specific subcommand's flags (`bpa`, `pbir`, `a11y`, `rdl`, `pql-test`, `playwright`, `dependencies`, `all`, `local`) |
+| [references/flags.md](references/flags.md) | You need the full global flag table or a specific subcommand's flags (`bpa`, `pbir`, `a11y`, `rdl`, `pql-test`, `playwright`, `dependencies`, `all`, `local`, `skill`) |
 | [references/slicer-contracts.md](references/slicer-contracts.md) | A user wants a report's slicer defaults checked (fixed or calendar-driven), you're building a contract with `fab-test pbir contract init` or checking one with `contract lint`, or a finding's rule starts with `CONTRACT.` |
-| [references/operations.md](references/operations.md) | You need `--dry-run`/verbosity behavior, the on-disk result layout, tool-resolution order, or pre-flight checks |
+| [references/operations.md](references/operations.md) | You need `--dry-run`/verbosity behavior, the on-disk result layout, tool-resolution order, pre-flight checks, or installing this skill for an agent |
 | [references/source-files.md](references/source-files.md) | You're navigating or modifying the `fab-test` implementation itself |
 | [references/data-agent.md](references/data-agent.md) | You're writing, editing, linting or running a Data Agent test suite (`fab-test data-agent`, `tests init`, `tests lint`), or one failed |
 | [references/run-manifest.md](references/run-manifest.md) | You're reading `fab-test-results/run.json`: its fields, statuses, `detail`, `target.scope` or `execution` |

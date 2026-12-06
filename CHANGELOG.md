@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-03
+
+- 🔄 - Skill Command Parity - `fab-test skill` now follows the same contract as `pql-test skill` and `pql-lint skill` (shared CLI conventions, C6.1). **Changed:** `--install copilot` now installs the skill to `.agents/skills/fab-test/` (read by GitHub Copilot, Cursor and Devin) instead of the instructions file `.github/instructions/fab-test/fab-test.instructions.md`. The harness is called `agents`, and `copilot`, `cursor`, `windsurf` and `devin` are accepted as aliases. `--show` reports the old folder as `legacy`, `--install` names it, and `fab-test skill --uninstall --install agents` removes it. Installed files carry `<!-- Installed by fab-test skill vX -->` instead of the version inside the frontmatter description. An install from 1.10.0b5 or earlier reads as `outdated` and `--install` updates it. `--show` states are now `not-installed`, `current`, `outdated`, `foreign` and `legacy`. Install and uninstall actions are `create`, `update`, `unchanged`, `preserve`, `remove` and `refuse`. Every `--format json` document carries `version`, and the list, show, install and uninstall shapes changed (see the fab-test skill's `flags` reference). **New:** a `skills` alias, `--list` (names only), and a bare `--uninstall` that removes every harness. `--dry-run` now applies to `--uninstall` too, and flags that don't combine exit 2 with a reason. Ships in `1.10.0b6`, which isn't on PyPI yet.
+
 ## 2026-12-02
 
 - 📦 - Version `1.10.0b6`. `1.10.0b5` is on PyPI, so the `pql-test` pin ships in the next beta. Install docs, pipeline examples and both fab-test skill copies name the new version.

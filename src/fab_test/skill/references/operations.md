@@ -154,3 +154,27 @@ Downloaded tools are extracted into `.fab-test-tools/<analyzer>/`, recorded in a
 - **bpa**: errors with download hint if `TabularEditor.exe` is missing
 - **pbir**: errors with path hint if `PBIRInspectorCLI` is missing
 - **pql_test**: silently falls back to `python -m pql_test` if `pql-test` is not on PATH; then checks `.venv`
+
+## Installing the skill for an agent
+
+`fab-test skill --install` copies this skill, as packaged with the installed fab-test, into a repository so the agent there reads the version that matches its CLI. Flags and JSON shapes are in [flags.md](flags.md#skill).
+
+```bash
+fab-test skill --install claude   # .claude/skills/fab-test/  (Claude Code; Copilot and Cursor read it too)
+fab-test skill --install agents   # .agents/skills/fab-test/  (GitHub Copilot, Cursor, Devin)
+fab-test skill --show             # current, outdated, foreign, not-installed or legacy, per harness
+fab-test skill --uninstall        # remove fab-test's installs for every harness
+```
+
+Install one harness per agent you use. With both, Copilot and Cursor read the skill twice, since they read `.claude/skills` as well.
+
+Each installed file carries `<!-- Installed by fab-test skill vX -->` (after the frontmatter in `SKILL.md`, first line of each reference), and the installed description carries no version, so the description an agent reads doesn't change between releases. After upgrading fab-test, `--install` again updates every file an older fab-test wrote; a file it didn't write, or one edited since this version wrote it, is preserved (exit `1`) unless `--force`. `--uninstall` never deletes a folder without the marker.
+
+**Upgrading from 1.10.0b5 or earlier.** `--install copilot` used to write a Copilot instructions file, `.github/instructions/fab-test/fab-test.instructions.md`. It now installs the skill to `.agents/skills/fab-test/`. `--show` reports the old folder as `legacy` and `--install` names it. Remove it with:
+
+```bash
+fab-test skill --uninstall --install agents   # removes .github/instructions/fab-test/ too
+fab-test skill --install agents
+```
+
+An install from before the marker (the version in its description, `(fab-test 1.10.0b5)`) reads as `outdated`, never `foreign`, and `--install` updates it.

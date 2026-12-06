@@ -24,6 +24,7 @@ from ._fab_test_context import (
 )
 from ._feature_flags import add_disabled_stubs, is_enabled
 from ._service_flags import add_service_flags, add_workspace_flag
+from ._skill_parser import add_skill_parser
 from ._slicer_contract_run import add_contract_flags
 from .fab_test_registry import (
     _DEFAULT_A11Y_PATH,
@@ -208,6 +209,7 @@ _SUBCOMMAND_ALIASES = {
     "pql_test": "pql_test",
     "pql-lint": "pql_lint",
     "pql_lint": "pql_lint",
+    "skills": "skill",
 }
 
 # Canonical (hyphenated, displayed) subcommand name -> internal registry key,
@@ -918,51 +920,6 @@ def _add_init_subparser(subs: argparse._SubParsersAction) -> None:
         help="Report what would be created without writing anything",
     )
 
-def _add_skill_subparser(subs: argparse._SubParsersAction) -> None:
-    skill_p = subs.add_parser(
-        "skill",
-        help="List fab-test's own skill resource, print one by name, or install it into an agent harness",
-    )
-    skill_p.add_argument(
-        "name",
-        nargs="?",
-        default=None,
-        help="'fab-test' or a reference topic (e.g. 'flags') to print; omit to list them",
-    )
-    skill_p.add_argument(
-        "--install",
-        choices=["claude", "copilot"],
-        default=None,
-        help="Write/update this harness's copy of the skill content",
-    )
-    skill_p.add_argument(
-        "--show",
-        action="store_true",
-        help="Report install state (found/missing/version_mismatch) per harness",
-    )
-    skill_p.add_argument(
-        "--uninstall",
-        action="store_true",
-        help="Remove the file --install <harness> created, if fab-test owns it",
-    )
-    skill_p.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="With --install, report what would change without writing anything",
-    )
-    skill_p.add_argument(
-        "--force",
-        action="store_true",
-        help="With --install, overwrite an existing file that differs",
-    )
-    skill_p.add_argument(
-        "--format",
-        choices=["text", "json"],
-        default=_PYPROJECT_CONFIG.get("format", "text"),
-        dest="output_format",
-        help="Output format for the printed content or report (default: text)",
-    )
-
 def _add_list_subparser(subs: argparse._SubParsersAction) -> None:
     list_p = subs.add_parser(
         "list",
@@ -1057,7 +1014,7 @@ _SUBPARSER_BUILDERS = (
     _add_doctor_subparser,
     _add_config_subparser,
     _add_init_subparser,
-    _add_skill_subparser,
+    add_skill_parser,
     _add_list_subparser,
     _add_explain_subparser,
     _add_help_subparser,
