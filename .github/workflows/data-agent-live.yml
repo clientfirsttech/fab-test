@@ -26,6 +26,7 @@ on:
       - "src/fab_test/scripts/_analyzer_process.py"
       - "src/fab_test/scripts/_artifact_types.py"
       - "src/fab_test/scripts/_cli_utils.py"
+      - "src/fab_test/scripts/_clouds.py"
       - "src/fab_test/scripts/_config.py"
       - "src/fab_test/scripts/_credentials.py"
       - "src/fab_test/scripts/_feature_flags.py"

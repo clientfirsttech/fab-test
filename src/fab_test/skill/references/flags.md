@@ -238,6 +238,9 @@ Playwright validation can run in three modes: static `.env` mode, service-resolv
 | `--roles {auto,none}` | Discover RLS/OLS roles from the semantic model and test the page matrix under each one whenever RLS is in play — `PLAYWRIGHT_USE_RLS`, **or** an effective-identity user being configured at all (default: `auto`); `none` tests only `PLAYWRIGHT_ROLE` |
 | `--user-name UPN` | Effective-identity user for RLS embed tokens. Outranks `PLAYWRIGHT_USER_NAME`, which outranks `playwright_user_name` in `fab-test.yml` |
 | `--plan-only` | Discover the matrix, write `test-cases.csv`/`.json`, and stop — no embed token, no browser. Unlike `--dry-run`, which only lists matching artifacts, this resolves each one |
+
+
+**Cloud.** Every command that calls Power BI, Fabric or Entra reads the cloud from `FABRIC_CLOUD` (`public`, `usgov`, `usgovhigh`, `usgovdod`, `china`; `PLAYWRIGHT_CLOUD` is the older spelling) and exits `2` on a value it doesn't know. `auth login --cloud` is a separate setting for sign-in only. The hosts, what each cloud lacks and which are confirmed live are in the `credentials` reference. Telemetry destinations and the Data Agent are public-cloud only.
 | `--workers N` | Max `pytest-xdist` workers for running generated cases concurrently (default: `4`) [env: `PLAYWRIGHT_XDIST_WORKERS`] |
 | `--playwright-config PATH` | Optional validated local/Azure browser YAML [env: `PLAYWRIGHT_CONFIG_PATH`; config: `playwright_config`]. Not the global `--config` flag |
 | `--headed` | Show the local browser windows; off by default. Overrides `launch.headless` in the YAML and `PLAYWRIGHT_HEADLESS`. Ignored with a warning on Azure-hosted browsers |

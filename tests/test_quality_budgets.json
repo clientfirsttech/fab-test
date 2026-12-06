@@ -5,6 +5,7 @@
   "tests/test_auth.py": 27,
   "tests/test_bpa_test_results.py": 2,
   "tests/test_check_tool_updates.py": 23,
+  "tests/test_cloud_sign_in.py": 1,
   "tests/test_config_loader.py": 1,
   "tests/test_credentials.py": 4,
   "tests/test_data_agent_authoring_lint.py": 4,

@@ -26,6 +26,7 @@ from typing import Any
 
 from fab_test.scripts import _data_agent_provider_run as provider_run
 from fab_test.scripts import _http_policy as policy
+from fab_test.scripts._clouds import resolve_cloud
 from fab_test.scripts._credentials import (
     AUTH_CHOICES,
     DATA_AGENT_AUTH_VAR,
@@ -39,7 +40,8 @@ from fab_test.scripts._credentials import (
 )
 
 DATA_AGENT_API_VERSION = "2024-05-01-preview"
-_DEFAULT_SCOPE = "https://analysis.windows.net/powerbi/api/.default"
+_PUBLIC = resolve_cloud("public")  # Data Agent is public-cloud only
+_DEFAULT_SCOPE = _PUBLIC.powerbi_scope
 _POLL_SECONDS = 2
 _TOKEN_REFRESH_MARGIN_SECONDS = 300
 _TERMINAL = frozenset({"completed", "failed", "cancelled", "expired"})
@@ -238,7 +240,7 @@ def _field(data: Any, key: str, url: str) -> Any:
 
 
 def _token_url(principal: ServicePrincipal) -> str:
-    return f"https://login.microsoftonline.com/{principal.tenant_id}/oauth2/v2.0/token"
+    return f"{_PUBLIC.authority}/{principal.tenant_id}/oauth2/v2.0/token"
 
 
 def _token_cache_key(scope: str, principal: ServicePrincipal | None = None) -> str:

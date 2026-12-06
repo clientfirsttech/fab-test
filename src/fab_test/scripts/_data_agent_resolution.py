@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from ._clouds import fabric_api_root, resolve_cloud
 from .playwright_validation.resolver import (
     ItemNotFoundError,
     ResolvedEnvironment,
@@ -28,7 +29,8 @@ _GUID = re.compile(r"^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")
 
 def data_agent_base_url(workspace_id: str, item_id: str) -> str:
     """The live Assistants-compatible endpoint of one deployed Data Agent."""
-    return f"https://api.fabric.microsoft.com/v1/workspaces/{workspace_id}/dataagents/{item_id}/aiassistant/openai"
+    root = fabric_api_root(resolve_cloud("public"))  # Data Agent is public-cloud only (see _data_agent_run._client)
+    return f"{root}/v1/workspaces/{workspace_id}/dataagents/{item_id}/aiassistant/openai"
 
 
 def list_data_agents(client: ServiceClient, workspace_id: str) -> list[dict[str, Any]]:
