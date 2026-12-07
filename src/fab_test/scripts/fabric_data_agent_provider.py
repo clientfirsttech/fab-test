@@ -1,10 +1,11 @@
 """promptfoo provider for Fabric Data Agents (Data Agent Testing epic).
 
 A port of fabric-data-agent-testing-template's ``provider.ts`` to promptfoo's
-Python contract, ``call_api(prompt, options, context)``. Each call creates an
-assistant and a thread, posts the prompt, runs it, polls until the run ends,
-reads the agent's last reply, and deletes the thread -- unless the test names
-a ``conversation``, whose thread is kept for the next turn.
+Python contract, ``call_api(prompt, options, context)``. Each call asks the
+agent's MCP endpoint (handshake, the agent's one tool, the question); Fabric
+retired the Assistants API the template used (HTTP 410, 2026-12-07). MCP keeps
+no conversation, so a test naming a ``conversation`` gets the earlier turns of
+that conversation sent with its question (Data Agent MCP epic).
 
 promptfoo loads the package-level entry point by path; that entry point imports
 this module using the interpreter selected by ``PROMPTFOO_PYTHON``.
@@ -39,12 +40,9 @@ from fab_test.scripts._credentials import (
     resolve_service_principal,
 )
 
-DATA_AGENT_API_VERSION = "2024-05-01-preview"
 _PUBLIC = resolve_cloud("public")  # Data Agent is public-cloud only
-_DEFAULT_SCOPE = _PUBLIC.powerbi_scope
-_POLL_SECONDS = 2
+_DEFAULT_SCOPE = _PUBLIC.fabric_scope  # what the agent's MCP endpoint takes (Microsoft Learn)
 _TOKEN_REFRESH_MARGIN_SECONDS = 300
-_TERMINAL = frozenset({"completed", "failed", "cancelled", "expired"})
 _BEARER = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+")
 ALLOWED_HOSTS_VAR = "FAB_TEST_DATA_AGENT_ALLOWED_HOSTS"
 _TOKEN_HOST_SUFFIXES = (".fabric.microsoft.com", ".powerbi.com")
@@ -52,11 +50,12 @@ PROGRESS_VAR = "FAB_TEST_DATA_AGENT_PROGRESS"
 _PROGRESS_LOCK = threading.Lock()
 
 _TOKEN_CACHE: dict[str, tuple[str, float]] = {}
-_THREAD_CACHE: dict[str, str] = {}
+_CONVERSATIONS: dict[str, list[tuple[str, str]]] = {}  # conversation key -> its answered (question, answer) turns
+_TOOL_CACHE: dict[str, tuple[str, str]] = {}  # MCP URL -> (the agent's tool, its question argument)
 _BLOCKED: dict[str, tuple[float, str, bool]] = {}  # agent URL -> (until, why, for the whole run)
 _SECRETS: set[str] = set()
 _TOKEN_LOCK = threading.Lock()
-_THREAD_LOCK = threading.Lock()
+_STATE_LOCK = threading.Lock()
 _BLOCK_SECONDS_WITHOUT_HEADER = 60.0  # Fabric's request quota is counted in 60 s windows
 
 
@@ -64,7 +63,7 @@ class _Final(RuntimeError):
     """A failure no retry can fix (credentials, a rejected token, missing access): report it at once."""
 
     status: int | None = None  # the HTTP status behind it, when there was one
-    wait: float | None = None  # a server's wait behind it (a posted turn's block), which still blocks the agent
+    wait: float | None = None  # a server's wait behind it, which still blocks the agent
 
 
 class _Retry(RuntimeError):
@@ -74,6 +73,7 @@ class _Retry(RuntimeError):
         super().__init__(message)
         self.delay = delay
         self.status: int | None = None
+        self.timed_out = False  # the request was sent and no answer came in time
 
 
 def _sleep(seconds: float) -> None:
@@ -222,8 +222,11 @@ def _http_json(method: str, url: str, **kwargs: Any) -> dict[str, Any]:
     request = urllib.request.Request(parsed.geturl(), data=body, headers=headers, method=method)  # noqa: S310
     with _urlopen(request, timeout=kwargs.get("timeout", 30)) as response:
         payload = response.read().decode("utf-8", errors="replace")
+        sink = kwargs.get("response_headers")
+        if sink is not None:
+            sink.update({str(k).lower(): str(v) for k, v in (getattr(response, "headers", None) or {}).items()})
     try:
-        return json.loads(payload) if payload else {}
+        return provider_run.reply_json(payload)
     except ValueError:
         start = " ".join(payload.split())[:120]
         raise _Final(_redact(f"{parsed.hostname} answered with a body that is not JSON, starting: {start}")) from None
@@ -338,7 +341,11 @@ def _classified(exc: Exception, url: str) -> _Final | _Retry:
     host = urllib.parse.urlsplit(url).hostname or url
     if not isinstance(exc, urllib.error.HTTPError):
         text = _redact(policy.describe_network(host, exc))
-        return _Final(text) if policy.network_class(exc) == policy.FINAL else _Retry(text)
+        if policy.network_class(exc) == policy.FINAL:
+            return _Final(text)
+        retry = _Retry(text)
+        retry.timed_out = isinstance(exc, TimeoutError) or isinstance(getattr(exc, "reason", None), TimeoutError)
+        return retry
     body = _json_body(exc)
     if "message" not in body and body.get("error_description"):  # the token endpoint's spelling
         body = {**body, "message": body["error_description"]}
