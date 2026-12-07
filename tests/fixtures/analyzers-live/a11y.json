@@ -251,6 +251,26 @@
    ],
    "status": "failed"
   },
+  "Report-with-Paginted-Report-Visual": {
+   "findings": [
+    [
+     "8b80bf851f81dd6f7921-clutter",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "8b80bf851f81dd6f7921-page-title-missing",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "acb969419d2e00d24f3a-alt-missing",
+     "error",
+     "Page 1 / acb969419d2e00d24f3a"
+    ]
+   ],
+   "status": "failed"
+  },
   "SampleModel-DefaultState": {
    "findings": [
     [
@@ -729,6 +749,26 @@
      "d829760585346b0a0050-alt-missing",
      "error",
      "Page B / d829760585346b0a0050"
+    ]
+   ],
+   "status": "failed"
+  },
+  "Report-with-Paginted-Report-Visual": {
+   "findings": [
+    [
+     "8b80bf851f81dd6f7921-clutter",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "8b80bf851f81dd6f7921-page-title-missing",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "acb969419d2e00d24f3a-alt-missing",
+     "error",
+     "Page 1 / acb969419d2e00d24f3a"
     ]
    ],
    "status": "failed"
