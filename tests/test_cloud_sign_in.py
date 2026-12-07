@@ -187,4 +187,4 @@ def test_given_the_data_agent_urls_should_come_from_the_public_row_of_the_table(
     from fab_test.scripts._data_agent_resolution import data_agent_base_url
 
     assert data_agent_base_url("w", "i") == (
-        f"{_clouds.CLOUDS['public'].fabric_api}/v1/workspaces/w/dataagents/i/aiassistant/openai")
+        f"{_clouds.CLOUDS['public'].fabric_api}/v1/mcp/workspaces/w/dataagents/i/agent")
