@@ -13,6 +13,7 @@ import json
 import socket
 import ssl
 import urllib.error
+from urllib.parse import urlparse
 
 import pytest
 
@@ -207,7 +208,7 @@ def test_given_a_transient_failure_should_back_off_and_retry_within_the_attempts
 
     assert _assistant_calls(agent) == 3
     assert len(clock["slept"]) == 2 and clock["slept"][1] > clock["slept"][0] >= 2
-    assert "api.fabric.microsoft.com" in result["error"] and "{" not in result["error"]
+    assert result["error"].startswith(urlparse(BASE).hostname) and "{" not in result["error"]
 
 
 def test_given_a_server_error_with_retry_after_should_wait_at_least_that_long(provider, agent, clock):
@@ -295,6 +296,6 @@ def test_given_a_handshake_reply_without_a_result_should_say_so_after_one_reques
 
     result = provider.call_api("q", _options(max_retries=3), {"vars": {}})
 
-    assert "api.fabric.microsoft.com" in result["error"] and "'result'" in result["error"]
+    assert result["error"].startswith(urlparse(BASE).hostname) and "'result'" in result["error"]
     assert "nothing" in result["error"]
     assert sum(1 for _m, url, _t in agent.calls if url == BASE) == 1
