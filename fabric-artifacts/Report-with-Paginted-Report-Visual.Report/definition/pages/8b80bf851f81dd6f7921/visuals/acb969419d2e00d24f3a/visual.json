@@ -1,0 +1,56 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.14.0/schema.json",
+  "name": "acb969419d2e00d24f3a",
+  "position": {
+    "x": 9.6904696187058867,
+    "y": 0,
+    "z": 0,
+    "height": 1080.4873624857064,
+    "width": 1910.6375931548441,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "rdlVisual",
+    "objects": {
+      "reportInfo": [
+        {
+          "properties": {
+            "reference": {
+              "kind": "ItemLocation",
+              "byReference": {
+                "itemId": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'d7618af4-e70b-4a2b-bbd1-4668a91b1997'"
+                    }
+                  }
+                },
+                "workspaceId": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'2aea22b0-2e68-485a-8902-e8e5da32e3ef'"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "parameterMapping": [
+        {
+          "properties": {
+            "mappings": {
+              "expr": {
+                "Literal": {
+                  "Value": "'[]'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}
