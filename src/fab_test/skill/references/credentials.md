@@ -33,7 +33,31 @@ fab-test auth login --cloud USGov  # sovereign cloud
 
 With no delegable tool on PATH it exits `127` naming `az login` and the service-principal variables.
 
-> **`--env` is not `--cloud`.** In `fab-test`, `--env` is the *test environment label* (`DEV`, `PROD`, `ANY`) and exists on the analyzer subcommands. `--cloud` selects the *Azure cloud* and exists only on `auth login`. `pql-test` spells its cloud flag `--environment`; the names are deliberately kept apart here so the two never collide.
+> **`--env` is not `--cloud`.** In `fab-test`, `--env` is the *test environment label* (`DEV`, `PROD`, `ANY`) and exists on the analyzer subcommands. `--cloud` selects the *Azure cloud* for `auth login`; every other command reads `FABRIC_CLOUD` (see Clouds below). `pql-test` spells its cloud flag `--environment`; the names are deliberately kept apart here so the two never collide.
+
+## Clouds (`FABRIC_CLOUD`)
+
+Every request and sign-in goes to the cloud the run names: set `FABRIC_CLOUD` (`PLAYWRIGHT_CLOUD` is the older spelling and still works; `FABRIC_CLOUD` wins when both are set). Unset means `public`. A value fab-test doesn't know exits `2`, naming the accepted spellings, so a typo never sends a government credential to a commercial host.
+
+| `FABRIC_CLOUD` | Cloud | Power BI API | Fabric REST API | Sign-in | Confirmed on a live tenant |
+|---|---|---|---|---|---|
+| `public` | Commercial (and Commercial Fabric for GCC customers) | `api.powerbi.com` | `api.fabric.microsoft.com` | `login.microsoftonline.com` | yes |
+| `usgov` | GCC | `api.powerbigov.us` | none documented | `login.microsoftonline.com` | no |
+| `usgovhigh` | GCC High | `api.high.powerbigov.us` | `highapi.fabric.microsoft.us` | `login.microsoftonline.us` | no |
+| `usgovdod` | DoD | `api.mil.powerbigov.us` | none documented | `login.microsoftonline.us` | no |
+| `china` | Power BI operated by 21Vianet | `api.powerbi.cn` | none documented | `login.chinacloudapi.cn` | no |
+
+`germany` is accepted as `public` with a warning: Microsoft Cloud Deutschland is closed. "Confirmed" means a run against a real tenant of that cloud; the other rows come from Microsoft Learn, and `doctor` says so when you select one. Where a cloud has no documented Fabric REST API, anything that lists or exports Fabric items stops with a message naming the cloud; Power BI API calls still work. The Data Agent is public-cloud only (Microsoft's GCC High item list doesn't include it).
+
+For `az login` in a government cloud, set the Azure CLI's cloud first (`az cloud set --name AzureUSGovernment`). In a pipeline:
+
+```yaml
+env:
+  FABRIC_CLOUD: usgovhigh
+  FABRIC_TENANT_ID: ${{ secrets.FABRIC_TENANT_ID }}
+  FABRIC_CLIENT_ID: ${{ secrets.FABRIC_CLIENT_ID }}
+  FABRIC_CLIENT_SECRET: ${{ secrets.FABRIC_CLIENT_SECRET }}
+```
 
 ## Azure-hosted browsers (`playwright`)
 

@@ -626,7 +626,9 @@ fab-test auth login         # delegates to `pql-test auth login`
 
 `fab-test doctor` uses the same chain but never acquires a token, so it reports an ambient credential as `unverified` and points at `auth status`. That is expected.
 
-> `--env` is the test environment label (`DEV`, `PROD`). `--cloud`, on `auth login` only, selects the Azure cloud. They are deliberately different names.
+> `--env` is the test environment label (`DEV`, `PROD`). `--cloud`, on `auth login`, selects the Azure cloud there; every other command reads `FABRIC_CLOUD`. They are deliberately different names.
+
+**Clouds.** Set `FABRIC_CLOUD` to `public` (the default), `usgov` (GCC), `usgovhigh` (GCC High), `usgovdod` (DoD) or `china`, and every Power BI, Fabric and Entra call goes to that cloud's host, signing in at its authority. A value fab-test doesn't know exits `2` rather than falling back to `public`. GCC, DoD and China have no documented Fabric REST API, so what lists or exports Fabric items stops there with a message; the Data Agent is public-only; only `public` has been confirmed on a live tenant, and `fab-test doctor` says so for the others. The table of hosts is in the fab-test skill's `credentials` reference.
 
 ### Readable reports
 

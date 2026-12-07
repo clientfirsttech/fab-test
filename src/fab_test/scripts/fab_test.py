@@ -34,6 +34,7 @@ from fab_test import __version__ as _FAB_TEST_VERSION
 
 from ._authoring_parser import near_miss
 from ._cli_utils import narrate
+from ._clouds import CloudError
 from ._config import (
     ConfigError,
     apply_verbosity_default,
@@ -449,6 +450,10 @@ def main() -> int:
         return _dispatch_run(args)
     except ScanError as exc:
         print(f"  ✗ fab-test: {exc}. Check the folder's permissions, or pass --artifact-dir.", file=sys.stderr)
+        return 2
+    except CloudError as exc:
+        print(f"  ✗ fab-test: {exc}. Set FABRIC_CLOUD to one of the accepted spellings (PLAYWRIGHT_CLOUD also works).",
+              file=sys.stderr)
         return 2
     finally:
         # Exports are test inputs, not results: gone on every exit path.
