@@ -57,6 +57,14 @@ Register the analyzer everywhere its siblings are, behind a feature flag (aidd-a
 
 Add a failing and a passing `.Notebook` per rule to `fabric-artifacts/`, named by rule ID (`NB-01`, `NB-01-Pass`).
 
+**Progress (2026-12-08)**:
+- `tools/deploy_notebook_fixtures.py` holds each fixture's cells in its `FIXTURES` table. It uploads them into the `notebook` folder of `fab-test-working-area` as an `.ipynb`, exports `fabricGitSource`, and commits only an export whose cells match the table. Both halves of each pair stay deployed for the live test.
+- The workspace's Git sync writes to `dev` under `fabric-artifacts/<folder>/`. So the fixtures live in `fabric-artifacts/notebook/`, beside the user's `nb-article-publisher-dev` and `nb-verified-backups` once those sync.
+- `nb-verified-backups` showed a false NB-02: Fabric writes its parameters cell indented as a whole, and IPython strips that indent before running it. The checks now do the same (`_dedent_as_ipython`).
+- The real exports confirm `# PARAMETERS CELL`, `# MAGIC` before magic lines, a `%%sql` cell's `"language": "sparksql"`, and the kernel `synapse_pyspark`.
+- Every `%%configure` cell is NB-03, so both NB-01 fixtures also report NB-03. That is a known extra in `tests/test_notebook_fixtures.py`, which may shrink but never grow.
+- A Scala export's prefix is still unconfirmed: no rule needs a Scala fixture.
+
 **Requirements**:
 - Given a rule's failing fixture, should report that rule and no unrelated error; given its `-Pass` twin, should not report it
 - Given a fixture Fabric can hold (all but invalid-format cases), should be real Git-source output synced from `fab-test-working-area`, so the live test can compare it

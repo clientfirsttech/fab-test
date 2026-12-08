@@ -81,7 +81,7 @@ def pytest_sessionfinish(session, exitstatus):
         if marker not in markexpr:
             continue
         suffix = _MARKER_SUFFIX.get(marker, "*")
-        artifacts = list(artifact_root.glob(suffix))
+        artifacts = list(artifact_root.rglob(suffix))
         if not artifacts:
             message = (
                 f"\n⚠️  [analyzers] No artifacts matched '{suffix}' under {artifact_root}.\n"
