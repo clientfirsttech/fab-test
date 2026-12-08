@@ -549,7 +549,7 @@ class TestReportPage:
         assert page.name == "report.html" and page.parent.name == "Sales"
         assert Path(envelope["inspector_html_output_path"]).name == "TestRun.html"
         html = page.read_text(encoding="utf-8")
-        assert "<h1>fab-test pbir_inspector</h1>" in html
+        assert "<h1>fab-test pbir</h1>" in html
         assert '<iframe src="native.json/TestRun.html"' in html
         out = capsys.readouterr().out
         assert f"📄 Report: {page}" in out

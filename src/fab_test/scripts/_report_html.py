@@ -90,6 +90,18 @@ div.msg { font-size: 0.85em; }
 }
 """
 
+# An envelope's `analyzer` names the wrapped tool (telemetry and CI
+# annotations read it, so it stays as it is); a report's title names the
+# command a person typed. Only the names that differ are listed.
+_COMMAND_NAMES = {
+    "pbir_a11y": "a11y",
+    "tabular_editor_bpa": "bpa",
+    "pbir_inspector": "pbir",
+    "pql_test": "pql-test",
+    "pqlint": "pql-lint",
+    "data_agent": "data-agent",
+}
+
 _RULE_HEADERS = ("Rule", "Severity", "Object", "Message")
 _RULE_STATUS_HEADERS = (*_RULE_HEADERS, "Status")
 _TEST_HEADERS = ("Test Suite", "Test", "Expected", "Actual", "Result")
@@ -462,6 +474,7 @@ def render_report(
     for an analyzer whose page builds its own rows (PBIR).
     """
     analyzer = str(envelope.get("analyzer", "analyzer"))
+    analyzer = _COMMAND_NAMES.get(analyzer, analyzer)
     artifact = str(envelope.get("artifact_path", ""))
     status = str(envelope.get("status", ""))
     message = str(envelope.get("message", ""))
