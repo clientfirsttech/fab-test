@@ -47,10 +47,11 @@ The a11y envelope carries `test_results` and `started_at`, so the shared rendere
 
 ## Contract Requires the Full List
 
-`aidd-analyzer-contract` requires `test_results` and `started_at`, and a parity test fails a wrapper that drops either.
+`aidd-analyzer-contract` requires `test_results` and `started_at`, and a parity test fails a wrapper that never wires either.
 
 **Requirements**:
-- Given a wrapper whose passing-run envelope lacks a non-empty `test_results` or a `started_at`, should fail the parity test unless that wrapper is listed in its known gaps
+- Given a wrapper that never writes `test_results` into its envelope or never takes `started_at` from its clock, should fail the parity test unless that wrapper is listed in its known gaps
+- Given pbir's page also had no run time, should keep pbir's `started_at` too
 - Given a known-gap entry that has since been fixed, should fail until it is removed
 - Given known-gaps.md, should list exactly the gaps the test ratchets, and drop the stale pbir `attach_report` entry
 
