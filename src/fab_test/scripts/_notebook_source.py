@@ -61,6 +61,11 @@ def is_python(cell: Cell) -> bool:
     return cell["language"] in _PYTHON
 
 
+def comment_prefix(notebook: Notebook) -> str:
+    """The comment prefix the notebook's file writes before ``MAGIC`` and ``META`` (``#`` for ipynb)."""
+    return _GIT_FORMATS.get(Path(notebook.get("path", "")).suffix.lower(), ("#", None))[0]
+
+
 def load_notebook(path: Path | str) -> Notebook:
     """Read a ``.Notebook`` folder, a Git-source content file, or an ``.ipynb``."""
     path = Path(path)

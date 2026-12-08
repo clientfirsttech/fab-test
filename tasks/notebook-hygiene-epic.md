@@ -1,11 +1,11 @@
 # Notebook Hygiene Epic
 
-**Status**: 📋 PLANNED — 2026-12-08, awaiting approval. Execution: agent self-review per task, local commits every ~3 tasks, no push.
+**Status**: 🚧 IN PROGRESS — approved 2026-12-08. Execution: agent self-review per task, local commits every ~3 tasks, no push.
 **Goal**: `fab-test notebook` statically checks Fabric notebooks, locally and against a workspace, with the 11 rules in [plan/notebook-rule-set.md](../plan/notebook-rule-set.md).
 
 ## Overview
 
-Notebooks are a Fabric type fab-test discovers (`analyzers.json` lists `Notebook` with no analyzers) but never checks, so a `%%configure` cell that runs too late, a cell that won't parse, or a driver-heavy `collect()` reaches the workspace unreviewed. No upstream tool reads Fabric's Git-source notebook format, so like `rdl` this is an in-house, pure-Python analyzer with no install step. It ports a standalone checker the user wrote (`fabric_notebook_hygiene.py` and its tests, supplied separately; see the rule set for their checksums), renamed to `NB-`/`SPK-` category IDs (user decision), and fixes what the handoff misses in Fabric's real format: per-cell `# METADATA` blocks, and `.sql`/`.scala`/`.r` notebooks. Ruff over Python cells is out of scope (user decision), left for a follow-up epic.
+Notebooks are a Fabric type fab-test discovers (`analyzers.json` lists `Notebook` with no analyzers) but never checks, so a `%%configure` cell that runs too late, a cell that won't parse, or a driver-heavy `collect()` reaches the workspace unreviewed. No upstream tool reads Fabric's Git-source notebook format, so this is an in-house, pure-Python analyzer with no install step. It ports a standalone checker the user wrote (`fabric_notebook_hygiene.py` and its tests, supplied separately; see the rule set for their checksums), renamed to `NB-`/`SPK-` category IDs (user decision), and fixes what the handoff misses in Fabric's real format: per-cell `# METADATA` blocks, and `.sql`/`.scala`/`.r` notebooks. Ruff over Python cells is out of scope (user decision), left for a follow-up epic.
 
 ---
 
@@ -13,10 +13,12 @@ Notebooks are a Fabric type fab-test discovers (`analyzers.json` lists `Notebook
 
 Port the handoff checker and its tests into fab-test modules, driven by a JSON rule catalog. Blocked until the user supplies the two `.py` files (email blocked them, 2026-12-08).
 
+**Progress (2026-12-08)**: done. Both files matched their checksums. `_notebook_checks.py` (cell loop, NB-01–05) and `_notebook_python_checks.py` (NB-06, NB-07, SPK-) return raw hits; `_notebook_applicability.py` decides each status from what the scan saw, so a disabled rule never changes another's; `_notebook_lint.analyze` applies `notebook-rules.json`. `_notebook_catalog.py` loads and validates the catalog; no other analyzer's code is involved. 56 tests in `test_notebook_checks.py` and `test_notebook_lint.py`, failing first against an empty catalog; 14 hand mutations caught. Adaptations: per-cell `language` replaces kernel names, and NB-04/NB-05 use the file's comment prefix (`//` for `.scala`), to confirm on a real export in the fixtures task.
+
 **Requirements**:
 - Given the supplied files, should match the handoff's SHA-256 values (UTF-8, LF) in the rule set before any is ported, so the port starts from what was reviewed
 - Given the handoff's tests, should port each rule's positive example with its clean near-miss under the new IDs, failing first against an empty catalog (aidd-tdd)
-- Given the 11 rules, should read each one's ID, severity, former `FAB###` ID and source from `metadata/rules/notebook-rules.json` the way `rdl` reads its catalog, so no severity is hard-coded
+- Given the 11 rules, should read each one's ID, severity, former `FAB###` ID and source from `metadata/rules/notebook-rules.json`, refusing a catalog with a duplicate ID or an unknown severity or status, so no severity is hard-coded
 - Given the module budget, should split parsing, checks and applicability along their seams rather than land one ~400-line module
 - Given the handoff's publisher-notebook test, should drop it; fab-test's own fixtures take its place
 
@@ -26,7 +28,7 @@ Port the handoff checker and its tests into fab-test modules, driven by a JSON r
 
 Read every format Fabric writes for a notebook, from a `.Notebook` folder or a bare file.
 
-**Progress (2026-12-08)**: reader done in `_notebook_source.py` (38 tests, 3 mutations caught). It gives each cell a `language` and raises `NotebookParseError`; NB-03 for non-Python cells and files lands with the port, the error envelope with the subcommand. The cell's own `language` decides Python, so a Python notebook's undocumented kernel name doesn't matter for Git-source; confirm it and the `# PARAMETERS CELL` marker on a real export in the fixtures task.
+**Progress (2026-12-08)**: reader done in `_notebook_source.py` (38 tests, 3 mutations caught). It gives each cell a `language` and raises `NotebookParseError`; NB-03 for non-Python cells and files landed with the port; the error envelope and exit 0 land with the subcommand. The cell's own `language` decides Python, so a Python notebook's undocumented kernel name doesn't matter for Git-source; confirm it and the `# PARAMETERS CELL` marker on a real export in the fixtures task.
 
 **Requirements**:
 - Given a Git-source cell followed by `# METADATA` and `# META` lines, should parse them as that cell's metadata, never as its source, and report a cell whose `language` isn't Python as NB-03
@@ -44,14 +46,14 @@ Register the analyzer everywhere its siblings are, behind a feature flag (aidd-a
 - Given `FAB_TEST_ENABLE_NOTEBOOK` unset, should keep the command a stub that exits 2 naming the flag, until the live run passes
 - Given the registry key, results folder, envelope `analyzer` and pytest marker, should all be `notebook`, with telemetry `artifact_type` `Notebook`
 - Given `--report`, should list every rule in `test_results`: `passed` when it applied with no finding, `skipped` with its reason when `not_applicable` or `unknown`, never `passed` for a rule that couldn't be checked
-- Given a `rules.notebook` overlay in `fab-test.yml`, should disable or re-severity rules exactly as `rules.rdl` does
+- Given a `rules.notebook` overlay in `fab-test.yml`, should disable rules (optionally with a one-line reason shown in the rule's skip row) or override their severity, refusing an unknown rule ID or severity before anything runs
 - Given `-q`, the default, `-v`, `--format json`, `--report` and `--open-report`, should be run through the installed console script alone, via `all`, via `local`, and seen in `list`, `explain` and `doctor` (ready, no install)
 
 ---
 
 ## Notebook fixtures
 
-Add a failing and a passing `.Notebook` per rule to `fabric-artifacts/`, named like `rdl`'s (`NB-01`, `NB-01-Pass`).
+Add a failing and a passing `.Notebook` per rule to `fabric-artifacts/`, named by rule ID (`NB-01`, `NB-01-Pass`).
 
 **Requirements**:
 - Given a rule's failing fixture, should report that rule and no unrelated error; given its `-Pass` twin, should not report it
