@@ -548,3 +548,58 @@ def test_no_helper_is_named_so_pytest_would_collect_it():
     collected = [n for n in dir(_analyzer_envelope) if n.startswith("test_")]
 
     assert not collected, f"pytest would try to run these as tests: {collected}"
+
+
+# --------------------------------------------------------------------------- #
+# Guidance links: a rule row's source_urls (RDL, notebook) shown in a column
+# --------------------------------------------------------------------------- #
+
+_LEARN = "https://learn.microsoft.com/en-us/fabric/data-engineering/"
+_LINKED_RULE = {
+    "rule": "SPK-03", "severity": "warning", "object": "cell 1, line 2", "status": "warning",
+    "message": "udf() makes a row-by-row Python UDF",
+    "source_urls": [_LEARN + "spark-best-practices-basics#udf-best-practices",
+                    _LEARN + "notebookutils/notebookutils-variable-library"],
+}
+_UNLINKED_RULE = {"rule": "NB-04", "severity": "warning", "object": "", "status": "pass", "message": "clean"}
+
+
+@pytest.mark.fab_test
+def test_given_rule_rows_with_source_urls_should_link_each_in_a_learn_more_column():
+    html = render_report(_envelope_with_test_results([_LINKED_RULE, _UNLINKED_RULE], analyzer="notebook"))
+
+    assert "<th>Learn more</th>" in html
+    assert (f'<a href="{_LEARN}spark-best-practices-basics#udf-best-practices" target="_blank" '
+            'rel="noopener noreferrer">UDF best practices</a>') in html
+    assert 'rel="noopener noreferrer">NotebookUtils variable library</a>' in html
+
+
+@pytest.mark.fab_test
+def test_given_no_rule_row_with_source_urls_should_render_no_learn_more_column():
+    html = render_report(_envelope_with_test_results([_BPA_PASSED_RULE, _BPA_FAILED_RULE]))
+
+    assert "Learn more" not in html
+
+
+@pytest.mark.fab_test
+@pytest.mark.parametrize("url", ["javascript:alert(1)", "file:///etc/passwd", "//evil.example/x"])
+def test_given_a_source_url_that_is_not_http_should_show_it_as_text_never_a_link(url):
+    html = render_report(_envelope_with_test_results([{**_LINKED_RULE, "source_urls": [url]}]))
+
+    assert "<th>Learn more</th>" in html
+    assert f'href="{url}' not in html
+
+
+@pytest.mark.fab_test
+@pytest.mark.parametrize(("url", "label"), [
+    (_LEARN + "author-execute-notebook#ide-style-intellisense", "IDE style IntelliSense"),
+    ("https://learn.microsoft.com/en-us/power-bi/guidance/migrate-ssrs-reports-to-power-bi",
+     "Migrate SSRS reports to Power BI"),
+    ("https://learn.microsoft.com/en-us/sql/reporting-services/report-design/x?view=sql-server-ver16#best-practices",
+     "Best practices"),
+    ("https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-devops-security#ds-4", "DS 4"),
+])
+def test_given_a_guidance_url_should_label_it_with_its_section_or_page_name(url, label):
+    from fab_test.scripts._report_cells import guidance_cell
+
+    assert guidance_cell([url]).endswith(f">{label}</a>")
