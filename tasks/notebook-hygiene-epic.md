@@ -1,0 +1,85 @@
+# Notebook Hygiene Epic
+
+**Status**: 📋 PLANNED — 2026-12-08, awaiting approval. Execution: agent self-review per task, local commits every ~3 tasks, no push.
+**Goal**: `fab-test notebook` statically checks Fabric notebooks, locally and against a workspace, with the 11 rules in [plan/notebook-rule-set.md](../plan/notebook-rule-set.md).
+
+## Overview
+
+Notebooks are a Fabric type fab-test discovers (`analyzers.json` lists `Notebook` with no analyzers) but never checks, so a `%%configure` cell that runs too late, a cell that won't parse, or a driver-heavy `collect()` reaches the workspace unreviewed. No upstream tool reads Fabric's Git-source notebook format, so like `rdl` this is an in-house, pure-Python analyzer with no install step. It ports a standalone checker the user wrote (`fabric_notebook_hygiene.py` and its tests, supplied separately; see the rule set for their checksums), renamed to `NB-`/`SPK-` category IDs (user decision), and fixes what the handoff misses in Fabric's real format: per-cell `# METADATA` blocks, and `.sql`/`.scala`/`.r` notebooks. Ruff over Python cells is out of scope (user decision), left for a follow-up epic.
+
+---
+
+## Handoff port and rule catalog
+
+Port the handoff checker and its tests into fab-test modules, driven by a JSON rule catalog. Blocked until the user supplies the two `.py` files (email blocked them, 2026-12-08).
+
+**Requirements**:
+- Given the supplied files, should match the handoff's SHA-256 values (UTF-8, LF) in the rule set before any is ported, so the port starts from what was reviewed
+- Given the handoff's tests, should port each rule's positive example with its clean near-miss under the new IDs, failing first against an empty catalog (aidd-tdd)
+- Given the 11 rules, should read each one's ID, severity, former `FAB###` ID and source from `metadata/rules/notebook-rules.json` the way `rdl` reads its catalog, so no severity is hard-coded
+- Given the module budget, should split parsing, checks and applicability along their seams rather than land one ~400-line module
+- Given the handoff's publisher-notebook test, should drop it; fab-test's own fixtures take its place
+
+---
+
+## Fabric notebook formats
+
+Read every format Fabric writes for a notebook, from a `.Notebook` folder or a bare file.
+
+**Requirements**:
+- Given a Git-source cell followed by `# METADATA` and `# META` lines, should parse them as that cell's metadata, never as its source, and report a cell whose `language` isn't Python as NB-03
+- Given `notebook-content.sql`, `.scala` or `.r`, should report NB-03 and exit 0, not the handoff's exit 2 for an unsupported suffix
+- Given a Python (non-Spark) notebook, should analyze it as Python; take its `kernel_info` name from a real Fabric export before adding it to the accepted set, which today holds only Spark and Jupyter names
+- Given a notebook that can't be read (no cells, bad header JSON, not nbformat 4), should write an error envelope with one finding naming the failure, never raise
+
+---
+
+## `fab-test notebook` subcommand and wiring
+
+Register the analyzer everywhere its siblings are, behind a feature flag (aidd-analyzer-contract checklist).
+
+**Requirements**:
+- Given `FAB_TEST_ENABLE_NOTEBOOK` unset, should keep the command a stub that exits 2 naming the flag, until the live run passes
+- Given the registry key, results folder, envelope `analyzer` and pytest marker, should all be `notebook`, with telemetry `artifact_type` `Notebook`
+- Given `--report`, should list every rule in `test_results`: `passed` when it applied with no finding, `skipped` with its reason when `not_applicable` or `unknown`, never `passed` for a rule that couldn't be checked
+- Given a `rules.notebook` overlay in `fab-test.yml`, should disable or re-severity rules exactly as `rules.rdl` does
+- Given `-q`, the default, `-v`, `--format json`, `--report` and `--open-report`, should be run through the installed console script alone, via `all`, via `local`, and seen in `list`, `explain` and `doctor` (ready, no install)
+
+---
+
+## Notebook fixtures
+
+Add a failing and a passing `.Notebook` per rule to `fabric-artifacts/`, named like `rdl`'s (`NB-01`, `NB-01-Pass`).
+
+**Requirements**:
+- Given a rule's failing fixture, should report that rule and no unrelated error; given its `-Pass` twin, should not report it
+- Given a fixture Fabric can hold (all but invalid-format cases), should be real Git-source output synced from `fab-test-working-area`, so the live test can compare it
+
+---
+
+## Service mode
+
+Run the same checks on a deployed notebook via `--workspace` and `WS.Workspace/NAME`.
+
+**Requirements**:
+- Given a deployed notebook, should export it with getDefinition (`fabricGitSource`) and apply every check, overlay and rule the local run does, pairing with the local item by display name
+- Given an export the checker can't read, should report a finding that is a warning locally and an error under CI, never a silent pass
+- Given the fixtures in `fab-test-working-area`, should prove local == service per item in `tests/test_analyzers_live.py`, against a recording, run by the live CI workflow
+- Given the live run passes, should flip the `notebook` flag default on
+
+---
+
+## Documentation
+
+Document all three callers per vision.md's Definition of Done.
+
+**Requirements**:
+- Given a human, should find usage and the rule reference (including what isn't checked) in README and `docs/`
+- Given a pipeline, should copy a workflow snippet that runs `fab-test notebook` and annotates findings
+- Given an agent, should find the command, flags, exit codes and rule IDs in the fab-test skill in SudoLang, with the packaged copy identical and the version re-stamped
+
+---
+
+## Quality gates
+
+Whole-repo `ruff check .`, the complexity and module-budget ratchets with ruff installed, the full suite with `--cov-fail-under=80` in CI's two halves, and the environment-dependent tests under `GITHUB_ACTIONS=true CI=true`.
