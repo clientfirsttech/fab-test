@@ -1,7 +1,7 @@
 """Live analyzers: each one run locally and against the workspace, compared with a recording.
 
 ``fabric-artifacts/`` is the Git-connected folder of FAB_TEST_LIVE_WORKSPACE, so each item exists both
-on disk and deployed. For pbir, a11y, bpa and rdl this runs the real CLI twice, on the local folder
+on disk and deployed. For pbir, a11y, bpa, rdl and notebook this runs the real CLI twice, on the local folder
 and with ``--workspace`` (export, then analyze), and checks:
 
 - every item's findings (rule, severity, object) match tests/fixtures/analyzers-live/<analyzer>.json,
@@ -43,7 +43,7 @@ _LOCAL_ONLY_STEMS = {"rdl": {"ACC-03"}}
 # when the gap closes the agreement test fails, asking for the entry to go.
 _KNOWN_GAPS: dict[str, set[str]] = {}
 _ANALYZERS = [
-    "pbir", "a11y", "rdl",
+    "pbir", "a11y", "rdl", "notebook",
     pytest.param("bpa", marks=pytest.mark.skipif(sys.platform != "win32",
                                                  reason="Tabular Editor runs on Windows only")),
 ]
@@ -56,7 +56,9 @@ pytestmark.append(pytest.mark.skipif(
 
 
 def _fab_test(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, "-m", "fab_test.scripts.fab_test", *args], cwd=_ROOT,
+    # notebook is behind its feature flag until this live run passes (Notebook Hygiene epic).
+    env = {**os.environ, "FAB_TEST_ENABLE_NOTEBOOK": "1"}
+    return subprocess.run([sys.executable, "-m", "fab_test.scripts.fab_test", *args], cwd=_ROOT, env=env,
                           capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
 
 
