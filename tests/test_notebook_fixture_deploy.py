@@ -144,6 +144,25 @@ def test_given_a_committed_export_in_another_language_should_replace_it(tmp_path
     assert sorted(path.name for path in stale.parent.iterdir()) == [".platform", "notebook-content.py"]
 
 
+@pytest.mark.parametrize(
+    ("committed", "kept"),
+    [('{"config": {"logicalId": "11111111-2222-4333-8444-555555555555"}}', True),
+     ('{"config": {"logicalId": "00000000-0000-0000-0000-000000000000"}}', False)],
+    ids=["git-identity", "zero-identity"],
+)
+def test_given_a_committed_platform_should_keep_its_git_identity_over_the_exports_zero_one(
+    tmp_path, committed, kept
+):
+    """The workspace's Git sync gives a fixture a real logicalId; getDefinition always returns zeros."""
+    platform = tmp_path / "notebook" / "NB-06.Notebook" / ".platform"
+    platform.parent.mkdir(parents=True)
+    platform.write_text(committed, encoding="utf-8")
+
+    assert _TOOL.round_trip(["NB-06"], tmp_path, _WS, FakeWorkspace().call) == 0
+
+    assert (platform.read_text(encoding="utf-8") == committed) is kept
+
+
 def test_given_a_pass_fixture_should_leave_it_deployed(tmp_path):
     fabric = FakeWorkspace()
 

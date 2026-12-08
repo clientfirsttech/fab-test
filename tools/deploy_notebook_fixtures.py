@@ -34,6 +34,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import requests
 
@@ -225,6 +226,17 @@ def _deploy(name: str, workspace_id: str, folder_id: str, call: Call) -> dict[st
     return {part["path"]: base64.b64decode(part["payload"]) for part in reply["definition"]["parts"]}
 
 
+def _has_git_identity(platform: bytes) -> bool:
+    """Whether a ``.platform`` carries the non-zero ``logicalId`` the workspace's Git sync gives an item.
+
+    getDefinition always returns zeros, so a committed identity is kept over the export's.
+    """
+    try:
+        return UUID(json.loads(platform)["config"]["logicalId"]).int != 0
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def _round_trip_one(name: str, folder: Path, workspace_id: str, folder_id: str, call: Call) -> str:
     parts = _deploy(name, workspace_id, folder_id, call)
     content = [path for path in parts if path in CONTENT_FILES]
@@ -239,7 +251,9 @@ def _round_trip_one(name: str, folder: Path, workspace_id: str, folder_id: str, 
     for stale in CONTENT_FILES:
         (folder / stale).unlink(missing_ok=True)
     (folder / content[0]).write_bytes(parts[content[0]])
-    (folder / ".platform").write_bytes(parts[".platform"])
+    platform = folder / ".platform"
+    if not (platform.exists() and _has_git_identity(platform.read_bytes())):
+        platform.write_bytes(parts[".platform"])
     return f"exported as {content[0]}"
 
 
