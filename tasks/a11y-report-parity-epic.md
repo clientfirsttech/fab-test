@@ -1,6 +1,6 @@
 # A11y Report Parity Epic
 
-**Status**: 🔄 IN PROGRESS
+**Status**: ✅ IMPLEMENTED (2026-12-08), awaiting review
 **Goal**: `fab-test a11y --report` reads like every other analyzer's report, and the contract stops the next analyzer from drifting the same way.
 
 ## Overview
