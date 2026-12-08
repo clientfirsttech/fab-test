@@ -239,6 +239,14 @@ class TestWriteResults:
         missing = ENVELOPE_REQUIRED_KEYS - data.keys()
         assert not missing, f"Envelope missing keys: {missing}"
 
+    def test_given_a_start_time_should_keep_it_for_the_reports_run_line(self, tmp_path: Path):
+        output_path = tmp_path / "envelope.json"
+        result = WrapperResult(output_path, "passed", [], tmp_path / "R.Report", started_at="2026-12-08T10:00:00+00:00")
+
+        write_results(result, tmp_path / "rules.json")
+
+        assert json.loads(output_path.read_text(encoding="utf-8"))["started_at"] == "2026-12-08T10:00:00+00:00"
+
 
 class TestVerbosity:
     """Tests for ANALYZER_VERBOSITY handling in run_inspector."""
@@ -351,6 +359,8 @@ class TestVerbosity:
             assert all(
                 o[key] == outputs[0][key] for o in outputs
             ), f"{key} varied across verbosity levels"
+        # When it ran is recorded at every level (the report's "run ... UTC" line).
+        assert all(o["started_at"].endswith("+00:00") for o in outputs), [o.get("started_at") for o in outputs]
 
 
 class TestLocateNativeHtml:
@@ -549,7 +559,7 @@ class TestReportPage:
         assert page.name == "report.html" and page.parent.name == "Sales"
         assert Path(envelope["inspector_html_output_path"]).name == "TestRun.html"
         html = page.read_text(encoding="utf-8")
-        assert "<h1>fab-test pbir_inspector</h1>" in html
+        assert "<h1>fab-test pbir</h1>" in html
         assert '<iframe src="native.json/TestRun.html"' in html
         out = capsys.readouterr().out
         assert f"📄 Report: {page}" in out
