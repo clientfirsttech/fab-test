@@ -48,3 +48,50 @@ def load_catalog(path: Path | None = None) -> list[dict[str, Any]]:
 def is_active(rule: dict[str, Any]) -> bool:
     """Whether a rule runs: ``planned`` rules stay in the catalog but out of every run."""
     return rule.get("status", "active") == "active"
+
+
+_MAX_REASON_LENGTH = 200
+
+
+def _reasons(disable: Any) -> dict[str, str]:
+    """``{rule ID: reason}`` from ``rules.notebook.disable``; empty for the plain list form."""
+    if not isinstance(disable, dict):
+        return {}
+    for rule_id, reason in disable.items():
+        one_line = isinstance(reason, str) and reason.strip() and reason.isprintable()
+        if not one_line or len(reason) > _MAX_REASON_LENGTH:
+            raise NotebookCatalogError(
+                f"rules.notebook.disable.{rule_id}: the reason must be one line of at most "
+                f"{_MAX_REASON_LENGTH} printable characters, got {reason!r:.60}"
+            )
+    return {rule_id: reason.strip() for rule_id, reason in disable.items()}
+
+
+def apply_overlay(catalog_path: Path, overlay: dict[str, Any]) -> dict[str, Any]:
+    """The catalog document at ``catalog_path`` with ``rules.notebook`` from fab-test.yml applied.
+
+    ``disable`` lists rule IDs, or maps each to a reason the report shows in its
+    skip row; ``severity`` maps an ID to ``error``, ``warning`` or ``info``. An
+    unknown rule ID or severity is refused. The file itself is never changed.
+    """
+    data = json.loads(catalog_path.read_text(encoding="utf-8"))
+    rules = [dict(rule) for rule in data.get("rules", [])]
+    disable, severity = overlay.get("disable", []), overlay.get("severity", {})
+    unknown = sorted((set(disable) | set(severity)) - {rule["id"] for rule in rules})
+    if unknown:
+        raise NotebookCatalogError(f"rules.notebook names rule ID(s) not in {catalog_path.name}: {', '.join(unknown)}")
+    bad = {rule_id: label for rule_id, label in severity.items() if label not in SEVERITIES}
+    if bad:
+        rule_id, label = next(iter(bad.items()))
+        raise NotebookCatalogError(
+            f"rules.notebook.severity.{rule_id}: unknown severity {label!r}; use {', '.join(SEVERITIES)}"
+        )
+    reasons = _reasons(disable)
+    for rule in rules:
+        if rule["id"] in disable:
+            rule["disabled"] = True
+            if rule["id"] in reasons:
+                rule["disabled_reason"] = reasons[rule["id"]]
+        if rule["id"] in severity:
+            rule["severity"] = severity[rule["id"]]
+    return {**data, "rules": rules}

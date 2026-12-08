@@ -16,6 +16,7 @@ from typing import Any
 from fab_test import __version__ as _FAB_TEST_VERSION
 
 from ._cli_utils import narrate
+from ._feature_flags import is_enabled
 from ._pbip_discovery import discover_pbip_projects as _discover_pbip_projects
 from ._readiness import (
     check_readiness as _check_readiness,
@@ -39,12 +40,22 @@ from .fab_test_telemetry import _close_telemetry, _detect_origin, _open_telemetr
 # pql_lint is excluded while it is hidden from the advertised surface
 # (see HIDDEN_ANALYZERS): a bundle should not run what the CLI does not
 # offer. It remains fully invocable on its own.
-_LOCAL_ANALYZERS = ("bpa", "pbir", "pql_test", "rdl")
+# A feature-flagged entry (notebook) runs only while its flag is on: see local_analyzers.
+_LOCAL_ANALYZERS = ("bpa", "pbir", "pql_test", "rdl", "notebook")
 
 # rdl's artifact is a flat .rdl file, never part of a .pbip pairing --
 # _project_matches_glob has nothing to match it against, so its dry-run
 # preview discovers directly instead of reading it off `projects`.
 _FLAT_FILE_ANALYZERS = frozenset({"rdl"})
+
+# A .Notebook folder is never in a .pbip project either, so its dry-run
+# preview also discovers notebooks directly.
+_NON_PBIP_FOLDER_ANALYZERS = frozenset({"notebook"})
+
+
+def local_analyzers() -> tuple[str, ...]:
+    """The `_LOCAL_ANALYZERS` whose feature flag is on, in order."""
+    return tuple(name for name in _LOCAL_ANALYZERS if is_enabled(name))
 
 
 def _pql_lint_path() -> str | None:
@@ -112,7 +123,7 @@ def _build_local_plan(args: argparse.Namespace) -> dict[str, Any]:
     projects = _discover_pbip_projects(artifact_dir)
 
     plan_analyzers = []
-    for name in _LOCAL_ANALYZERS:
+    for name in local_analyzers():
         readiness = _local_readiness(name, args)
         if not readiness["ready"]:
             plan_analyzers.append({
@@ -123,7 +134,7 @@ def _build_local_plan(args: argparse.Namespace) -> dict[str, Any]:
             })
             continue
         glob, _description = _ANALYZER_REGISTRY[name]
-        if name in _FLAT_FILE_ANALYZERS:
+        if name in _FLAT_FILE_ANALYZERS | _NON_PBIP_FOLDER_ANALYZERS:
             matching = [p.name for p in _discover_artifacts(artifact_dir, glob, None)]
         else:
             matching = [p.name for p in projects if _project_matches_glob(p, glob)]
@@ -183,7 +194,7 @@ def _run_local(args: argparse.Namespace) -> int:
     telemetry = _open_telemetry(args)
 
     results: list[dict[str, Any]] = []
-    for name in _LOCAL_ANALYZERS:
+    for name in local_analyzers():
         readiness = _local_readiness(name, args)
         if not readiness["ready"]:
             hint = f" ({readiness['remediation']})" if readiness["remediation"] else ""

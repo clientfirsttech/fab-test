@@ -45,7 +45,9 @@ _ANALYZERS_JSON = json.loads((_ROOT / "src" / "fab_test" / "metadata" / "analyze
 _JSON_NAME = {**_BOOTSTRAP_REGISTRY_NAME, "pql_lint": "pqlint"}
 
 # The Fabric item type each artifact glob reads, as artifact_analyzers keys it.
-_GLOB_TYPE = {"*.SemanticModel": "SemanticModel", "*.Report": "Report", "*.rdl": "PaginatedReport"}
+_GLOB_TYPE = {
+    "*.SemanticModel": "SemanticModel", "*.Report": "Report", "*.rdl": "PaginatedReport", "*.Notebook": "Notebook"
+}
 
 
 def _json_entry(name: str) -> dict | None:

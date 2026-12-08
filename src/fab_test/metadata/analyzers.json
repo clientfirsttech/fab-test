@@ -3,7 +3,8 @@
     "bpa",
     "pbir",
     "pql_test",
-    "rdl"
+    "rdl",
+    "notebook"
   ],
   "analyzer_registry": {
     "rdl": {
@@ -12,6 +13,15 @@
       "command": "python",
       "args": ["scripts/invoke_rdl_lint.py", "--artifact-path", "{artifact_path}", "--rules-path", "{rules_path}", "--output-path", "{output_path}"],
       "description": "fab-test's own RDL (paginated report) static analysis -- performance, correctness, and accessibility rules, no external tool",
+      "exit_code_success": 0,
+      "native_output": {"extension": "json", "format": "JSON"}
+    },
+    "notebook": {
+      "type": "static",
+      "implementation": "python",
+      "command": "python",
+      "args": ["scripts/invoke_notebook.py", "--artifact-path", "{artifact_path}", "--rules-path", "{rules_path}", "--output-path", "{output_path}"],
+      "description": "fab-test's own Fabric notebook static analysis -- structure, analysis-coverage, and Spark rules for Git-source and ipynb notebooks, no external tool",
       "exit_code_success": 0,
       "native_output": {"extension": "json", "format": "JSON"}
     },
@@ -243,7 +253,9 @@
       ]
     },
     "Notebook": {
-      "static": [],
+      "static": [
+        "notebook"
+      ],
       "dynamic": []
     },
     "Dataflow": {

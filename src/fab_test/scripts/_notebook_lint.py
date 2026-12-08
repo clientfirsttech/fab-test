@@ -38,3 +38,33 @@ def analyze(notebook: Notebook, catalog: list[dict[str, Any]]) -> AnalysisReport
     findings = [Finding(hit.rule, severity[hit.rule], hit.cell, hit.line, hit.message)
                 for hit in hits if hit.rule in severity]
     return AnalysisReport(findings, [applicability(rule["id"], facts) for rule in rules])
+
+
+def build_test_results(
+    catalog: list[dict[str, Any]], report: AnalysisReport, findings: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """One row per active catalog rule for the HTML report, in catalog order.
+
+    A rule that fired has a row per finding with its severity as status; one
+    that applied cleanly is ``pass``; one that was ``not_applicable`` or
+    ``unknown`` is ``skip`` with the reason, never ``pass``; a disabled rule is
+    ``skip`` with the reason ``rules.notebook.disable`` gave, if any.
+    """
+    status = {entry.rule: entry for entry in report.applicability}
+    rows = []
+    for rule in filter(is_active, catalog):
+        base = {"rule": rule["id"], "severity": rule.get("severity", "error"), "object": ""}
+        if "source_urls" in rule:
+            base["source_urls"] = rule["source_urls"]
+        hits = [f for f in findings if f["rule"] == rule["id"]]
+        if hits:
+            rows += [{**base, "object": f["object"], "message": f["message"], "status": f["severity"]} for f in hits]
+        elif rule.get("disabled"):
+            reason = rule.get("disabled_reason")
+            rows.append({**base, "message": f"disabled: {reason}" if reason else rule.get("description", ""),
+                         "status": "skip"})
+        elif status[rule["id"]].status == "applicable":
+            rows.append({**base, "message": rule.get("description", ""), "status": "pass"})
+        else:
+            rows.append({**base, "message": status[rule["id"]].reason, "status": "skip"})
+    return rows

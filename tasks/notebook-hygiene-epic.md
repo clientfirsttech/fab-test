@@ -42,6 +42,8 @@ Read every format Fabric writes for a notebook, from a `.Notebook` folder or a b
 
 Register the analyzer everywhere its siblings are, behind a feature flag (aidd-analyzer-contract checklist).
 
+**Progress (2026-12-08)**: done. `invoke_notebook.py` writes the envelope; findings are located as `cell 2, line 1 (notebook-content.py:9)`, and an unreadable notebook or rules file is an error envelope (`PARSE`/`RULES`). `notebook` is off by default (`_feature_flags`), in the registry (scope `path` until service mode), command builders, `analyzers.json` (`fab_test_all`, `Notebook.static`), `local` (filtered by the flag at call time), `config --show`, the schema and `_config` (`rules.notebook`: `disable` with reasons and `severity`, applied by `_notebook_catalog.apply_overlay`), markers and telemetry. Flagged subparsers moved to `_flagged_parsers.py`, so `fab_test_parser.py` shrank by one line instead of growing. 23 tests in `test_invoke_notebook.py` and `test_notebook_command.py`, the latter through the installed console script; 10 hand mutations caught, one survivor turned out to be dead code and was removed. Left for when the flag flips: the commented `rules.notebook` block in `fab-test init`'s template, so a disabled feature isn't advertised.
+
 **Requirements**:
 - Given `FAB_TEST_ENABLE_NOTEBOOK` unset, should keep the command a stub that exits 2 naming the flag, until the live run passes
 - Given the registry key, results folder, envelope `analyzer` and pytest marker, should all be `notebook`, with telemetry `artifact_type` `Notebook`
