@@ -140,6 +140,18 @@ def test_given_broken_unanalyzed_and_dynamic_cells_should_locate_each_finding(tm
     assert all(f.line >= 1 for f in findings)
 
 
+def test_given_a_cell_indented_as_a_whole_should_read_it_as_ipython_runs_it(tmp_path):
+    """IPython drops the first line's indent from every line, so Fabric runs such a cell; a real
+    parameters cell (the user's nb-verified-backups) is written this way."""
+    indented = _ipynb(tmp_path, ("code", '    operation = "Backup"\n\n    result = eval(operation)\n'))
+    uneven = _ipynb(tmp_path, ("code", '    operation = "Backup"\n  dataset = "Sample"\n'))
+    comment_first = _ipynb(tmp_path, ("code", '# Parameters\n    operation = "Backup"\n'))
+
+    assert [(f.rule, f.line) for f in _findings(indented)] == [("NB-06", 3)]
+    assert [f.rule for f in _findings(uneven)] == ["NB-02"]
+    assert [f.rule for f in _findings(comment_first)] == ["NB-02"]
+
+
 def test_given_magic_like_text_inside_a_python_string_should_not_flag_it(tmp_path):
     assert _findings(_ipynb(tmp_path, ("code", 'text = """example\n%not_a_magic\n"""\n'))) == []
 

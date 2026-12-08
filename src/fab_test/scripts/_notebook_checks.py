@@ -69,6 +69,19 @@ def scan(notebook: Notebook) -> tuple[list[Hit], Facts]:
     return sorted(hits, key=lambda hit: (hit.cell, hit.line, hit.rule)), facts
 
 
+def _dedent_as_ipython(lines: list[str]) -> list[str]:
+    """The cell as IPython runs it: the first non-blank line's indent comes off every line that has it.
+
+    IPython's ``leading_indent`` cleanup does this before running a cell, so a cell
+    indented as a whole runs in Fabric. Line numbers are kept.
+    """
+    first = next(line for line in lines if line.strip())
+    indent = first[: len(first) - len(first.lstrip())]
+    if not indent:
+        return lines
+    return [line[len(indent):] if line.startswith(indent) else line for line in lines]
+
+
 class _Scanner:
     def __init__(self, prefix: str, git_source: bool) -> None:
         self.prefix = prefix
@@ -114,7 +127,7 @@ class _Scanner:
         if not is_python(cell):
             self.hits.append(Hit("NB-03", number, first_line, f"{cell['language']} code was not analyzed"))
             return
-        tree = self._parse(number, lines, first)
+        tree = self._parse(number, _dedent_as_ipython(lines), first)
         if tree is not None:
             self.trees.append((number, tree))
 
