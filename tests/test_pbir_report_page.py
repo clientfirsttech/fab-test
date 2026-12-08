@@ -81,7 +81,7 @@ def test_given_a_run_should_be_the_page_every_other_analyzer_gets(tmp_path):
     page = _page(tmp_path)
 
     assert page.startswith("<!DOCTYPE html>")
-    assert "<h1>fab-test pbir_inspector</h1>" in page
+    assert "<h1>fab-test pbir</h1>" in page
     assert "<code>fabric-artifacts/Sales.Report</code> — status: failed" in page
     assert page.count('class="filter-bar"') == 1 and page.count("<table>") == 1     # bpa's one filterable table
 
@@ -242,7 +242,7 @@ def test_given_a_path_should_write_the_page_and_return_it(tmp_path):
 
     written = write_pbir_report(_envelope(), target, _PAIRED, None)
 
-    assert written == target and "<h1>fab-test pbir_inspector</h1>" in target.read_text(encoding="utf-8")
+    assert written == target and "<h1>fab-test pbir</h1>" in target.read_text(encoding="utf-8")
 
 
 @pytest.mark.pbir
