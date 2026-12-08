@@ -16,7 +16,7 @@ every command in this README are unchanged.
 
 ### From PyPI (beta)
 
-The current release is the beta `1.10.0b6`. pip skips pre-releases unless you
+The current release is the beta `1.10.0b7`. pip skips pre-releases unless you
 pass `--pre` or name the version, so a bare `pip install cft-fab-test` finds
 nothing until the first final release.
 
@@ -24,7 +24,7 @@ nothing until the first final release.
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 
-pip install --pre cft-fab-test          # or pin it: "cft-fab-test==1.10.0b6"
+pip install --pre cft-fab-test          # or pin it: "cft-fab-test==1.10.0b7"
 
 fab-test --version
 ```
@@ -660,7 +660,7 @@ Each artifact gets a self-contained HTML page beside its envelope, and `fab-test
 
 Every analyzer's report is fab-test's `report.html`. For `pbir` it is the same page as `bpa`'s: one filterable table for both rule sets, whose *Source* column says where each row came from (*PBIR rules*, or *Slicer contract (file name)*), a line above it with the contract's path and each set's counts, and PBIR Inspector's own `TestRun.html` (screenshots, page wireframes, its own filters) collapsed in a frame at the bottom. `fab-test` never overwrites PBIR Inspector's page. Two upstream asset paths in it are repaired in place, both by inlining as base64 so nothing 404s once the report is copied out of the tool's install directory: the favicon link, and every per-object screenshot. Tabular Editor emits TRX and `pql-test` emits JSON, so neither has a page of its own.
 
-Every analyzer's envelope also records **every test conducted, not only the failures**: pass, fail, warning, and skip. The reports show that as a table with an All / Errors / Warnings / Passed filter, so a passing run no longer reads as an empty page.
+Every analyzer's envelope also records **every test conducted, not only the failures**: pass, fail, warning, and skip. The reports show that as a table with an All / Errors / Warnings / Passed filter, so a passing run no longer reads as an empty page. pbir-a11y reports only issues, so `a11y`'s table adds a *pass* row for each accessibility category (`altText`, `contrast`, `tabOrder`, ...) it checked and found nothing in; its *Rule* column is that category, and each message ends with pbir-a11y's fix. Each report's title names the command that produced it (`fab-test a11y`, `fab-test bpa`).
 
 That table also has a **search box and sortable column headers**: type to narrow to a rule, test, or object by name, or click a header to sort by that column (click again to reverse); the sorted column shows a ▲/▼ arrow so it's obvious which column and direction is active, and the arrow moves to whichever column you click next. Both work together with the status filter. The report stays fully offline and self-contained; the small script behind search and sort never fetches or links to anything outside the page itself.
 

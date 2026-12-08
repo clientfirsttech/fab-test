@@ -22,7 +22,8 @@ import references/known-gaps.md
 ## Contract
 
 Finding {
-  rule: String          // stable rule ID, e.g. "DS-02"
+  rule: String          // stable rule ID, e.g. "DS-02"; never a per-instance id (a tool's
+                        // id carrying a page, visual or value): keep that as an additive key
   severity: "error" | "warning" | "info"   // missing or unknown counts as error
   object: String        // the offending item's name, or its path when unnamed
   message: String       // what is wrong and how to fix it: the flag, key, or edit
@@ -32,8 +33,9 @@ Envelope {
   ...ENVELOPE_REQUIRED_KEYS   // _analyzer_envelope.py, via build_envelope(EnvelopeIdentity)
   status: "passed" | "warning" | "failed" | "error" | "skipped"
   findings: Finding[]
-  test_results?             // rule shape (rule/severity/object/message/status) or
-                            // test shape (suite_name/test_name/passed/expected/actual)
+  test_results              // every rule or test evaluated, passes included: rule shape
+                            // (rule/severity/object/message/status pass|error|warning|skip)
+                            // or test shape (suite_name/test_name/passed/expected/actual)
   duration_ms, started_at   // from Timer; keep started_at, don't discard it
   native_output_path?       // only if native.<ext> was actually written
 }
@@ -47,6 +49,9 @@ Constraints {
   (a wrapper-level threshold like --fail-on) => express it as finding severity, since
     _artifact_exit_code decides from findings, not from the wrapper's exit code
   Call attach_report(envelope, output_path) before write_envelope, so --report/--open-report work
+  The report is render_report's, never the wrapper's own HTML: it shows test_results as the full list (status filter, search, sort) and started_at as the run time, so a wrapper missing either renders a page unlike every other analyzer's
+  (the tool reports only violations) => derive the passes from what it says it checked (BPA's rules, rdl's catalog, pbir-a11y's categories), never claim a pass for something it did not check, and list nothing as checked after a tool error
+  (a failed check below the error line: warn, info, low severity) => status "warning", as BPA's rows do
   (ANALYZER_OUTPUT_MODE=json) => log() goes to stderr; stdout stays pure JSON
   Honor ANALYZER_VERBOSITY and --verbose; verbosity never changes files on disk
   (ANALYZER_VERBOSITY=summary) => print nothing to stdout on a passing run: `-q` prints its one line per artifact from the envelope, so any banner, path, or result line the wrapper adds is a token the caller pays for twice

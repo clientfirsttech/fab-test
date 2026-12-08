@@ -528,6 +528,8 @@ def _print_all_summary(
             "timing": timing_summary(args),
         }
         print(json.dumps(summary, indent=2))
+        if not dry_run and resolve_report(args) and len(analyzers) > 1:
+            write_index(rows, output_dir, run_summary=timing_line(args))  # silently: stdout stays one document
         return worst
 
     if getattr(args, "quiet", False):
@@ -692,10 +694,18 @@ def _print_summary(
     if output_format == "json":
         from ._summary_json import print_json_summary  # imports this module
 
-        return print_json_summary(name, results, output_dir, args)
+        worst = print_json_summary(name, results, output_dir, args)
+        if show_reports and args is not None:
+            # Written silently: stdout stays one document, and no browser fallback prints into it.
+            _write_run_index(args, name, results, output_dir)
+        return worst
 
     if getattr(args, "quiet", False):
-        return _print_quiet_summary(name, results, output_dir)
+        worst = _print_quiet_summary(name, results, output_dir)
+        if show_reports and args is not None:
+            reports = [report for stem, _ in results if (report := _artifact_line(name, stem, output_dir)[1])]
+            _open_single_analyzer_report(args, name, results, reports, output_dir)
+        return worst
 
     sep = "─" * 52
     print(f"\n{sep}")
@@ -728,17 +738,9 @@ def _open_single_analyzer_report(
     reports: list[str],
     output_dir: Path | None,
 ) -> None:
-    """Build and/or open a single-analyzer run's report(s).
+    """Open a single-analyzer run's sole report, or write its index (`_write_run_index`) and maybe open that.
 
-    Split out of `_print_summary` to keep that function under the branch
-    budget -- this is one self-contained decision (open the sole report,
-    or build and maybe open an index), not several the caller needs to
-    see. Mirrors `_write_and_open_index` exactly: an index is written
-    whenever a report is on and there is more than one artifact,
-    independent of `--open-report`, so `fab-test a11y` (or `bpa`, `pbir`,
-    ...) with several artifacts gets the same `fab-test-results/index.html`
-    that `fab-test all` gets with several analyzers -- not only when the
-    browser-opening flag happens to be set too.
+    Mirrors `_write_and_open_index`: the index is written whether or not `--open-report` is set.
     """
     report_on = resolve_report(args)
     open_wanted = resolve_open_report(args)
@@ -755,21 +757,20 @@ def _open_single_analyzer_report(
         if open_wanted and reports:
             open_report_in_browser(reports[0])
         return
-    if len(results) > 1 and report_on and output_dir is not None:
-        rows = [
-            {
-                "analyzer": name,
-                "artifact": stem,
-                **_index_row_fields(output_dir, name, stem, code),
-            }
-            for stem, code in results
-        ]
-        add_durations(rows, args)
-        index = write_index(rows, output_dir, run_summary=timing_line(args))
-        if index:
-            print(f"  Index:  {_display_path(index)}")
-            if open_wanted:
-                open_report_in_browser(index)
+    if index := _write_run_index(args, name, results, output_dir):
+        print(f"  Index:  {_display_path(index)}")
+        if open_wanted:
+            open_report_in_browser(index)
+
+
+def _write_run_index(args: argparse.Namespace, name: str, results: list, output_dir: Path | None) -> Path | None:
+    """Write the index when a report is on and several artifacts ran, in every output mode; JSON leaves it unnamed."""
+    if len(results) < 2 or output_dir is None or not resolve_report(args):
+        return None
+    rows = [{"analyzer": name, "artifact": stem, **_index_row_fields(output_dir, name, stem, code)}
+            for stem, code in results]
+    add_durations(rows, args)
+    return write_index(rows, output_dir, run_summary=timing_line(args))
 
 
 def _index_row_fields(

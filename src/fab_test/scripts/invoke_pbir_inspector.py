@@ -143,6 +143,7 @@ def write_results(
         findings=result.findings,
         native_output_path_str=str(result.native_out) if result.native_out else "",
         duration_ms=result.duration_ms,
+        started_at=result.started_at,
     )
     env["rules_file"] = str(rules_path)
     # Additive: every rule PBIR Inspector evaluated, passed or failed --
@@ -388,8 +389,8 @@ def _run_inspector_process(
     rules_path: Path,
     native_out: Path,
     inspector_path: Path,
-) -> "tuple[subprocess.CompletedProcess, int] | int":
-    """Run the inspector binary, timed. Returns ``(proc, elapsed_ms)`` on success,
+) -> "tuple[subprocess.CompletedProcess, Timer] | int":
+    """Run the inspector binary, timed. Returns ``(proc, timer)`` on success,
     or writes a failure envelope and returns an exit code if it could not run."""
     with Timer() as timer:
         try:
@@ -410,7 +411,7 @@ def _run_inspector_process(
         except Exception as exc:  # noqa: BLE001 - wrapper boundary; failures become an envelope
             message = f"Unexpected error running PBIR Inspector: {exc}"
             return _write_inspector_failure(output_path, artifact_path, rules_path, native_out, "error", message)
-    return proc, timer.elapsed_ms
+    return proc, timer
 
 
 def _read_native_output(native_out: Path, fallback_stdout: str) -> str:
@@ -599,7 +600,7 @@ def run_inspector(args: argparse.Namespace) -> int:
     result = _run_inspector_process(command, output_path, artifact_path, rules_path, native_out, inspector_path)
     if isinstance(result, int):
         return result
-    proc, elapsed_ms = result
+    proc, timer = result
 
     if level >= _VERBOSITY_LEVELS["debug"] and (proc.stdout or proc.stderr):
         log("--- stdout ---")
@@ -629,7 +630,8 @@ def run_inspector(args: argparse.Namespace) -> int:
             artifact_path,
             message=outcome["message"],
             native_out=native_out,
-            duration_ms=elapsed_ms,
+            duration_ms=timer.elapsed_ms,
+            started_at=timer.started_at,
             test_results=test_results,
         ),
         rules_path,
