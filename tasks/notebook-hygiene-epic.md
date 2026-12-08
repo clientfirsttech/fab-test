@@ -26,6 +26,8 @@ Port the handoff checker and its tests into fab-test modules, driven by a JSON r
 
 Read every format Fabric writes for a notebook, from a `.Notebook` folder or a bare file.
 
+**Progress (2026-12-08)**: reader done in `_notebook_source.py` (38 tests, 3 mutations caught). It gives each cell a `language` and raises `NotebookParseError`; NB-03 for non-Python cells and files lands with the port, the error envelope with the subcommand. The cell's own `language` decides Python, so a Python notebook's undocumented kernel name doesn't matter for Git-source; confirm it and the `# PARAMETERS CELL` marker on a real export in the fixtures task.
+
 **Requirements**:
 - Given a Git-source cell followed by `# METADATA` and `# META` lines, should parse them as that cell's metadata, never as its source, and report a cell whose `language` isn't Python as NB-03
 - Given `notebook-content.sql`, `.scala` or `.r`, should report NB-03 and exit 0, not the handoff's exit 2 for an unsupported suffix
