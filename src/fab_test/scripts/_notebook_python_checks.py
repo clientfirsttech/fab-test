@@ -65,27 +65,37 @@ def _cell(tree: ast.Module, spark_used: bool) -> Iterable[tuple[str, ast.AST, st
         if isinstance(node, ast.Call):
             yield from _call(node, spark_used)
         elif spark_used and isinstance(node, ast.Attribute) and node.attr == "rdd":
-            yield "SPK-02", node, "RDD access bypasses DataFrame optimizations"
+            yield "SPK-02", node, (".rdd leaves the DataFrame API -- Spark's Catalyst optimizer no longer plans "
+                                   "the work; use DataFrame operations")
 
 
 def _lookups(tree: ast.Module) -> Iterable[tuple[str, ast.AST, str]]:
     calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call) and _attribute(node.func) in _LOOKUPS]
     in_loop, in_branch = _inside(tree, _LOOPS), _inside(tree, _BRANCHES)
     for node in calls:
-        if id(node) in in_loop or (len(calls) > 1 and id(node) in in_branch):
-            yield "NB-07", node, "Repeated variable-library lookups in logic may be throttled"
+        name = _attribute(node.func).removeprefix("notebookutils.") + "()"
+        if id(node) in in_loop:
+            yield "NB-07", node, (f"{name} inside a loop -- every pass asks the service again; "
+                                  "read the value once into a variable before the loop")
+        elif len(calls) > 1 and id(node) in in_branch:
+            yield "NB-07", node, (f"{name} in conditional logic beside other lookups -- each one asks the service "
+                                  "again; read each value once into a variable")
 
 
 def _call(node: ast.Call, spark_used: bool) -> Iterable[tuple[str, ast.AST, str]]:
     name = _attribute(node.func)
     if name in {"eval", "exec"}:
-        yield "NB-06", node, "Dynamic code cannot be analyzed statically"
+        yield "NB-06", node, (f"{name}() runs code built from a string -- an injection risk if any part comes from "
+                              "a parameter or data, and code no review can see; call the code directly")
     if not spark_used:
         return
     method = node.func.attr if isinstance(node.func, ast.Attribute) else None
     if method in _DRIVER_HEAVY:
-        yield "SPK-01", node, "Possible driver-heavy Spark operation; inspect data size"
+        yield "SPK-01", node, (f".{method}() brings every row to the driver -- a common cause of driver "
+                               "out-of-memory errors; filter or aggregate first, or take a sample")
     if name in _UDFS:
-        yield "SPK-03", node, "Row-wise Python UDF may be slower than built-in functions"
+        yield "SPK-03", node, (f"{name}() makes a row-by-row Python UDF -- every row crosses between the JVM and "
+                               "Python; use a built-in function or a pandas UDF")
     if method in {"json", "xml"} and name.startswith("spark.read.") and ".schema" not in name:
-        yield "SPK-04", node, "Spark JSON/XML read may infer schema; review size and schema"
+        yield "SPK-04", node, (f"spark.read.{method}() without .schema() -- Spark reads the whole input to infer "
+                               "one; declare the schema")

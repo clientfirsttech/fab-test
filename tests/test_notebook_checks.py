@@ -229,3 +229,65 @@ def test_given_findings_should_be_ordered_by_cell_then_line_then_rule(tmp_path):
     found = [(f.cell, f.line, f.rule) for f in _findings(notebook)]
 
     assert found == [(1, 2, "NB-06"), (1, 3, "SPK-01"), (2, 1, "NB-04")]
+
+
+# Each message names what was found, why it matters and what to do, the way RDL's do.
+_MESSAGES = [
+    ("NB-01", [("code", "x = 1\n"), ("code", "%%configure\n{}\n")],
+     ("%%configure comes after other code -- it applies only as the first cell a session runs, "
+      "and a pipeline run fails; move it to the top")),
+    ("NB-02", [("code", "def bad(:\n")],
+     "Python can't parse this cell (invalid syntax) -- it fails when it runs, and no other check could read it"),
+    ("NB-03", [("code", "%%sql\nSELECT 1\n")], "%%sql not checked -- fab-test reads Python only; review it by hand"),
+    ("NB-03", [("code", "x = 1\n!ls -la\n")], "!ls not checked -- fab-test reads Python only; review it by hand"),
+    ("NB-04", [("markdown", "\n")], "Markdown cell is empty -- delete it, or add the text it was meant to hold"),
+    ("NB-06", [("code", "eval(code)\n")],
+     ("eval() runs code built from a string -- an injection risk if any part comes from a parameter or data, "
+      "and code no review can see; call the code directly")),
+    ("NB-06", [("code", "exec(code)\n")],
+     ("exec() runs code built from a string -- an injection risk if any part comes from a parameter or data, "
+      "and code no review can see; call the code directly")),
+    ("NB-07", [("code", "for x in values:\n    notebookutils.variableLibrary.getLibrary(x)\n")],
+     ("variableLibrary.getLibrary() inside a loop -- every pass asks the service again; "
+      "read the value once into a variable before the loop")),
+    ("NB-07", [("code", "if notebookutils.variableLibrary.get('a'):\n    notebookutils.variableLibrary.get('b')\n")],
+     ("variableLibrary.get() in conditional logic beside other lookups -- each one asks the service again; "
+      "read each value once into a variable")),
+    ("SPK-01", [("code", "rows = spark.table('t').toPandas()\n")],
+     (".toPandas() brings every row to the driver -- a common cause of driver out-of-memory errors; "
+      "filter or aggregate first, or take a sample")),
+    ("SPK-02", [("code", "spark.table('t').rdd\n")],
+     (".rdd leaves the DataFrame API -- Spark's Catalyst optimizer no longer plans the work; "
+      "use DataFrame operations")),
+    ("SPK-03", [("code", "spark\nF.udf(f)\n")],
+     ("F.udf() makes a row-by-row Python UDF -- every row crosses between the JVM and Python; "
+      "use a built-in function or a pandas UDF")),
+    ("SPK-04", [("code", 'spark.read.option("multiLine", True).json("input")\n')],
+     "spark.read.json() without .schema() -- Spark reads the whole input to infer one; declare the schema"),
+]
+
+
+@pytest.mark.parametrize(("rule", "cells", "message"), _MESSAGES, ids=[f"{m[0]}-{i}" for i, m in enumerate(_MESSAGES)])
+def test_given_a_finding_should_say_what_was_found_why_it_matters_and_the_fix(tmp_path, rule, cells, message):
+    assert {f.message for f in _findings(_ipynb(tmp_path, *cells)) if f.rule == rule} == {message}
+
+
+def test_given_configure_contents_should_say_they_were_not_checked(tmp_path):
+    messages = [f.message for f in _findings(_ipynb(tmp_path, ("code", "%%configure\n{}\n"))) if f.rule == "NB-03"]
+
+    assert messages == ["%%configure settings not checked -- review the session settings by hand"]
+
+
+def test_given_a_non_python_cell_should_name_its_language(tmp_path):
+    notebook = _ipynb(tmp_path, ("code", "SELECT 1\n"), metadata={"language_info": {"name": "scala"}})
+
+    assert [f.message for f in _findings(notebook)] == [
+        "scala cell not checked -- fab-test reads Python only; review it by hand"]
+
+
+def test_given_a_git_source_markdown_magic_line_should_say_fabric_shows_it_literally(tmp_path):
+    notebook = _git(tmp_path, f"# Fabric notebook source\n\n# MARKDOWN {STARS}\n\n# MAGIC # Sales load\n")
+
+    assert [f.message for f in _findings(notebook)] == [
+        ("Markdown line starts with MAGIC -- Fabric marks magic commands that way only in code cells, "
+         "so here it shows as literal text; delete the prefix")]

@@ -23,7 +23,11 @@ from ._notebook_source import Cell, Notebook, comment_prefix, is_python
 
 # A hit from any of these means some code went unchecked (handoff's "incomplete").
 _UNCHECKED = frozenset({"NB-02", "NB-03", "NB-06"})
-_MAGIC_MARKDOWN = "Markdown MAGIC prefix may render as literal text"
+_MAGIC_MARKDOWN = ("Markdown line starts with MAGIC -- Fabric marks magic commands that way only in code cells, "
+                   "so here it shows as literal text; delete the prefix")
+_LATE_CONFIGURE = ("%%configure comes after other code -- it applies only as the first cell a session runs, "
+                   "and a pipeline run fails; move it to the top")
+_NOT_CHECKED = "{} not checked -- fab-test reads Python only; review it by hand"
 
 
 class Hit(NamedTuple):
@@ -107,7 +111,8 @@ class _Scanner:
                 if line == magic or line.startswith(magic + " "):
                     self.hits.append(Hit("NB-05", number, line_number, _MAGIC_MARKDOWN))
         if all(line.strip() in {"", "#", self.prefix} for line in lines):
-            self.hits.append(Hit("NB-04", number, 1, "Markdown cell is empty"))
+            self.hits.append(Hit("NB-04", number, 1,
+                                 "Markdown cell is empty -- delete it, or add the text it was meant to hold"))
 
     def _code(self, number: int, cell: Cell, source: str) -> None:
         lines = source.splitlines()
@@ -119,13 +124,14 @@ class _Scanner:
         if first.split(maxsplit=1)[0] == "%%configure":
             self.facts.configure_seen = True
             if self.facts.code_seen:
-                self.hits.append(Hit("NB-01", number, first_line, "%%configure must be the first executable cell"))
-            self.hits.append(Hit("NB-03", number, first_line, "%%configure contents were not analyzed"))
+                self.hits.append(Hit("NB-01", number, first_line, _LATE_CONFIGURE))
+            self.hits.append(Hit("NB-03", number, first_line,
+                                 "%%configure settings not checked -- review the session settings by hand"))
             self.facts.code_seen = True
             return
         self.facts.code_seen = True
         if not is_python(cell):
-            self.hits.append(Hit("NB-03", number, first_line, f"{cell['language']} code was not analyzed"))
+            self.hits.append(Hit("NB-03", number, first_line, _NOT_CHECKED.format(f"{cell['language']} cell")))
             return
         tree = self._parse(number, _dedent_as_ipython(lines), first)
         if tree is not None:
@@ -139,12 +145,14 @@ class _Scanner:
             pass
         magic_lines = [n for n, line in enumerate(lines, 1) if line.lstrip().startswith(("%", "!"))]
         if magic_lines:
-            self.hits.append(Hit("NB-03", number, magic_lines[0], "Magic or shell code was not analyzed"))
+            magic = lines[magic_lines[0] - 1].split()[0]
+            self.hits.append(Hit("NB-03", number, magic_lines[0], _NOT_CHECKED.format(magic)))
             if first.startswith("%%"):
                 return None
             lines = ["" if n in magic_lines else line for n, line in enumerate(lines, 1)]
         try:
             return ast.parse("\n".join(lines))
         except SyntaxError as error:
-            self.hits.append(Hit("NB-02", number, error.lineno or 1, "Python cell has invalid syntax"))
+            self.hits.append(Hit("NB-02", number, error.lineno or 1, f"Python can't parse this cell ({error.msg}) "
+                                 "-- it fails when it runs, and no other check could read it"))
             return None

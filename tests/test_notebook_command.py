@@ -66,7 +66,7 @@ def test_given_no_flag_variable_should_run_notebook_by_default(checkout):
 def test_given_verbose_should_print_the_findings_table_once(checkout):
     run = _fab_test(checkout, "notebook", "-v", "--artifact", "Late")
 
-    assert run.stdout.count("%%configure must be the first") == 1, run.stdout
+    assert run.stdout.count("%%configure comes after other") == 1, run.stdout
 
 
 def test_given_json_output_should_print_one_document_naming_each_notebook(checkout):

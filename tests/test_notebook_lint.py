@@ -77,11 +77,34 @@ def test_given_no_path_should_read_the_packaged_catalog():
     assert load_catalog() == load_catalog(PACKAGED_METADATA / NOTEBOOK_RULES)
 
 
-def test_given_spark_rules_should_cite_microsofts_spark_guidance():
-    spark = [rule for rule in load_catalog() if rule["id"].startswith("SPK-")]
+# The Learn page and section that backs each rule's claim, checked by hand against the page.
+_LEARN = "https://learn.microsoft.com/en-us/"
+_SOURCES = {
+    "NB-01": ["fabric/data-engineering/author-execute-notebook#spark-session-configuration-magic-command",
+              "fabric/data-engineering/spark-best-practices-development-monitoring#notebook-session-configuration"],
+    "NB-02": ["fabric/data-engineering/author-execute-notebook#ide-style-intellisense",
+              "fabric/data-engineering/troubleshoot-spark-code-runtime-errors#application-code-errors"],
+    "NB-03": ["fabric/data-engineering/author-execute-notebook#magic-commands-in-a-notebook",
+              "fabric/data-engineering/author-execute-notebook#use-multiple-languages"],
+    "NB-04": ["fabric/data-engineering/author-execute-notebook#notebook-contents"],
+    "NB-05": ["fabric/data-engineering/notebook-source-control-deployment#notebook-representation-in-git"],
+    "NB-06": ["fabric/data-engineering/author-execute-notebook#designate-a-parameters-cell",
+              "security/benchmark/azure/mcsb-v2-devops-security#ds-4"],
+    "NB-07": ["fabric/data-engineering/notebookutils/notebookutils-variable-library",
+              "rest/api/fabric/articles/throttling#how-can-i-reduce-the-chance-of-being-throttled"],
+    "SPK-01": ["fabric/data-engineering/spark-best-practices-basics#out-of-memory-oom-errors"],
+    "SPK-02": ["fabric/data-engineering/spark-best-practices-basics#general-dos-and-donts"],
+    "SPK-03": ["fabric/data-engineering/spark-best-practices-basics#udf-best-practices"],
+    "SPK-04": ["fabric/data-engineering/spark-best-practices-basics#general-dos-and-donts"],
+}
 
-    assert len(spark) == 4
-    assert all(any("learn.microsoft.com" in url for url in rule["source_urls"]) for rule in spark)
+
+def test_given_every_rule_should_cite_the_microsoft_learn_section_behind_it():
+    catalog = load_catalog()
+
+    assert {rule["id"]: rule["source_urls"] for rule in catalog} == {
+        rule_id: [_LEARN + path for path in paths] for rule_id, paths in _SOURCES.items()}
+    assert all(rule["source"].startswith("MS Learn: ") for rule in catalog)
 
 
 @pytest.mark.parametrize(

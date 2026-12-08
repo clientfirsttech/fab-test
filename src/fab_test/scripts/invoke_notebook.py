@@ -66,7 +66,9 @@ def _analyze(artifact: Path, rules_path: Path) -> tuple[list[dict], list[dict], 
     except NotebookParseError as exc:
         return [], [], ("PARSE", artifact.name, str(exc))
     report = analyze(notebook, catalog)
-    findings = [{"rule": f.rule, "severity": f.severity, "object": _where(notebook, f), "message": f.message}
+    urls = {rule["id"]: rule["source_urls"] for rule in catalog if rule.get("source_urls")}
+    findings = [{"rule": f.rule, "severity": f.severity, "object": _where(notebook, f), "message": f.message,
+                 **({"source_urls": urls[f.rule]} if f.rule in urls else {})}
                 for f in report.findings]
     return findings, build_test_results(catalog, report, findings), None
 

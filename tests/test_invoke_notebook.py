@@ -68,8 +68,11 @@ def test_given_an_error_finding_should_fail_and_locate_it_by_cell_and_file_line(
     assert code == 1
     assert envelope["status"] == "failed"
     errors = [f for f in envelope["findings"] if f["severity"] == "error"]
+    nb01 = next(rule for rule in load_catalog() if rule["id"] == "NB-01")
     assert errors == [{"rule": "NB-01", "severity": "error", "object": "cell 2, line 1 (notebook-content.py:9)",
-                       "message": "%%configure must be the first executable cell"}]
+                       "message": "%%configure comes after other code -- it applies only as the first cell a session "
+                                  "runs, and a pipeline run fails; move it to the top",
+                       "source_urls": nb01["source_urls"]}]
     assert _rows(envelope)["NB-01"]["status"] == "error"
     assert "::error::" in capsys.readouterr().err
 
