@@ -35,7 +35,7 @@ def _fab_test(checkout, *argv, enabled=True):
     executable = shutil.which("fab-test")
     assert executable, "the fab-test console script is not on PATH; put the venv's Scripts first"
     env = {k: v for k, v in os.environ.items() if not k.startswith(("FAB_TEST_ENABLE_", "GITHUB_"))}
-    env.update(FAB_TEST_ENABLE_NOTEBOOK="1" if enabled else "0", CI="1")
+    env.update(CI="1", **({} if enabled is None else {"FAB_TEST_ENABLE_NOTEBOOK": "1" if enabled else "0"}))
     runs = argv[0] not in {"list", "explain", "doctor", "config"}  # only a run takes --no-telemetry
     return subprocess.run([executable, *argv, *(["--no-telemetry"] if runs else [])], cwd=checkout,
                           capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, check=False,
@@ -54,6 +54,13 @@ def test_given_the_flag_on_should_check_every_notebook_and_fail_on_the_error(che
     late = _envelope(checkout, "Late")
     assert (late["analyzer"], late["status"]) == ("notebook", "failed")
     assert "NB-01" in {f["rule"] for f in late["findings"]}
+
+
+def test_given_no_flag_variable_should_run_notebook_by_default(checkout):
+    run = _fab_test(checkout, "notebook", "--artifact", "Clean", enabled=None)
+
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert _envelope(checkout, "Clean")["status"] == "passed"
 
 
 def test_given_verbose_should_print_the_findings_table_once(checkout):

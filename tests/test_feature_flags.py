@@ -59,15 +59,15 @@ def _run_cli(*argv, enable=()):
 def test_flag_defaults_follow_each_features_release_step(monkeypatch):
     """Off until a feature is ready; then the default flips on before the row is deleted (module docstring).
 
-    data_agent flipped on 2026-11-21 after a live run against a deployed agent; notebook and sqldb_test
-    are still off.
+    data_agent flipped on 2026-11-21 after a live run against a deployed agent, notebook on 2026-12-08
+    after a live run against fab-test-working-area; sqldb_test is still off.
     """
-    assert flags._FEATURES == {"data_agent": True, "notebook": False, "sqldb_test": False}
+    assert flags._FEATURES == {"data_agent": True, "notebook": True, "sqldb_test": False}
     for name in _FEATURES:
         monkeypatch.delenv(flags.env_var(name))
     assert flags.is_enabled("data_agent")
     assert not flags.is_enabled("sqldb_test")
-    assert not flags.is_enabled("notebook")
+    assert flags.is_enabled("notebook")
 
 
 @pytest.mark.fab_test

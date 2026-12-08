@@ -56,9 +56,7 @@ pytestmark.append(pytest.mark.skipif(
 
 
 def _fab_test(*args: str) -> subprocess.CompletedProcess:
-    # notebook is behind its feature flag until this live run passes (Notebook Hygiene epic).
-    env = {**os.environ, "FAB_TEST_ENABLE_NOTEBOOK": "1"}
-    return subprocess.run([sys.executable, "-m", "fab_test.scripts.fab_test", *args], cwd=_ROOT, env=env,
+    return subprocess.run([sys.executable, "-m", "fab_test.scripts.fab_test", *args], cwd=_ROOT,
                           capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
 
 

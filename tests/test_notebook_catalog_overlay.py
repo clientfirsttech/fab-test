@@ -63,3 +63,34 @@ def test_given_a_bad_overlay_in_fab_test_yml_should_stop_the_run_with_a_rule_ove
 
 def test_given_the_packaged_catalog_with_no_overlay_should_come_back_unchanged():
     assert apply_overlay(CATALOG, {}) == json.loads(CATALOG.read_text(encoding="utf-8"))
+
+
+def _uncommented_notebook_block(template: str) -> dict:
+    """The template's `rules.notebook` block with its `# ` prefixes removed, parsed."""
+    import yaml
+
+    lines = template.splitlines()
+    start = lines.index("#   notebook:")
+    block = []
+    for line in lines[start:]:
+        if not line.startswith("#   "):
+            break
+        block.append(line[2:])
+    return yaml.safe_load("rules:\n" + "\n".join(block))
+
+
+def test_given_init_should_write_a_commented_notebook_overlay_that_is_valid_once_uncommented():
+    from fab_test.scripts._config import validate_config
+    from fab_test.scripts.fab_test_init import _FAB_TEST_YML_TEMPLATE
+    from fab_test.scripts.fab_test_registry import PACKAGED_RULE_FILES
+
+    config = _uncommented_notebook_block(_FAB_TEST_YML_TEMPLATE)
+    validate_config(config)
+    validate_rule_overlays(config["rules"], PACKAGED_RULE_FILES)
+    overlay = config["rules"]["notebook"]
+    rules = _rules(apply_overlay(CATALOG, overlay))
+
+    assert set(overlay) == {"disable", "severity"}
+    assert isinstance(overlay["disable"], dict)
+    assert all(rules[rule_id]["disabled_reason"] for rule_id in overlay["disable"])
+    assert all(rules[rule_id]["severity"] == label for rule_id, label in overlay["severity"].items())

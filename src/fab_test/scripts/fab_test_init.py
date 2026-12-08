@@ -54,6 +54,9 @@ _FAB_TEST_YML_TEMPLATE = """\
 #     disable: [RULE_ID]
 #     severity: {RULE_ID: warning}        # warning | error (PBIR Inspector has no "info" level)
 {rdl_overlay}
+#   notebook:
+#     disable: {NB-04: "empty Markdown cells are section breaks here"}   # or a list: [NB-04]
+#     severity: {SPK-01: error}            # info | warning | error
 
 # Ship analyzer telemetry to a Fabric Eventhouse and/or a Fabric Lakehouse.
 # A configured destination is the enablement -- there is no separate on/off
