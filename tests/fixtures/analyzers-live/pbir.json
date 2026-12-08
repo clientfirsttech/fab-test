@@ -161,6 +161,26 @@
    ],
    "status": "failed"
   },
+  "Report-with-Paginted-Report-Visual": {
+   "findings": [
+    [
+     "ENSURE_ALTTEXT",
+     "error",
+     "Page 1"
+    ],
+    [
+     "ENSURE_NON_DEFAULT_TITLES",
+     "error",
+     "Page 1"
+    ],
+    [
+     "ENSURE_NO_VERTICAL_SCROLL",
+     "warning",
+     "N/A"
+    ]
+   ],
+   "status": "failed"
+  },
   "SampleModel-DefaultState": {
    "findings": [
     [
@@ -434,6 +454,26 @@
      "NO_VISUAL_LEVEL_FILTERS_VISIBLE_IN_FILTER_PANEL",
      "error",
      "Page C"
+    ]
+   ],
+   "status": "failed"
+  },
+  "Report-with-Paginted-Report-Visual": {
+   "findings": [
+    [
+     "ENSURE_ALTTEXT",
+     "error",
+     "Page 1"
+    ],
+    [
+     "ENSURE_NON_DEFAULT_TITLES",
+     "error",
+     "Page 1"
+    ],
+    [
+     "ENSURE_NO_VERTICAL_SCROLL",
+     "warning",
+     "N/A"
     ]
    ],
    "status": "failed"

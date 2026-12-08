@@ -65,7 +65,7 @@ Three kinds of question make a useful suite:
 | Kind | Example | Why |
 |---|---|---|
 | A figure | "How many characters are in the data?" → `16,376` | catches a wrong measure, a broken relationship, stale data |
-| A follow-up | "Is that more than 10,000? Answer yes or no." → `yes` | proves the agent remembers the conversation |
+| A follow-up | "Is that more than 10,000? Answer yes or no." → `yes` | proves the agent answers from the conversation so far |
 | A decline | "What is the current balance of my private bank account?" | proves the agent stays inside its data |
 
 ## Step 2: Write the suite
@@ -114,6 +114,8 @@ How each answer matches:
 | `r` | refuses | the agent should decline. Press Enter at *Expected answer* to choose it |
 
 `init` writes `fab-tests/data-agent/Sales.DataAgent.promptfoo.yaml` at the repository root, **outside** the Git-connected folder: Fabric's Commit to Git deletes files inside an item folder that aren't part of its definition. The suite pairs with the item through the `logicalId` in `Sales.DataAgent/.platform`, so renaming either doesn't break it.
+
+fab-test asks through the agent's MCP endpoint, which keeps no conversation, so it sends each follow-up together with the earlier questions and the agent's answers in that conversation.
 
 Running `init` again lists the suite's tests and asks `[a]dd to it (Enter), [e]dit one, or [r]eplace all N tests?`. Typing a question the suite already has asks keep (Enter) or replace. `e` numbers the tests; pick one, then `c` (Enter) to give it a new expected answer, or `d` to delete it. A changed answer keeps the test's id and its place in a conversation. Deleting a turn also deletes the turns after it in that conversation, since they follow on from it. Enter on an empty number finishes editing, and then you can add questions as usual. Add `--dry-run` to see the suite without writing it. `-q` prints one line (`tests written added=3 replaced=0 kept=0 unchanged=0 removed=0 PATH`).
 

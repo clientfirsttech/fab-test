@@ -37,9 +37,9 @@ def client():
     ])
 
 
-def test_given_an_item_should_build_the_assistants_endpoint_the_provider_calls():
+def test_given_an_item_should_build_the_mcp_endpoint_the_provider_calls():
     assert data_agent_base_url(WS, SALES) == (
-        f"https://api.fabric.microsoft.com/v1/workspaces/{WS}/dataagents/{SALES}/aiassistant/openai"
+        f"https://api.fabric.microsoft.com/v1/mcp/workspaces/{WS}/dataagents/{SALES}/agent"
     )
 
 

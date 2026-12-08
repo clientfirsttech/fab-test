@@ -10,6 +10,7 @@ from pathlib import Path
 
 from azure.core.exceptions import AzureError
 
+from ._clouds import resolve_cloud, run_cloud
 from ._credentials import AzureCliSignInError, IncompleteServicePrincipalError, azure_cli_token, data_agent_auth
 from ._data_agent_resolution import data_agent_base_url, list_data_agents, resolve_data_agent_url
 from ._data_agent_suite import SuiteError, item_identity, load_suite, pair_suite, suite_index
@@ -24,7 +25,7 @@ from .playwright_validation.fabric_service_client import FabricServiceClientErro
 from .playwright_validation.resolver import ServiceResolutionError, resolve_workspace_id
 
 ENUMERATION_LIMIT = 5
-_URL_SCOPE = "https://analysis.windows.net/powerbi/api/.default"  # what FabricServiceClient's own sign-in uses
+_URL_SCOPE = resolve_cloud("public").powerbi_scope  # what FabricServiceClient's own sign-in uses
 
 
 def resolve_data_agent_mode(args: argparse.Namespace) -> ResolvedMode:
@@ -68,6 +69,11 @@ def _token_client_class():  # the seam tests replace
 
 def _client(args: argparse.Namespace):
     """The REST client that resolves agent URLs, signed in as the identity the questions will use."""
+    cloud = run_cloud()
+    if cloud.name != "public":
+        raise ServiceExportError(
+            f"Data Agent isn't among the Fabric items Microsoft lists for cloud '{cloud.name}'; point the run "
+            "at a public-cloud workspace (FABRIC_CLOUD unset or 'public')", 2)
     env_file = getattr(args, "playwright_env_file", None)
     if data_agent_auth(getattr(args, "data_agent_auth", "") or "", env_file) == "az":
         token, _expires = azure_cli_token(_URL_SCOPE)

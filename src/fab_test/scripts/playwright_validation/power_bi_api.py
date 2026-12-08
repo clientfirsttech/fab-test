@@ -12,24 +12,13 @@ from typing import Any
 
 import requests
 
+from .._clouds import cloud_for, resolve_cloud
 from .config import PlaywrightValidationConfig, _api_root_for
-
-# Power BI API authority mapping for supported Azure clouds.
-_CLOUD_AUTHORITY = {
-    "public": "https://login.microsoftonline.com",
-    "germany": "https://login.microsoftonline.de",
-    "china": "https://login.chinacloudapi.cn",
-    "usgov": "https://login.microsoftonline.us",
-    "usgovhigh": "https://login.microsoftonline.us",
-    "usgovdod": "https://login.microsoftonline.us",
-}
-
-_POWER_BI_RESOURCE = "https://analysis.windows.net/powerbi/api"
 
 
 def _authority_for(cloud: str) -> str:
-    """Return the MSAL authority base URL for the named cloud."""
-    return _CLOUD_AUTHORITY.get(cloud.lower(), _CLOUD_AUTHORITY["public"])
+    """The MSAL authority base URL for the named cloud (``_clouds`` holds the table)."""
+    return cloud_for(cloud).authority
 
 
 @dataclass(frozen=True)
@@ -94,7 +83,7 @@ def _acquire_access_token(config: PlaywrightValidationConfig) -> str:
         authority=authority,
     )
 
-    result = app.acquire_token_for_client(scopes=[f"{_POWER_BI_RESOURCE}/.default"])
+    result = app.acquire_token_for_client(scopes=[resolve_cloud(config.cloud).powerbi_scope])
 
     if "access_token" not in result:
         error = (
@@ -120,7 +109,7 @@ def get_report_embed_url(
     workspace_id: str,
     report_id: str,
     *,
-    cloud: str = "public",
+    cloud: str | None = None,
     timeout_seconds: int = 30,
 ) -> str:
     """Fetch the canonical embedUrl for a report from the Power BI REST API."""
@@ -155,7 +144,7 @@ def generate_embed_token(
     *,
     user_name: str = "",
     role: str = "",
-    cloud: str = "public",
+    cloud: str | None = None,
     timeout_seconds: int = 30,
     report_type: str = "report",
 ) -> str:

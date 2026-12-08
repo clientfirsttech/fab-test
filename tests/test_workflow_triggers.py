@@ -60,6 +60,8 @@ _EXPECTED_WORKFLOWS = {
     "live-ci.yml",
     "data-agent-live.yml",
     "security-sweep.yml",
+    # Security Release Automation: publishes a sweep-only release from main.
+    "security-release.yml",
 }
 
 _SELF_STARTING_TRIGGERS = ("push", "pull_request", "pull_request_target", "schedule")

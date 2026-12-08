@@ -12,7 +12,7 @@ Two indexes, two workflows, and they never overlap:
 | Index | TestPyPI | PyPI |
 | Workflow | [`.github/workflows/publish-testpypi.yml`](../.github/workflows/publish-testpypi.yml) | [`.github/workflows/publish.yml`](../.github/workflows/publish.yml) |
 | GitHub environment | `testpypi` | `pypi` |
-| Fires on | `workflow_dispatch`, or a dev tag (`v1.0.0.0.dev1`, `v1.8.1b1.dev2`) | A final tag (`v1.0.0`, `v1.0.0.0`) or a public pre-release tag (`v1.8.1b1`, `v2.0.0a1`, `v1.0.1rc2`) |
+| Fires on | `workflow_dispatch`, or a dev tag (`v1.0.0.0.dev1`, `v1.8.1b1.dev2`) | A final tag (`v1.0.0`, `v1.0.0.0`) or a public pre-release tag (`v1.8.1b1`, `v2.0.0a1`, `v1.0.1rc2`), or a dispatch from `main` (by hand, or by `security-release.yml`) |
 | Guard | — | `check_release_target.py` reads the version out of the built wheel and refuses a dev release or a tag that disagrees with it |
 
 A publish cannot be undone. Both indexes refuse a second upload of a version, so
@@ -168,6 +168,18 @@ release (`.devN`) is refused there.
    a **pre-release**, so it never becomes the repository's "Latest release".
 5. A fix to a beta is the next beta (`1.8.1b2`): PyPI never accepts the same
    version twice.
+
+---
+
+## Security releases (automatic)
+
+A security sweep fix to a package that users install releases itself: the sweep
+raises the floor in `pyproject.toml`, moves `__version__` if PyPI already has
+it, and once that reaches `main`, `security-release.yml` dispatches
+`publish.yml`. That happens only when every commit since the last `v*` tag is a
+sweep fix; otherwise the version waits for a release cut by hand as above. A fix
+that only reaches the dev tools never releases. Details:
+[SECURITY-SWEEP.md](SECURITY-SWEEP.md#when-a-fix-releases-itself).
 
 ---
 
