@@ -77,11 +77,12 @@ def test_given_no_path_should_read_the_packaged_catalog():
     assert load_catalog() == load_catalog(PACKAGED_METADATA / NOTEBOOK_RULES)
 
 
-# The Learn page and section that backs each rule's claim, checked by hand against the page.
+# The Learn page and section that backs each rule's claim, checked by hand against the page. Fabric's Spark
+# best practices series (spark-best-practices-overview) comes first wherever it covers a rule.
 _LEARN = "https://learn.microsoft.com/en-us/"
 _SOURCES = {
-    "NB-01": ["fabric/data-engineering/author-execute-notebook#spark-session-configuration-magic-command",
-              "fabric/data-engineering/spark-best-practices-development-monitoring#notebook-session-configuration"],
+    "NB-01": ["fabric/data-engineering/spark-best-practices-development-monitoring#notebook-session-configuration",
+              "fabric/data-engineering/author-execute-notebook#spark-session-configuration-magic-command"],
     "NB-02": ["fabric/data-engineering/author-execute-notebook#ide-style-intellisense",
               "fabric/data-engineering/troubleshoot-spark-code-runtime-errors#application-code-errors"],
     "NB-03": ["fabric/data-engineering/author-execute-notebook#magic-commands-in-a-notebook",
@@ -90,8 +91,8 @@ _SOURCES = {
     "NB-05": ["fabric/data-engineering/notebook-source-control-deployment#notebook-representation-in-git"],
     "NB-06": ["fabric/data-engineering/author-execute-notebook#designate-a-parameters-cell",
               "security/benchmark/azure/mcsb-v2-devops-security#ds-4"],
-    "NB-07": ["fabric/data-engineering/notebookutils/notebookutils-variable-library",
-              "rest/api/fabric/articles/throttling#how-can-i-reduce-the-chance-of-being-throttled"],
+    "NB-07": ["fabric/data-engineering/spark-best-practices-development-monitoring#cicd-flow",
+              "fabric/data-engineering/notebookutils/notebookutils-variable-library"],
     "SPK-01": ["fabric/data-engineering/spark-best-practices-basics#out-of-memory-oom-errors"],
     "SPK-02": ["fabric/data-engineering/spark-best-practices-basics#general-dos-and-donts"],
     "SPK-03": ["fabric/data-engineering/spark-best-practices-basics#udf-best-practices"],

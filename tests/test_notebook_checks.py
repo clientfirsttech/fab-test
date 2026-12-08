@@ -248,11 +248,11 @@ _MESSAGES = [
      ("exec() runs code built from a string -- an injection risk if any part comes from a parameter or data, "
       "and code no review can see; call the code directly")),
     ("NB-07", [("code", "for x in values:\n    notebookutils.variableLibrary.getLibrary(x)\n")],
-     ("variableLibrary.getLibrary() inside a loop -- every pass asks the service again; "
+     ("variableLibrary.getLibrary() inside a loop -- repeated lookups can be throttled; "
       "read the value once into a variable before the loop")),
     ("NB-07", [("code", "if notebookutils.variableLibrary.get('a'):\n    notebookutils.variableLibrary.get('b')\n")],
-     ("variableLibrary.get() in conditional logic beside other lookups -- each one asks the service again; "
-      "read each value once into a variable")),
+     ("variableLibrary.get() inline in conditional logic -- repeated lookups can be throttled; "
+      "read each value into a variable first")),
     ("SPK-01", [("code", "rows = spark.table('t').toPandas()\n")],
      (".toPandas() brings every row to the driver -- a common cause of driver out-of-memory errors; "
       "filter or aggregate first, or take a sample")),

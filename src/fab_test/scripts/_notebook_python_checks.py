@@ -75,11 +75,11 @@ def _lookups(tree: ast.Module) -> Iterable[tuple[str, ast.AST, str]]:
     for node in calls:
         name = _attribute(node.func).removeprefix("notebookutils.") + "()"
         if id(node) in in_loop:
-            yield "NB-07", node, (f"{name} inside a loop -- every pass asks the service again; "
+            yield "NB-07", node, (f"{name} inside a loop -- repeated lookups can be throttled; "
                                   "read the value once into a variable before the loop")
         elif len(calls) > 1 and id(node) in in_branch:
-            yield "NB-07", node, (f"{name} in conditional logic beside other lookups -- each one asks the service "
-                                  "again; read each value once into a variable")
+            yield "NB-07", node, (f"{name} inline in conditional logic -- repeated lookups can be throttled; "
+                                  "read each value into a variable first")
 
 
 def _call(node: ast.Call, spark_used: bool) -> Iterable[tuple[str, ast.AST, str]]:

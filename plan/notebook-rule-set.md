@@ -2,7 +2,7 @@
 
 Rules for `fab-test notebook` ([Notebook Hygiene epic](../tasks/notebook-hygiene-epic.md)). They are ported from a standalone checker (supplied separately; checksums below) and renamed to category IDs like `rdl`'s (`DS-`, `ACC-`): `NB-` for notebook structure and analysis coverage, `SPK-` for Spark patterns. The former `FAB###` ID is kept in the catalog for anyone moving from the standalone checker.
 
-These are project-defined static checks, not a Microsoft analyzer. The Spark rules are informed by Microsoft's [development and monitoring guidance](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-development-monitoring) and [Spark basics](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-basics).
+These are project-defined static checks, not a Microsoft analyzer. Fabric's [Spark best practices series](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-overview) is the first source wherever it covers a rule: NB-01 and NB-07 come from its [Development and Monitoring](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-development-monitoring) article, SPK-01 to SPK-04 from [Spark Basics](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-basics). The series doesn't cover NB-02 to NB-06, so those cite the Fabric notebook docs instead.
 
 | ID | Former | Severity | Detection |
 |---|---|---|---|
