@@ -19,9 +19,11 @@ on:
     branches: [main, dev]
   workflow_dispatch:
 
+# One run at a time per live workspace: concurrent runs (e.g. a push and a PR) share
+# the workspace, and another run's changes made items vanish mid-test.
 concurrency:
-  group: live-ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: fabric-live-${{ vars.FAB_TEST_LIVE_WORKSPACE || 'fab-test-working-area' }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
