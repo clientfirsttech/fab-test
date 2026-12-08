@@ -75,6 +75,12 @@ Add a failing and a passing `.Notebook` per rule to `fabric-artifacts/`, named b
 
 Run the same checks on a deployed notebook via `--workspace` and `WS.Workspace/NAME`.
 
+**Progress (2026-12-08)**:
+- `notebook` accepts the `workspace` and `desktop` (`local/NAME`) scopes, takes `--workspace`/`--keep-export`/`--all`/`--interactive`, and is a `SERVICE_ITEM_TYPES` entry whose export asks for `fabricGitSource` by name. The export lands as `<name>.Notebook`, so results pair with the local item by display name.
+- The builder passes `--service-export`; an export the reader can't read is a `PARSE` warning, and an error under CI. A local file or rules file that can't be read stays an error.
+- 15 tests in `test_notebook_service.py`, 10 hand mutations caught.
+- A live run against `fab-test-working-area` exported and checked all 24 notebooks in 86 s; local and service agree on all 22 fixtures. The live test and its recording wait on the user's two notebooks being in `fabric-artifacts/notebook/`, so the agreement check has a local counterpart for every deployed item.
+
 **Requirements**:
 - Given a deployed notebook, should export it with getDefinition (`fabricGitSource`) and apply every check, overlay and rule the local run does, pairing with the local item by display name
 - Given an export the checker can't read, should report a finding that is a warning locally and an error under CI, never a silent pass

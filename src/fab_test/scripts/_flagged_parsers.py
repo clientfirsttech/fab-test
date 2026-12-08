@@ -10,6 +10,7 @@ import argparse
 from collections.abc import Callable
 
 from ._feature_flags import is_enabled
+from ._service_flags import add_service_flags, add_workspace_flag
 from .fab_test_registry import _DEFAULT_NOTEBOOK_RULES
 
 
@@ -18,6 +19,8 @@ def _add_notebook_parser(subs: argparse._SubParsersAction, add_common_flags: Cal
         "notebook", help="Fabric notebook static analysis — structure, coverage and Spark rules (.Notebook)"
     )
     add_common_flags(notebook, track_artifact_dir_explicit=True)
+    add_workspace_flag(notebook)
+    add_service_flags(notebook)
     # dest is notebook_rules_path, not rules_path: `fab-test all` already uses rules_path for pbir's rules file.
     notebook.add_argument("--rules-path", default=_DEFAULT_NOTEBOOK_RULES, dest="notebook_rules_path",
                           metavar="PATH", help=f"Notebook rules JSON [default: {_DEFAULT_NOTEBOOK_RULES}]")

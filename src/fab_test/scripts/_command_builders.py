@@ -24,6 +24,7 @@ from ._feature_flags import is_enabled, not_enabled_message
 from ._report_html import resolve_report
 from ._results_stem import results_stem
 from ._rule_overlay import apply_notebook_overlay, apply_overlay, apply_pbir_overlay, apply_rdl_overlay
+from ._service_export import is_service_run
 from ._slicer_contract_run import apply_slicer_contract
 from .fab_test_registry import (
     _DEFAULT_A11Y_PATH,
@@ -508,8 +509,10 @@ def build_notebook_command(artifact: Path, args: argparse.Namespace, output_dir:
         resolved = apply_notebook_overlay(Path(_DEFAULT_NOTEBOOK_RULES), overlay)
         rules_path = _write_resolved_rules(resolved, output_dir, "notebook")
     output = output_dir / "notebook" / results_stem(artifact) / "envelope.json"
-    return [sys.executable, "-m", _script_module("invoke_notebook"), "--artifact-path", str(artifact),
-            "--rules-path", str(rules_path), "--output-path", str(output)]
+    command = [sys.executable, "-m", _script_module("invoke_notebook"), "--artifact-path", str(artifact),
+               "--rules-path", str(rules_path), "--output-path", str(output)]
+    # An export Fabric shaped is reported, if unreadable, as a warning that is an error under CI.
+    return [*command, "--service-export"] if is_service_run("notebook", args) else command
 
 
 _COMMAND_BUILDERS: dict[str, Any] = {

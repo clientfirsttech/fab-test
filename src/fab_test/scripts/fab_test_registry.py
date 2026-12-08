@@ -93,7 +93,7 @@ def visible_analyzers() -> tuple[str, ...]:
 # Only pql_test truly *binds* to a running instance, which is why the
 # running-instance preflight keys off _DESKTOP_CAPABLE_ANALYZERS instead.
 #
-# bpa, pbir, a11y and rdl accept `workspace` too (Service Targeting epic):
+# bpa, pbir, a11y, rdl and notebook accept `workspace` too (Service Targeting epic):
 # a deployed item is exported read-only through Fabric getDefinition into
 # the on-disk shape they already read (see `_service_export`). Deploying
 # remains fabric-cicd-deployment's job; only test-input export is in scope.
@@ -107,8 +107,7 @@ ANALYZER_SCOPES: dict[str, frozenset[str]] = {
     "playwright": frozenset({"path", "workspace"}),
     "dependencies": frozenset({"path", "workspace"}),
     "data_agent": frozenset({"path", "workspace"}),
-    # Service mode (`workspace`) is the epic's own later task.
-    "notebook": frozenset({"path"}),
+    "notebook": frozenset({"path", "desktop", "workspace"}),
 }
 
 _SCOPE_HINTS = {

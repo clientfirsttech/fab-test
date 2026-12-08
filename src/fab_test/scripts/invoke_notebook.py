@@ -33,6 +33,7 @@ from ._report_html import attach_report
 from ._table_style import findings_table
 
 _VERBOSITY_LEVELS = {"summary": 0, "default": 1, "verbose": 2, "debug": 3}
+_CI_VARIABLES = ("CI", "GITHUB_ACTIONS", "TF_BUILD")
 
 
 def _verbosity() -> int:
@@ -107,6 +108,19 @@ def _log_findings(level: int, findings: list[dict]) -> None:
     log(findings_table(findings, width))
 
 
+def _under_ci() -> bool:
+    """A CI variable that is on: ``CI=false`` and ``CI=0`` are not CI."""
+    return any(os.environ.get(name, "").strip().lower() not in ("", "0", "false", "no") for name in _CI_VARIABLES)
+
+
+def _failure_severity(rule: str, service_export: bool) -> str:
+    """An export Fabric shaped that the checker can't read: a warning, an error under CI, never a pass.
+
+    A local notebook or a rules file that can't be read is its author's to fix, so it stays an error.
+    """
+    return "warning" if rule == "PARSE" and service_export and not _under_ci() else "error"
+
+
 def run_notebook(args: argparse.Namespace) -> int:
     """Run the notebook analyzer on ``args.artifact_path`` and return an exit code."""
     artifact = Path(args.artifact_path).resolve()
@@ -132,8 +146,9 @@ def run_notebook(args: argparse.Namespace) -> int:
         findings, test_results, failure = _analyze(artifact, rules_path)
     if failure is not None:
         rule, obj, message = failure
-        findings = [{"rule": rule, "severity": "error", "object": obj, "message": message}]
-        status, error_count, warning_count = "error", 1, 0
+        severity = _failure_severity(rule, getattr(args, "service_export", False))
+        findings = [{"rule": rule, "severity": severity, "object": obj, "message": message}]
+        status, error_count, warning_count = ("error", 1, 0) if severity == "error" else ("warning", 0, 1)
     else:
         status, message, error_count, warning_count = _outcome(findings, test_results)
     native_out.write_text(json.dumps(findings, indent=2), encoding="utf-8")
@@ -159,6 +174,8 @@ def main() -> int:
     parser.add_argument("--rules-path", default="", help="Notebook rules JSON (default: packaged notebook-rules.json)")
     parser.add_argument("--output-path", default="", help="Path to write the envelope JSON")
     parser.add_argument("--verbose", "--v", action="store_true", default=False, help="Enable verbose output")
+    parser.add_argument("--service-export", action="store_true", default=False,
+                        help="The notebook is a workspace export: unreadable is a warning, an error under CI")
     args = parser.parse_args()
     if args.verbose:
         os.environ["ANALYZER_VERBOSITY"] = "verbose"
