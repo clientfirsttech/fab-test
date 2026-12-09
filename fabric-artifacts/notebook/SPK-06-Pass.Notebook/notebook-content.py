@@ -8,13 +8,9 @@
 # META   }
 # META }
 
-# MARKDOWN ********************
-
-# MAGIC # Sales load
-
 # CELL ********************
 
-row_limit = 1000
+spark.table("sales").write.mode("overwrite").format("delta").saveAsTable("sales_copy")
 
 # METADATA ********************
 

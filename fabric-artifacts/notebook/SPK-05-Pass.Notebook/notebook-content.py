@@ -8,13 +8,9 @@
 # META   }
 # META }
 
-# MARKDOWN ********************
-
-# # Sales load
-
 # CELL ********************
 
-row_limit = 1000
+spark.conf.set("spark.sql.shuffle.partitions", "200")
 
 # METADATA ********************
 

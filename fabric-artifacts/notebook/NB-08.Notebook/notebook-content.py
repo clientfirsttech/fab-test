@@ -8,12 +8,10 @@
 # META   }
 # META }
 
-# MARKDOWN ********************
-
-
 # CELL ********************
 
-row_limit = 1000
+# MAGIC %%html
+# MAGIC <b>Sales load</b>
 
 # METADATA ********************
 
