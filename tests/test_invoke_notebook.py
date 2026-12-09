@@ -59,7 +59,7 @@ def test_given_a_rule_that_could_not_be_checked_should_skip_it_with_its_reason_n
     assert (rows["NB-02"]["status"], rows["NB-06"]["status"]) == ("pass", "pass")
     assert rows["SPK-01"]["status"] == "skip"
     assert rows["SPK-01"]["message"] == "No recognizable Spark usage was found; aliases may be missed."
-    assert rows["NB-04"]["message"] == "No Markdown cells were found."
+    assert rows["NB-01"]["message"] == "No %%configure cell was found."
 
 
 def test_given_an_error_finding_should_fail_and_locate_it_by_cell_and_file_line(tmp_path, capsys):
@@ -92,7 +92,7 @@ def test_given_a_sql_notebook_should_warn_that_it_was_not_analyzed_and_exit_0(tm
 
     assert code == 0
     assert envelope["status"] == "warning"
-    assert [(f["rule"], f["severity"]) for f in envelope["findings"]] == [("NB-03", "warning")]
+    assert [(f["rule"], f["severity"]) for f in envelope["findings"]] == [("NB-03", "info")]
     assert "::warning::" in capsys.readouterr().err
     unknown = _rows(envelope)["SPK-01"]
     assert (unknown["status"], unknown["message"]) == ("skip", "Unanalyzed or dynamic code may contain Spark usage.")

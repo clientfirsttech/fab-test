@@ -52,12 +52,12 @@ def _rules(notebook_path):
     return sorted((f.rule, f.cell, f.line) for f in analyze(load_notebook(notebook_path), load_catalog()).findings)
 
 
-@pytest.mark.parametrize("target", ["Dev.Workspace/NB-04.Notebook", "local/NB-04"], ids=["workspace", "local-name"])
+@pytest.mark.parametrize("target", ["Dev.Workspace/NB-06.Notebook", "local/NB-06"], ids=["workspace", "local-name"])
 def test_given_a_workspace_or_local_name_target_should_be_in_notebooks_scope(target):
     assert unsupported_scope_error("notebook", parse_target(target, default_type="Notebook")) is None
 
 
-@pytest.mark.parametrize("fixture", ["NB-05", "NB-07-Pass", "SPK-04"])
+@pytest.mark.parametrize("fixture", ["NB-10-Pass", "NB-07-Pass", "SPK-04"])
 def test_given_a_deployed_notebook_should_export_git_source_and_find_what_the_local_run_finds(tmp_path, fixture):
     rest = FakeRest(fixture)
     args = argparse.Namespace(quiet=True, output_format="text")
@@ -73,7 +73,7 @@ def test_given_a_deployed_notebook_should_export_git_source_and_find_what_the_lo
 def test_given_a_service_run_should_tell_the_analyzer_its_input_is_an_export(tmp_path, mode, marked):
     args = argparse.Namespace(mode=mode, analyzer="notebook", file_config={})
 
-    command = build_notebook_command(tmp_path / "NB-04.Notebook", args, tmp_path)
+    command = build_notebook_command(tmp_path / "NB-06.Notebook", args, tmp_path)
 
     assert ("--service-export" in command) is marked
 
@@ -119,7 +119,7 @@ def test_given_an_unreadable_rules_file_in_a_service_run_should_stay_an_error(tm
     rules = tmp_path / "notebook-rules.json"
     rules.write_text("not json", encoding="utf-8")
     output = tmp_path / "out" / "envelope.json"
-    args = argparse.Namespace(artifact_path=str(_FIXTURES / "NB-04.Notebook"), rules_path=str(rules),
+    args = argparse.Namespace(artifact_path=str(_FIXTURES / "NB-06.Notebook"), rules_path=str(rules),
                               output_path=str(output), service_export=True)
 
     assert run_notebook(args) == 1
@@ -145,11 +145,11 @@ def _fab_test(cwd, *argv):
 
 
 def test_given_a_typed_workspace_target_dry_run_should_list_it_without_signing_in(tmp_path):
-    run = _fab_test(tmp_path, "notebook", "Dev.Workspace/NB-04.Notebook", "--dry-run", "--no-telemetry")
+    run = _fab_test(tmp_path, "notebook", "Dev.Workspace/NB-06.Notebook", "--dry-run", "--no-telemetry")
 
     assert run.returncode == 0, run.stdout + run.stderr
     assert "mode=service workspace=Dev source=target" in run.stderr
-    assert "NB-04.Notebook" in run.stdout
+    assert "NB-06.Notebook" in run.stdout
 
 
 def test_given_the_help_should_offer_the_service_flags(tmp_path):

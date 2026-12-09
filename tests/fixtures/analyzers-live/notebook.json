@@ -7,24 +7,13 @@
      "NB-01",
      "error",
      "cell 2, line 1 (notebook-content.py:24)"
-    ],
-    [
-     "NB-03",
-     "warning",
-     "cell 2, line 1 (notebook-content.py:24)"
     ]
    ],
    "status": "failed"
   },
   "NB-01-Pass": {
-   "findings": [
-    [
-     "NB-03",
-     "warning",
-     "cell 1, line 1 (notebook-content.py:13)"
-    ]
-   ],
-   "status": "warning"
+   "findings": [],
+   "status": "passed"
   },
   "NB-02": {
    "findings": [
@@ -44,41 +33,13 @@
    "findings": [
     [
      "NB-03",
-     "warning",
+     "info",
      "cell 1, line 1 (notebook-content.py:13)"
     ]
    ],
    "status": "warning"
   },
   "NB-03-Pass": {
-   "findings": [],
-   "status": "passed"
-  },
-  "NB-04": {
-   "findings": [
-    [
-     "NB-04",
-     "warning",
-     "cell 1, line 1 (notebook-content.py:11)"
-    ]
-   ],
-   "status": "warning"
-  },
-  "NB-04-Pass": {
-   "findings": [],
-   "status": "passed"
-  },
-  "NB-05": {
-   "findings": [
-    [
-     "NB-05",
-     "warning",
-     "cell 1, line 1 (notebook-content.py:13)"
-    ]
-   ],
-   "status": "warning"
-  },
-  "NB-05-Pass": {
    "findings": [],
    "status": "passed"
   },
@@ -107,6 +68,53 @@
    "status": "warning"
   },
   "NB-07-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-08": {
+   "findings": [
+    [
+     "NB-03",
+     "info",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ],
+    [
+     "NB-08",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-08-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-09": {
+   "findings": [
+    [
+     "NB-09",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-09-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-10": {
+   "findings": [
+    [
+     "NB-10",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-10-Pass": {
    "findings": [],
    "status": "passed"
   },
@@ -163,6 +171,67 @@
    "status": "warning"
   },
   "SPK-04-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-05": {
+   "findings": [
+    [
+     "SPK-05",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-05-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-06": {
+   "findings": [
+    [
+     "SPK-06",
+     "info",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-06-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-07": {
+   "findings": [
+    [
+     "NB-03",
+     "info",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ],
+    [
+     "SPK-07",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-07-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-08": {
+   "findings": [
+    [
+     "SPK-08",
+     "info",
+     "cell 1, line 2 (notebook-content.py:14)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-08-Pass": {
    "findings": [],
    "status": "passed"
   },
@@ -182,24 +251,13 @@
      "NB-01",
      "error",
      "cell 2, line 1 (notebook-content.py:24)"
-    ],
-    [
-     "NB-03",
-     "warning",
-     "cell 2, line 1 (notebook-content.py:24)"
     ]
    ],
    "status": "failed"
   },
   "NB-01-Pass": {
-   "findings": [
-    [
-     "NB-03",
-     "warning",
-     "cell 1, line 1 (notebook-content.py:13)"
-    ]
-   ],
-   "status": "warning"
+   "findings": [],
+   "status": "passed"
   },
   "NB-02": {
    "findings": [
@@ -219,41 +277,13 @@
    "findings": [
     [
      "NB-03",
-     "warning",
+     "info",
      "cell 1, line 1 (notebook-content.py:13)"
     ]
    ],
    "status": "warning"
   },
   "NB-03-Pass": {
-   "findings": [],
-   "status": "passed"
-  },
-  "NB-04": {
-   "findings": [
-    [
-     "NB-04",
-     "warning",
-     "cell 1, line 1 (notebook-content.py:11)"
-    ]
-   ],
-   "status": "warning"
-  },
-  "NB-04-Pass": {
-   "findings": [],
-   "status": "passed"
-  },
-  "NB-05": {
-   "findings": [
-    [
-     "NB-05",
-     "warning",
-     "cell 1, line 1 (notebook-content.py:13)"
-    ]
-   ],
-   "status": "warning"
-  },
-  "NB-05-Pass": {
    "findings": [],
    "status": "passed"
   },
@@ -282,6 +312,53 @@
    "status": "warning"
   },
   "NB-07-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-08": {
+   "findings": [
+    [
+     "NB-03",
+     "info",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ],
+    [
+     "NB-08",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-08-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-09": {
+   "findings": [
+    [
+     "NB-09",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-09-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-10": {
+   "findings": [
+    [
+     "NB-10",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-10-Pass": {
    "findings": [],
    "status": "passed"
   },
@@ -338,6 +415,67 @@
    "status": "warning"
   },
   "SPK-04-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-05": {
+   "findings": [
+    [
+     "SPK-05",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-05-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-06": {
+   "findings": [
+    [
+     "SPK-06",
+     "info",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-06-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-07": {
+   "findings": [
+    [
+     "NB-03",
+     "info",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ],
+    [
+     "SPK-07",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-07-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-08": {
+   "findings": [
+    [
+     "SPK-08",
+     "info",
+     "cell 1, line 2 (notebook-content.py:14)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-08-Pass": {
    "findings": [],
    "status": "passed"
   },

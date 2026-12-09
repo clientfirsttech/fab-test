@@ -138,7 +138,7 @@ def test_given_a_parameters_cell_marker_should_start_a_code_cell_marked_as_param
 
 
 def test_given_a_markdown_cell_should_keep_its_commented_lines_as_written(tmp_path):
-    # NB-04/NB-05 read Markdown as Fabric stores it, `# MAGIC` included.
+    # The reader keeps Markdown as Fabric stores it, `# MAGIC` included; no rule rewrites it.
     text = f"# MARKDOWN {STARS}\n\n# MAGIC # Heading\n# text\n"
     cell = load_notebook(_write(tmp_path, "notebook-content.py", text))["cells"][0]
 

@@ -8,13 +8,11 @@
 # META   }
 # META }
 
-# MARKDOWN ********************
-
-# # Sales load
-
 # CELL ********************
 
-row_limit = 1000
+orders = spark.table("sales").count()
+logger = spark._jvm.org.apache.log4j.LogManager.getLogger("PySparkLogger")
+logger.info(f"orders: {orders}")
 
 # METADATA ********************
 

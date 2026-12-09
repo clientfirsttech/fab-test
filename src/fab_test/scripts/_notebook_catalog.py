@@ -2,7 +2,8 @@
 
 A catalog is ``{"rules": [...]}``. Each rule has a unique string ``id`` and may
 set ``severity`` (``error``, ``warning`` or ``info``), ``status`` (``active``,
-or ``planned`` to keep it out of a run) and ``disabled``. A catalog that breaks
+or ``planned`` to keep it out of a run), ``disabled``, and ``ruff`` (the codes of
+Ruff rules that make the same check, for reference only). A catalog that breaks
 any of these is refused with a message naming the rule and the problem.
 """
 
@@ -42,6 +43,9 @@ def load_catalog(path: Path | None = None) -> list[dict[str, Any]]:
             raise NotebookCatalogError(
                 f"rule {rule['id']} has severity {rule['severity']!r}; use 'error', 'warning' or 'info'"
             )
+        ruff = rule.get("ruff", [])
+        if not (isinstance(ruff, list) and all(isinstance(code, str) for code in ruff)):
+            raise NotebookCatalogError(f"rule {rule['id']} has ruff {ruff!r}; use a list of Ruff rule codes")
     return rules
 
 

@@ -48,12 +48,17 @@ def report_link_cell(link: Any) -> str:
 
 # Slug words shown in capitals or respelled when a guidance link's label is built from its URL.
 _LABEL_WORDS = {
-    **{word: word.upper() for word in ("api", "bi", "dax", "ds", "ide", "json", "oom", "pdf", "rdl", "rls", "sql",
-                                       "ssrs", "udf", "xml")},
-    **{word: word.capitalize() for word in ("builder", "fabric", "git", "power", "server", "services", "spark")},
+    **{word: word.upper() for word in ("akv", "api", "bi", "dax", "ds", "ide", "json", "oom", "pdf", "rdl", "rls",
+                                       "sql", "ssrs", "udf", "xml")},
+    **{word: word.capitalize() for word in ("azure", "builder", "fabric", "git", "power", "server", "services",
+                                            "spark")},
     "donts": "don'ts", "i": "I", "intellisense": "IntelliSense", "notebookutils": "NotebookUtils",
     "rscustomdaxfilter": "RSCustomDaxFilter",
 }
+_LABEL_PHRASES = {"report Builder": "Report Builder", "reporting Services": "Reporting Services",
+                  "key vault": "Key Vault", "built in": "built-in"}
+# Hosts whose links are labeled with the tool they document, so a reader knows the link leaves Learn.
+_LABEL_HOSTS = {"docs.astral.sh": "Ruff: "}
 
 
 def _guidance_label(url: str) -> str:
@@ -62,9 +67,12 @@ def _guidance_label(url: str) -> str:
     parts = urlsplit(url)
     slug = parts.fragment or parts.path.rstrip("/").rsplit("/", 1)[-1]
     text = " ".join(_LABEL_WORDS.get(word, word) for word in slug.lower().split("-") if word)
-    for phrase in ("report Builder", "reporting Services"):
-        text = text.replace(phrase, phrase.title())
-    return text[:1].upper() + text[1:] if text else url
+    for phrase, spelled in _LABEL_PHRASES.items():
+        text = text.replace(phrase, spelled)
+    if not text:
+        return url
+    tool = _LABEL_HOSTS.get(parts.hostname or "")
+    return tool + text if tool else text[:1].upper() + text[1:]
 
 
 def guidance_cell(urls: Any) -> str:

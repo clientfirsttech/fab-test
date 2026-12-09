@@ -561,7 +561,7 @@ _LINKED_RULE = {
     "source_urls": [_LEARN + "spark-best-practices-basics#udf-best-practices",
                     _LEARN + "notebookutils/notebookutils-variable-library"],
 }
-_UNLINKED_RULE = {"rule": "NB-04", "severity": "warning", "object": "", "status": "pass", "message": "clean"}
+_UNLINKED_RULE = {"rule": "NB-99", "severity": "warning", "object": "", "status": "pass", "message": "clean"}
 
 
 @pytest.mark.fab_test
@@ -598,6 +598,10 @@ def test_given_a_source_url_that_is_not_http_should_show_it_as_text_never_a_link
     ("https://learn.microsoft.com/en-us/sql/reporting-services/report-design/x?view=sql-server-ver16#best-practices",
      "Best practices"),
     ("https://learn.microsoft.com/en-us/security/benchmark/azure/mcsb-v2-devops-security#ds-4", "DS 4"),
+    (_LEARN + "spark-best-practices-security#accessing-azure-key-vault-akv-from-notebook",
+     "Accessing Azure Key Vault AKV from notebook"),
+    (_LEARN + "author-execute-notebook#built-in-magic-commands", "Built-in magic commands"),
+    ("https://docs.astral.sh/ruff/rules/suspicious-eval-usage/", "Ruff: suspicious eval usage"),
 ])
 def test_given_a_guidance_url_should_label_it_with_its_section_or_page_name(url, label):
     from fab_test.scripts._report_cells import guidance_cell

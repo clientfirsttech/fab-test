@@ -23,18 +23,19 @@ def _rules(document):
 def test_given_a_disable_list_and_a_severity_should_apply_both_and_leave_the_file_alone():
     before = CATALOG.read_text(encoding="utf-8")
 
-    rules = _rules(apply_overlay(CATALOG, {"disable": ["NB-04"], "severity": {"SPK-01": "error"}}))
+    rules = _rules(apply_overlay(CATALOG, {"disable": ["SPK-08"], "severity": {"SPK-01": "error"}}))
 
-    assert rules["NB-04"]["disabled"] is True and "disabled_reason" not in rules["NB-04"]
+    assert rules["SPK-08"]["disabled"] is True and "disabled_reason" not in rules["SPK-08"]
     assert rules["SPK-01"]["severity"] == "error"
     assert rules["NB-01"]["severity"] == "error" and not rules["NB-01"].get("disabled")
     assert CATALOG.read_text(encoding="utf-8") == before
 
 
 def test_given_disable_with_a_reason_should_record_it_trimmed():
-    rules = _rules(apply_overlay(CATALOG, {"disable": {"NB-05": "  rendered by our own tool "}}))
+    rules = _rules(apply_overlay(CATALOG, {"disable": {"SPK-06": "  the CSV is an export another system reads "}}))
 
-    assert (rules["NB-05"]["disabled"], rules["NB-05"]["disabled_reason"]) == (True, "rendered by our own tool")
+    assert (rules["SPK-06"]["disabled"], rules["SPK-06"]["disabled_reason"]) == (
+        True, "the CSV is an export another system reads")
 
 
 @pytest.mark.parametrize(

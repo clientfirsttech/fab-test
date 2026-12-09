@@ -44,16 +44,12 @@ def _coverage(facts: Facts) -> tuple[str, str]:
     return (APPLICABLE, "Executable code was checked for analysis limitations.") if facts.code_seen else _NO_CODE
 
 
-def _markdown(facts: Facts) -> tuple[str, str]:
-    if facts.markdown_seen:
-        return APPLICABLE, "Markdown cells were found."
-    return NOT_APPLICABLE, "No Markdown cells were found."
+def _magics(facts: Facts) -> tuple[str, str]:
+    return (APPLICABLE, "Every code cell's magics were checked.") if facts.code_seen else _NO_CODE
 
 
-def _git_markdown(facts: Facts) -> tuple[str, str]:
-    if facts.git_markdown:
-        return APPLICABLE, "Fabric Git-source Markdown cells were found."
-    return NOT_APPLICABLE, "No Fabric Git-source Markdown cells were found."
+def _languages(facts: Facts) -> tuple[str, str]:
+    return (APPLICABLE, "Every code cell's language was checked.") if facts.code_seen else _NO_CODE
 
 
 def _python(facts: Facts) -> tuple[str, str]:
@@ -76,14 +72,19 @@ _DECIDERS: dict[str, Callable[[Facts], tuple[str, str]]] = {
     "NB-01": _configure,
     "NB-02": _syntax,
     "NB-03": _coverage,
-    "NB-04": _markdown,
-    "NB-05": _git_markdown,
     "NB-06": _python,
     "NB-07": _python,
+    "NB-08": _magics,
+    "NB-09": _magics,
+    "NB-10": _python,
     "SPK-01": _spark,
     "SPK-02": _spark,
     "SPK-03": _spark,
     "SPK-04": _spark,
+    "SPK-05": _spark,
+    "SPK-06": _spark,
+    "SPK-07": _languages,
+    "SPK-08": _spark,
 }
 
 

@@ -1,7 +1,7 @@
 # Notebook Hygiene Epic
 
 **Status**: 🚧 IN PROGRESS — approved 2026-12-08. Execution: agent self-review per task, local commits every ~3 tasks, no push.
-**Goal**: `fab-test notebook` statically checks Fabric notebooks, locally and against a workspace, with the 11 rules in [plan/notebook-rule-set.md](../plan/notebook-rule-set.md).
+**Goal**: `fab-test notebook` statically checks Fabric notebooks, locally and against a workspace, with the 16 rules in [plan/notebook-rule-set.md](../plan/notebook-rule-set.md).
 
 ## Overview
 
@@ -89,6 +89,36 @@ Run the same checks on a deployed notebook via `--workspace` and `WS.Workspace/N
 - Given an export the checker can't read, should report a finding that is a warning locally and an error under CI, never a silent pass
 - Given the fixtures in `fab-test-working-area`, should prove local == service per item in `tests/test_analyzers_live.py`, against a recording, run by the live CI workflow
 - Given the live run passes, should flip the `notebook` flag default on
+
+---
+
+## Rule review against Fabric's Spark best practices
+
+**Progress (2026-12-09)**: done.
+- The catalog holds 16 rules. NB-03 is `info`; NB-08, NB-09, NB-10 and SPK-05 to SPK-08 are new; NB-04 and NB-05 are gone from the catalog, the repo and the workspace.
+- Every Learn URL and anchor was checked live, and the Ruff URLs return 200. The report labels Ruff links `Ruff: …`.
+- The Python checks split into `_notebook_ast.py` (helpers and cross-cell context), `_notebook_python_checks.py` (NB-06, NB-07, NB-10) and `_notebook_spark_checks.py`.
+- All 14 new fixtures are round-tripped through `fab-test-working-area`. Real exports confirm an R cell is `"language": "r"` with no magic line, and `%%html` lands in a Python cell behind `# MAGIC`.
+- `_KNOWN_EXTRA` swapped the two NB-01 entries for NB-08 and SPK-07, which can't avoid NB-03: their cells aren't Python.
+- The live recording holds 34 notebooks; local and service agree.
+- 23 hand mutations, all caught.
+
+Approved 2026-12-09 after a review of every rule against Fabric's Spark best practices series. Each rule must point to a real problem, match a stated best practice, cross-reference Ruff where Ruff has the same check, and link a page that explains it. Learn comes first. NB-06 links Ruff's rule docs, because no Learn page explains eval or exec. Never cite Databricks or Palantir. Every message says what was found, why it matters and the fix.
+
+**Requirements**:
+- Given NB-04 (empty Markdown) and NB-05 (MAGIC in Markdown), should be gone from the catalog, the checks, the fixtures and the workspace, since no best practice backs them
+- Given code fab-test can't read, should report NB-03 at `info`, never for a `%%configure` cell (NB-01 covers it), and never for an inline install line (NB-09 covers it)
+- Given NB-06, should link Ruff's S307 and S102 docs, and every rule that has a Ruff equivalent should name it in a `ruff` field
+- Given `gc.collect()` or a collect/toPandas after `agg`, `groupBy`, `limit`, `describe` or `summary`, should not report SPK-01
+- Given a bare `@udf` decorator or `spark.udf.register` with a lambda or plain function, should report SPK-03
+- Given `schema=`, a positional schema or a `samplingRatio` option, should not report SPK-04; given `spark.read.format("json").load(...)`, should report it
+- Given `sc.parallelize`/`textFile` or `sparkContext.<creator>`, should report SPK-02
+- Given any inline `variableLibrary.get()` in a condition or branch that isn't a plain assignment, or a property read of a `getLibrary` object in a loop, should report NB-07
+- Given a cell magic outside `%%pyspark`, `%%spark`, `%%csharp`, `%%sql`, `%%configure` (and `%%sparkr`, left to SPK-07), should report NB-08: Fabric pipelines support only those
+- Given `%pip install`, `%conda install` or `!pip install`, should report NB-09: off by default in pipeline runs, results vary run to run, `!pip` reaches the driver only
+- Given a string literal assigned or passed to a password-like name (Ruff S105/S106's pattern, minus names ending `_name`, `_url`, `_id` and similar), should report NB-10
+- Given AQE turned off (SPK-05), a CSV, JSON or text write (SPK-06, info), an R cell (SPK-07, once per notebook) or `print()` in a Spark notebook (SPK-08, info), should report each with the Spark best practices section behind it
+- Given each new rule, should have a failing and a `-Pass` fixture round-tripped through `fab-test-working-area` and recorded by the live test
 
 ---
 

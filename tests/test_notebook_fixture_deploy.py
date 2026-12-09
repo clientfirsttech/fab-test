@@ -105,13 +105,14 @@ def _exported(root: Path, name: str) -> Path:
 def test_given_a_new_fixture_should_create_it_and_commit_the_export_and_platform(tmp_path):
     fabric = FakeWorkspace()
 
-    assert _TOOL.round_trip(["NB-04-Pass"], tmp_path, _WS, fabric.call) == 0
+    assert _TOOL.round_trip(["NB-10-Pass"], tmp_path, _WS, fabric.call) == 0
 
-    assert fabric.created == ["NB-04-Pass"] and fabric.items["id-0"]["folder"] == "f-notebook"
-    platform = json.loads((tmp_path / "notebook" / "NB-04-Pass.Notebook" / ".platform").read_text())
-    assert _TOOL.cells_of(_exported(tmp_path, "NB-04-Pass")) == [
-        ("markdown", "# Sales load"), ("code", "row_limit = 1000")]
-    assert platform["metadata"]["displayName"] == "NB-04-Pass"
+    assert fabric.created == ["NB-10-Pass"] and fabric.items["id-0"]["folder"] == "f-notebook"
+    platform = json.loads((tmp_path / "notebook" / "NB-10-Pass.Notebook" / ".platform").read_text())
+    assert _TOOL.cells_of(_exported(tmp_path, "NB-10-Pass")) == [
+        ("markdown", "# Service principal"),
+        ("code", 'client_secret = notebookutils.credentials.getSecret("https://kv.vault.azure.net/", "sp")')]
+    assert platform["metadata"]["displayName"] == "NB-10-Pass"
 
 
 def test_given_an_existing_item_should_update_it_not_create_another(tmp_path):

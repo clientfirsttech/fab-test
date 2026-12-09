@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make the notebook rule fixtures by round-tripping them through a Fabric workspace.
 
-    python tools/deploy_notebook_fixtures.py --workspace fab-test-working-area NB-04 NB-04-Pass
+    python tools/deploy_notebook_fixtures.py --workspace fab-test-working-area NB-08 NB-08-Pass
     python tools/deploy_notebook_fixtures.py --workspace fab-test-working-area --all
 
 Each fixture's cells live in ``FIXTURES`` below, the only place a fixture is
@@ -79,16 +79,21 @@ FIXTURES: dict[str, list[Cell]] = {
     "NB-02-Pass": [code("def total(values):\n    return sum(values)")],
     "NB-03": [code("%%sql\nSELECT COUNT(*) AS orders FROM sales", "sparksql")],
     "NB-03-Pass": [code('orders = spark.table("sales").count()')],
-    "NB-04": [markdown(""), _ROW_LIMIT],
-    "NB-04-Pass": [markdown("# Sales load"), _ROW_LIMIT],
-    "NB-05": [markdown("MAGIC # Sales load"), _ROW_LIMIT],
-    "NB-05-Pass": [markdown("# Sales load"), _ROW_LIMIT],
     "NB-06": [code('expression = "1 + 1"\nresult = eval(expression)')],
     "NB-06-Pass": [code('expression = "2"\nresult = int(expression)')],
     "NB-07": [code('for name in ["sales", "finance"]:\n    library = notebookutils.variableLibrary.getLibrary(name)')],
     "NB-07-Pass": [
         code('library_name = "sales"', parameters=True),
         code("library = notebookutils.variableLibrary.getLibrary(library_name)"),
+    ],
+    "NB-08": [code("%%html\n<b>Sales load</b>")],
+    "NB-08-Pass": [code('orders = spark.table("sales").count()')],
+    "NB-09": [code("%pip install semantic-link-labs\nimport sempy_labs")],
+    "NB-09-Pass": [code("import sempy.fabric as fabric")],
+    "NB-10": [code('client_secret = "placeholder-not-a-real-secret"')],
+    "NB-10-Pass": [
+        markdown("# Service principal"),
+        code('client_secret = notebookutils.credentials.getSecret("https://kv.vault.azure.net/", "sp")'),
     ],
     "SPK-01": [code('rows = spark.table("sales").collect()')],
     "SPK-01-Pass": [code('preview = spark.table("sales").limit(100)')],
@@ -108,6 +113,18 @@ FIXTURES: dict[str, list[Cell]] = {
         "from pyspark.sql.types import StringType, StructField, StructType\n"
         'order_schema = StructType([StructField("id", StringType())])\n'
         'orders = spark.read.schema(order_schema).json("Files/raw/orders.json")'
+    )],
+    "SPK-05": [code('spark.conf.set("spark.sql.adaptive.enabled", "false")')],
+    "SPK-05-Pass": [code('spark.conf.set("spark.sql.shuffle.partitions", "200")')],
+    "SPK-06": [code('spark.table("sales").write.mode("overwrite").csv("Files/export/sales")')],
+    "SPK-06-Pass": [code('spark.table("sales").write.mode("overwrite").format("delta").saveAsTable("sales_copy")')],
+    "SPK-07": [code('head(sql("SELECT COUNT(*) AS orders FROM sales"))', "r")],
+    "SPK-07-Pass": [code('spark.sql("SELECT COUNT(*) AS orders FROM sales").show()')],
+    "SPK-08": [code('orders = spark.table("sales").count()\nprint(orders)')],
+    "SPK-08-Pass": [code(
+        'orders = spark.table("sales").count()\n'
+        'logger = spark._jvm.org.apache.log4j.LogManager.getLogger("PySparkLogger")\n'
+        'logger.info(f"orders: {orders}")'
     )],
 }
 
@@ -284,7 +301,7 @@ def _workspace_id(client: Any, name_or_id: str) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("names", nargs="*", help="fixtures to round-trip, e.g. NB-04 NB-04-Pass")
+    parser.add_argument("names", nargs="*", help="fixtures to round-trip, e.g. NB-08 NB-08-Pass")
     parser.add_argument("--all", action="store_true", help="every fixture in FIXTURES")
     parser.add_argument("--workspace", required=True, help="workspace name or GUID")
     parser.add_argument("--artifact-dir", type=Path, default=ARTIFACTS)

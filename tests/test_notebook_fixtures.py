@@ -1,7 +1,7 @@
 """Every fabric-artifacts ``<RULE-ID>.Notebook`` trips the rule it is named for (Notebook Hygiene epic).
 
-The folder name is the contract: ``NB-04.Notebook`` exists to trip NB-04, and
-``NB-04-Pass.Notebook`` is its nearest clean twin. Each one is Fabric's own
+The folder name is the contract: ``NB-06.Notebook`` exists to trip NB-06, and
+``NB-06-Pass.Notebook`` is its nearest clean twin. Each one is Fabric's own
 Git-source export, written by ``tools/deploy_notebook_fixtures.py`` from the cells
 in its ``FIXTURES`` table into ``fabric-artifacts/notebook/`` (the workspace's
 ``notebook`` folder), so these tests also hold the table and the committed files
@@ -45,10 +45,11 @@ _FOLDERS = sorted(
 _FAILING = [folder for folder in _FOLDERS if folder.stem in _RULE_IDS]
 _PASSING = [folder for folder in _FOLDERS if folder.stem.endswith("-Pass")]
 
-# Rules a fixture can't avoid beyond its own. Every %%configure cell is NB-03
-# (its contents aren't analyzed), so both NB-01 fixtures carry it. Shrink this;
-# never grow it.
-_KNOWN_EXTRA = {"NB-01": {"NB-03"}, "NB-01-Pass": {"NB-03"}}
+# Rules a fixture can't avoid beyond its own. A cell starting with %%html, or an
+# R cell, isn't Python, so fab-test notes it as unread (NB-03, info). %%configure
+# stopped being NB-03 on 2026-12-09, which took both NB-01 entries out. Shrink
+# this; never grow it.
+_KNOWN_EXTRA = {"NB-08": {"NB-03"}, "SPK-07": {"NB-03"}}
 
 
 def _fired(folder: Path) -> set[str]:

@@ -55,7 +55,7 @@ _FAB_TEST_YML_TEMPLATE = """\
 #     severity: {RULE_ID: warning}        # warning | error (PBIR Inspector has no "info" level)
 {rdl_overlay}
 #   notebook:
-#     disable: {NB-04: "empty Markdown cells are section breaks here"}   # or a list: [NB-04]
+#     disable: {SPK-06: "the CSV is an export another system reads"}   # or a list: [SPK-06]
 #     severity: {SPK-01: error}            # info | warning | error
 
 # Ship analyzer telemetry to a Fabric Eventhouse and/or a Fabric Lakehouse.
