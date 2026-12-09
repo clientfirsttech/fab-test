@@ -23,12 +23,14 @@ from ._desktop import (
 from ._feature_flags import is_enabled, not_enabled_message
 from ._report_html import resolve_report
 from ._results_stem import results_stem
-from ._rule_overlay import apply_overlay, apply_pbir_overlay, apply_rdl_overlay
+from ._rule_overlay import apply_notebook_overlay, apply_overlay, apply_pbir_overlay, apply_rdl_overlay
+from ._service_export import is_service_run
 from ._slicer_contract_run import apply_slicer_contract
 from .fab_test_registry import (
     _DEFAULT_A11Y_PATH,
     _DEFAULT_BPA_RULES,
     _DEFAULT_INSPECTOR_PATH,
+    _DEFAULT_NOTEBOOK_RULES,
     _DEFAULT_PBIR_RULES,
     _DEFAULT_RDL_RULES,
     _DEFAULT_TE_PATH,
@@ -493,6 +495,26 @@ def build_dependencies_command(
     return cmd
 
 
+def build_notebook_command(artifact: Path, args: argparse.Namespace, output_dir: Path) -> list[str]:
+    """Build fab-test's own notebook static-analysis command for ``artifact``.
+
+    Pure Python, so there is no tool to resolve. The rules file is the
+    catalog with fab-test.yml's ``rules.notebook`` applied, unless
+    ``--rules-path`` names one, which is used verbatim.
+    """
+    explicit = getattr(args, "notebook_rules_path", _DEFAULT_NOTEBOOK_RULES)
+    overlay = getattr(args, "file_config", {}).get("rules", {}).get("notebook", {})
+    rules_path = Path(explicit)
+    if explicit == _DEFAULT_NOTEBOOK_RULES and overlay:
+        resolved = apply_notebook_overlay(Path(_DEFAULT_NOTEBOOK_RULES), overlay)
+        rules_path = _write_resolved_rules(resolved, output_dir, "notebook")
+    output = output_dir / "notebook" / results_stem(artifact) / "envelope.json"
+    command = [sys.executable, "-m", _script_module("invoke_notebook"), "--artifact-path", str(artifact),
+               "--rules-path", str(rules_path), "--output-path", str(output)]
+    # An export Fabric shaped is reported, if unreadable, as a warning that is an error under CI.
+    return [*command, "--service-export"] if is_service_run("notebook", args) else command
+
+
 _COMMAND_BUILDERS: dict[str, Any] = {
     "bpa": build_bpa_command,
     "pbir": build_pbir_command,
@@ -503,6 +525,7 @@ _COMMAND_BUILDERS: dict[str, Any] = {
     "dependencies": build_dependencies_command,
     "rdl": build_rdl_command,
     "data_agent": build_data_agent_command,
+    "notebook": build_notebook_command,
 }
 
 

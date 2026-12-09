@@ -23,6 +23,7 @@ from ._fab_test_context import (
     RESULTS_ROOT,
 )
 from ._feature_flags import add_disabled_stubs, is_enabled
+from ._flagged_parsers import add_flagged_parsers
 from ._service_flags import add_service_flags, add_workspace_flag
 from ._skill_parser import add_skill_parser
 from ._slicer_contract_run import add_contract_flags
@@ -1067,9 +1068,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     for add_subparser in _SUBPARSER_BUILDERS:
         add_subparser(subs)
-    if is_enabled("data_agent"):
-        from ._data_agent_authoring import add_data_agent_parser
-        add_data_agent_parser(subs, _add_common_flags)
+    add_flagged_parsers(subs, _add_common_flags)
     stubs = add_disabled_stubs(subs)
 
     # Read back from the subparser table rather than maintained by hand, so

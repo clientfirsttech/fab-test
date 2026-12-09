@@ -231,6 +231,13 @@ fab-test a11y
 # and quotes the query or expression that broke the rule.
 fab-test rdl
 
+# Check Fabric notebooks (Git-source .Notebook folders or .ipynb) against Fabric's
+# Spark best practices -- pure Python, no external tool, always ready. Included in
+# `fab-test all` by default. Every rule, its Microsoft Learn links and what isn't
+# checked: docs/NOTEBOOK-RULES.md. Each finding names the cell and file line and
+# says why it matters. FAB_TEST_ENABLE_NOTEBOOK=0 turns the command off.
+fab-test notebook
+
 # Run pql-test DAX tests
 fab-test pql-test --env DEV
 
@@ -334,6 +341,8 @@ bpa warning e=0 w=25 fab-test-results/bpa/Report with Bookmarks - Broken Visuals
 bpa warning e=0 w=103 fab-test-results/bpa/SampleModel-PQLAssert/envelope.json
 $ fab-test rdl -q
 rdl failed e=3 w=3 fab-test-results/rdl/QRY-02/envelope.json
+$ fab-test notebook -q
+notebook warning e=0 w=1 fab-test-results/notebook/Sales load/envelope.json
 ```
 
 One line per artifact: `<analyzer> <status> e=<errors> w=<warnings> <where>`, where `<where>` is the envelope with the findings. Exit codes and every file under `fab-test-results/` are unchanged, and a failure still says why: a missing credential, a timeout, or a crash prints its message above the lines.
@@ -595,13 +604,13 @@ Not every analyzer accepts every form. Run `fab-test list` for the Scopes column
 
 ### Testing what's deployed
 
-`bpa`, `pbir`, `a11y`, and `rdl` can test what is deployed in a workspace instead of what is on disk. They export each item's definition read-only, analyze it like a local folder, and delete the export afterwards. `pql-test` connects to the deployed model directly and downloads nothing.
+`bpa`, `pbir`, `a11y`, `rdl`, and `notebook` can test what is deployed in a workspace instead of what is on disk. They export each item's definition read-only, analyze it like a local folder, and delete the export afterwards. `pql-test` connects to the deployed model directly and downloads nothing.
 
 ```bash
 fab-test bpa "Sales Dev.Workspace/Sales.SemanticModel"   # one deployed model
 fab-test bpa "Sales Dev.Workspace/Sales"                 # untyped: resolved as the analyzer's own type
 fab-test pbir --workspace "Sales Dev"                    # every deployed report; local folders are ignored
-fab-test all --workspace "Sales Dev"                     # bpa, pbir, pql-test and rdl over deployed items
+fab-test all --workspace "Sales Dev"                     # bpa, pbir, pql-test, rdl and notebook over deployed items
 ```
 
 The target decides the mode, and every run says which it chose on its first line: `mode=service workspace=Sales Dev source=target`. `workspace:` in `fab-test.yml` and `FABRIC_WORKSPACE_ID` only supply a default; they never turn a bare `fab-test bpa` into a service run.

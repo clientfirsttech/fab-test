@@ -37,6 +37,7 @@ on:
       - "src/fab_test/scripts/_pbip_discovery.py"
       - "src/fab_test/scripts/_pql_identity.py"
       - "src/fab_test/scripts/_pql_test_status.py"
+      - "src/fab_test/scripts/_report_cells.py"
       - "src/fab_test/scripts/_report_html.py"
       - "src/fab_test/scripts/_results_stem.py"
       - "src/fab_test/scripts/_run_manifest.py"

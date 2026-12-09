@@ -130,17 +130,19 @@ def merged_file_config(
     return {**pyproject_config, **yaml_config}, warnings
 
 
-_RULE_OVERLAY_ANALYZERS = ("bpa", "pbir", "rdl")
+_RULE_OVERLAY_ANALYZERS = ("bpa", "pbir", "rdl", "notebook")
 _RULE_OVERLAY_KEYS: dict[str, type] = {"disable": list, "severity": dict, "extend": str}
 # Per-rule parameter overrides exist only for fab-test's own RDL catalog; BPA
 # and PBIR thresholds live inside upstream rule expressions.
 _RDL_OVERLAY_KEYS: dict[str, Any] = {**_RULE_OVERLAY_KEYS, "disable": (list, dict), "settings": dict}
+# fab-test's notebook checks are built in (no extend) and take no thresholds (no settings).
+_NOTEBOOK_OVERLAY_KEYS: dict[str, Any] = {"disable": (list, dict), "severity": dict}
 
 
 def _validate_rule_overlay(analyzer: str, overlay: Any) -> None:
     """Validate one `rules.<analyzer>` overlay's keys, types, and item shapes."""
     path = f"rules.{analyzer}"
-    allowed = _RDL_OVERLAY_KEYS if analyzer == "rdl" else _RULE_OVERLAY_KEYS
+    allowed = {"rdl": _RDL_OVERLAY_KEYS, "notebook": _NOTEBOOK_OVERLAY_KEYS}.get(analyzer, _RULE_OVERLAY_KEYS)
     if not isinstance(overlay, dict):
         raise ConfigError(f"config key '{path}' must be of type dict, got {type(overlay).__name__}")
     for key, value in overlay.items():

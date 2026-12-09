@@ -105,6 +105,7 @@ fab-test bpa --dry-run
 fab-test pbir --dry-run
 fab-test a11y --dry-run
 fab-test rdl --dry-run
+fab-test notebook --dry-run
 fab-test pql-test --dry-run
 ```
 
@@ -115,6 +116,7 @@ fab-test bpa --tabular-editor-path "/path/to/TabularEditor.exe"
 fab-test pbir --inspector-path "/path/to/PBIRInspectorCLI"
 fab-test a11y                            # requires Node.js >= 18 + npm the first time (built from source, then cached)
 fab-test rdl                             # active rules for paginated (.rdl) reports -- no external tool; --verbose lists each finding
+fab-test notebook                        # Fabric notebooks against Spark best practices -- no external tool; rules: docs/NOTEBOOK-RULES.md
 fab-test pql-test --env DEV
 ```
 
@@ -208,6 +210,7 @@ fab-test pql-test SampleModel-PQLAssert --env DEV
 ```bash
 fab-test bpa -q
 fab-test rdl -q
+fab-test notebook -q
 fab-test local -q
 ```
 
@@ -519,6 +522,24 @@ This is the case where uploading `run.json` alone still tells you what to fix. I
 ```
 
 To tune which rules gate the build, add a `rules.rdl` overlay in the committed `fab-test.yml` (`disable`, with an optional reason; `severity`; or `rules.rdl.settings` for a threshold such as `{QRY-07: {max_lines: 80}}`, validated before the run starts — see [Rule Overlays](../.github/skills/fab-test/references/configuration.md#rule-overlays)) rather than a CLI flag; there's no `--fail-on`-style flag here, since `rdl`'s severities are already the rule set's own High/Medium/Low, not a single runtime threshold.
+
+### Pipeline snippet: notebook static analysis (no runtime)
+
+`notebook` needs no external tool or runtime either: it reads each notebook's Git-source file (or `.ipynb`) in pure Python. An `error` finding fails the build and is annotated `::error::`; a `warning` or `info` finding is annotated `::warning::` and doesn't fail it. Each annotation names the cell and file line and says why the finding matters; the rules and their Microsoft Learn links are in [docs/NOTEBOOK-RULES.md](NOTEBOOK-RULES.md).
+
+```yaml
+- name: Run notebook static analysis
+  run: fab-test notebook --format json --artifact-dir fabric-artifacts
+
+- name: Upload run manifest
+  uses: actions/upload-artifact@v4
+  if: always()
+  with:
+    name: fab-test-notebook-manifest
+    path: fab-test-results/run.json
+```
+
+To check what's deployed instead, run `fab-test notebook --workspace "Dev"` with the service-principal secrets from [service-mode.yml](examples/github-actions/service-mode.yml). An export fab-test can't read is a warning locally and an error under CI, never a pass. To change which rules gate the build, add a `rules.notebook` overlay to the committed `fab-test.yml`: `disable` (with an optional reason) or `severity`, checked before the run starts. A mistake there exits `2`.
 
 ### Pipeline snippet: pbir-a11y accessibility checks (needs Node)
 

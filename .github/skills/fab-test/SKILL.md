@@ -30,6 +30,7 @@ Discovery matches on folder suffix (`*.SemanticModel`, `*.Report`), never on con
 | `fab-test playwright` | Do my Power BI reports render without visual-load errors? (requires service-principal credentials) |
 | `pytest -m rdl` | Is the rdl rule engine correct? (always green, no external tool — pure Python) |
 | `fab-test rdl` | Do my paginated (`.rdl`) reports pass the active performance/correctness/accessibility rules? (no external tool required) |
+| `fab-test notebook` | Do my Fabric notebooks follow Fabric's Spark best practices? (no external tool required; rules in `docs/NOTEBOOK-RULES.md`) |
 
 ## Installation
 
@@ -98,8 +99,8 @@ ServiceMode {
   }
   first stderr line: "mode=service workspace=<name> source=<target|flag|env|config|default>"   // silent under -q and --format json
   envelope: carries mode and source
-  analyzers: bpa | pbir | a11y | rdl export the definition read-only; pql-test connects over XMLA and exports nothing
-  all --workspace: runs fab_test_all from analyzers.json (bpa, pbir, pql-test, rdl) -- not playwright; use playwright --workspace for renders
+  analyzers: bpa | pbir | a11y | rdl | notebook export the definition read-only; pql-test connects over XMLA and exports nothing
+  all --workspace: runs fab_test_all from analyzers.json (bpa, pbir, pql-test, rdl, notebook) -- not playwright; use playwright --workspace for renders
 }
 
 Constraints {
@@ -170,6 +171,7 @@ Every analyzer run writes one `fab-test-results/run.json`: read it instead of gl
  fab-test pbir contract lint — Check contracts before a run: they read as the run reads them, are valid ODCS, and name what the model has
  fab-test a11y             — pbir-a11y accessibility checks (Report artifacts) — opt-in, not run by `fab-test all`
  fab-test rdl              — RDL static analysis: the active rules for paginated reports (.rdl files) — no external tool
+ fab-test notebook         — Notebook static analysis against Fabric's Spark best practices — no external tool [FAB_TEST_ENABLE_NOTEBOOK=0 turns it off]
  fab-test pql-test         — pql-test DAX/PQL test runner (SemanticModel artifacts) [alias: pql_test]
  fab-test playwright       — Playwright visual/error validation (Report artifacts)
  fab-test dependencies     — Discover reports that depend on a deployed semantic model
@@ -201,7 +203,7 @@ use the original underscore names regardless of which spelling you invoke.
 | [references/credentials.md](references/credentials.md) | You need to know how `fab-test` resolves an identity, or what `auth status`/`auth login` do |
 | [references/reports.md](references/reports.md) | You're generating or debugging the HTML `--report` output, the per-run index, or its search/sort/filter behavior |
 | [references/configuration.md](references/configuration.md) | You're touching `fab-test.yml`, precedence, telemetry, rule overlays, or metadata-file resolution |
-| [references/flags.md](references/flags.md) | You need the full global flag table or a specific subcommand's flags (`bpa`, `pbir`, `a11y`, `rdl`, `pql-test`, `playwright`, `dependencies`, `all`, `local`, `skill`) |
+| [references/flags.md](references/flags.md) | You need the full global flag table or a specific subcommand's flags (`bpa`, `pbir`, `a11y`, `rdl`, `notebook` (rule IDs, exit codes), `pql-test`, `playwright`, `dependencies`, `all`, `local`, `skill`) |
 | [references/slicer-contracts.md](references/slicer-contracts.md) | A user wants a report's slicer defaults checked (fixed or calendar-driven), you're building a contract with `fab-test pbir contract init` or checking one with `contract lint`, or a finding's rule starts with `CONTRACT.` |
 | [references/operations.md](references/operations.md) | You need `--dry-run`/verbosity behavior, the on-disk result layout, tool-resolution order, pre-flight checks, or installing this skill for an agent |
 | [references/source-files.md](references/source-files.md) | You're navigating or modifying the `fab-test` implementation itself |

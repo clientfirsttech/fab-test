@@ -35,6 +35,9 @@ import math
 from pathlib import Path
 from typing import Any
 
+from ._notebook_catalog import NotebookCatalogError
+from ._notebook_catalog import apply_overlay as _apply_notebook_catalog_overlay
+
 _SEVERITY_LABELS: dict[str, int] = {"info": 1, "warning": 2, "error": 3}
 
 
@@ -263,12 +266,23 @@ def apply_rdl_overlay(upstream_path: Path, overlay: dict[str, Any]) -> dict[str,
 
 
 
-_APPLY = {"bpa": apply_overlay, "pbir": apply_pbir_overlay, "rdl": apply_rdl_overlay}
+def apply_notebook_overlay(upstream_path: Path, overlay: dict[str, Any]) -> dict[str, Any]:
+    """Apply ``rules.notebook`` to the notebook catalog (``_notebook_catalog.apply_overlay``),
+    reporting a bad rule ID, severity or reason as a RuleOverlayError like every section."""
+    try:
+        return _apply_notebook_catalog_overlay(upstream_path, overlay)
+    except NotebookCatalogError as exc:
+        raise RuleOverlayError(str(exc)) from exc
+
+
+_APPLY = {
+    "bpa": apply_overlay, "pbir": apply_pbir_overlay, "rdl": apply_rdl_overlay, "notebook": apply_notebook_overlay
+}
 
 
 def validate_rule_overlays(rules: dict[str, Any], rule_files: dict[str, Path]) -> None:
     """Apply each configured overlay once to its packaged file (``rule_files``,
-    keyed bpa/pbir/rdl) so a bad rule ID, label, setting or extend file stops
+    keyed bpa/pbir/rdl/notebook) so a bad rule ID, label, setting or extend file stops
     the run before anything starts, not mid-run. Section and key names are
     already checked by ``_config.validate_config``. Raises RuleOverlayError.
     """

@@ -17,6 +17,7 @@ import os
 # Registry key -> default. Off until the epic that owns it releases.
 _FEATURES: dict[str, bool] = {
     "data_agent": True,  # on 2026-11-21 after a live run; FAB_TEST_ENABLE_DATA_AGENT=0 turns it off
+    "notebook": True,  # on 2026-12-08 after a live run; FAB_TEST_ENABLE_NOTEBOOK=0 turns it off
     "sqldb_test": False,
 }
 
@@ -25,6 +26,7 @@ _FEATURES: dict[str, bool] = {
 # rather than "unknown analyzer" or a "did you mean" for some other command.
 FEATURE_SPELLINGS: dict[str, tuple[str, ...]] = {
     "data_agent": ("data-agent", "agent", "data_agent"),
+    "notebook": ("notebook",),
     "sqldb_test": ("sqldb-test", "sqldb_test"),
 }
 

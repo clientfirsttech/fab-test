@@ -149,7 +149,7 @@ Telemetry never changes a run's exit code, never writes to stdout under `--forma
 
 ## Rule Overlays
 
-Tune one Best Practice Analyzer, PBIR Inspector, or `rdl` rule without forking the packaged rules file:
+Tune one Best Practice Analyzer, PBIR Inspector, `rdl` or `notebook` rule without forking the packaged rules file:
 
 ```yaml
 rules:
@@ -165,9 +165,14 @@ rules:
     severity: {QRY-07: info}                     # info | warning | error
     settings:
       QRY-07: {max_lines: 80}                    # thresholds; see docs/RDL-RULES.md for each range
+  notebook:
+    disable: {SPK-06: "the CSV is an export another system reads"}   # or a list: [SPK-06]
+    severity: {SPK-01: error}                    # info | warning | error
 ```
 
-An overlay naming a rule ID that doesn't exist upstream exits `2` listing every unmatched ID. When any overlay is configured, the resolved ruleset is written to `<output_dir>/{bpa,pbir,rdl}/_resolved-rules.json` and passed to the tool; the envelope's `rules_file` field always names whichever rules file was actually used, so a finding is traceable back to the resolved ruleset it came from. Passing `--bpa-rules-path`/`--rules-path` explicitly bypasses the overlay entirely — that file is used verbatim; for `rdl` the equivalent explicit override is `--rdl-rules-path` specifically, not `--rules-path` — `rdl` needed its own flag name because `fab-test all` already dedicates `--rules-path` to `pbir` (the same reason `bpa` has its own `--bpa-rules-path`).
+An overlay naming a rule ID that doesn't exist upstream exits `2` listing every unmatched ID. When any overlay is configured, the resolved ruleset is written to `<output_dir>/{bpa,pbir,rdl,notebook}/_resolved-rules.json` and passed to the tool; the envelope's `rules_file` field always names whichever rules file was actually used, so a finding is traceable back to the resolved ruleset it came from. Passing `--bpa-rules-path`/`--rules-path` explicitly bypasses the overlay entirely — that file is used verbatim; for `rdl` the equivalent explicit override is `--rdl-rules-path` specifically, not `--rules-path` — `rdl` needed its own flag name because `fab-test all` already dedicates `--rules-path` to `pbir` (the same reason `bpa` has its own `--bpa-rules-path`).
+
+`rules.notebook` takes `disable` (a list, or a map of rule ID to a one-line reason shown in the rule's `skip` row) and `severity`, and nothing else: its checks are built in and have no thresholds. An unknown rule ID or severity exits `2` before any notebook is read. `fab-test notebook --rules-path FILE` uses that file verbatim, without the overlay. `fab-test init` writes the block commented out; the rules are in `docs/NOTEBOOK-RULES.md`.
 
 `rdl` differs from `bpa`/`pbir` in three ways. `rules.rdl.settings` overrides a threshold the catalog declares (QRY-07 `max_lines`, PRM-03 `max_parameters`, SUB-02 `max_subreports`, DS-04 `min_similarity`, ACC-06 `min_contrast`/`min_contrast_large`); only a finite number of the declared type inside the declared range is accepted, never a string, boolean, list or NaN, and nothing is coerced or evaluated. `disable` may map a rule ID to a reason (one printable line, at most 200 characters), which the rule's `skip` row reports as `disabled: <reason>`. `extend` is refused, since every RDL check is built in. Any overlay error (an unknown section, key, rule or setting, or a bad value) stops the run before analysis with one line and exit `2`. `fab-test init` writes the `rdl` block from the catalog with every setting commented out at its default, and `fab-test config --show` lists each overlay delta with its origin.
 
@@ -184,7 +189,7 @@ The full schema ships with the package at `schemas/fab-test.schema.json` (draft 
 
 ## Metadata files and where they come from
 
-Five files drive the CLI. Each resolves through the same three layers, first match wins:
+Seven files drive the CLI. Each resolves through the same three layers, first match wins:
 
 | Layer | Path | Create it? |
 |-------|------|------------|
@@ -197,6 +202,7 @@ Five files drive the CLI. Each resolves through the same three layers, first mat
 | `rules/BPARules.json` | Yes |
 | `rules/pbi-inspector-custom-rules.json` | Yes |
 | `rules/rdl-rules.json` | Yes |
+| `rules/notebook-rules.json` | Yes |
 | `analyzers.json` | Yes |
 | `artifact-map.json` | Yes |
 | `environments.yml` | **No** |

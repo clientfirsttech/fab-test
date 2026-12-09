@@ -15,7 +15,7 @@ from pathlib import Path
 
 from ._artifact_types import load_artifact_map
 from ._feature_flags import disabled_analyzers, is_enabled
-from ._metadata import ANALYZERS, BPA_RULES, PBIR_RULES, RDL_RULES, default_repo_root, metadata_path
+from ._metadata import ANALYZERS, BPA_RULES, NOTEBOOK_RULES, PBIR_RULES, RDL_RULES, default_repo_root, metadata_path
 from ._pbip_discovery import discover_pbip_projects
 from ._results_stem import register_stems
 from ._scan import find_artifact_dirs, find_files_by_suffix
@@ -48,8 +48,10 @@ _DEFAULT_INSPECTOR_PATH = str(REPO_ROOT / "PBIR-Inspector" / "PBIRInspectorCLI")
 _DEFAULT_A11Y_PATH = str(REPO_ROOT / "pbir-a11y" / "dist" / "cli.js")
 _DEFAULT_PBIR_RULES = str(metadata_path(PBIR_RULES, REPO_ROOT))
 _DEFAULT_RDL_RULES = str(metadata_path(RDL_RULES, REPO_ROOT))
+_DEFAULT_NOTEBOOK_RULES = str(metadata_path(NOTEBOOK_RULES, REPO_ROOT))
 PACKAGED_RULE_FILES = {
-    "bpa": Path(_DEFAULT_BPA_RULES), "pbir": Path(_DEFAULT_PBIR_RULES), "rdl": Path(_DEFAULT_RDL_RULES)
+    "bpa": Path(_DEFAULT_BPA_RULES), "pbir": Path(_DEFAULT_PBIR_RULES), "rdl": Path(_DEFAULT_RDL_RULES),
+    "notebook": Path(_DEFAULT_NOTEBOOK_RULES),
 }
 
 ANALYZERS_JSON = metadata_path(ANALYZERS, REPO_ROOT)
@@ -65,6 +67,7 @@ ANALYZER_REGISTRY: dict[str, tuple[str, str]] = {
     "dependencies": ("", "Report dependency discovery"),
     "rdl": ("*.rdl", "RDL (paginated report) static analysis"),
     "data_agent": ("*.DataAgent", "Deployed Data Agent tests (promptfoo)"),
+    "notebook": ("*.Notebook", "Fabric notebook static analysis"),
 }
 
 # Analyzers kept out of the advertised surface: absent from `--help`,
@@ -90,7 +93,7 @@ def visible_analyzers() -> tuple[str, ...]:
 # Only pql_test truly *binds* to a running instance, which is why the
 # running-instance preflight keys off _DESKTOP_CAPABLE_ANALYZERS instead.
 #
-# bpa, pbir, a11y and rdl accept `workspace` too (Service Targeting epic):
+# bpa, pbir, a11y, rdl and notebook accept `workspace` too (Service Targeting epic):
 # a deployed item is exported read-only through Fabric getDefinition into
 # the on-disk shape they already read (see `_service_export`). Deploying
 # remains fabric-cicd-deployment's job; only test-input export is in scope.
@@ -104,6 +107,7 @@ ANALYZER_SCOPES: dict[str, frozenset[str]] = {
     "playwright": frozenset({"path", "workspace"}),
     "dependencies": frozenset({"path", "workspace"}),
     "data_agent": frozenset({"path", "workspace"}),
+    "notebook": frozenset({"path", "desktop", "workspace"}),
 }
 
 _SCOPE_HINTS = {

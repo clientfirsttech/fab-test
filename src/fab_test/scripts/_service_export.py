@@ -1,8 +1,8 @@
 """Export deployed items as the on-disk shape the analyzers already read.
 
-Service Targeting epic: `bpa`, `pbir`, `a11y` and `rdl` (and `pql-test`
-under `all --workspace`) never learn about the service. A deployed
-semantic model, report or paginated report is materialized through Fabric
+Service Targeting epic: `bpa`, `pbir`, `a11y`, `rdl` and `notebook` (and
+`pql-test` under `all --workspace`) never learn about the service. A deployed
+semantic model, report, paginated report or notebook is materialized through Fabric
 `getDefinition` into a folder or `.rdl` file, and the existing invoke path
 runs on that -- a facade, not a fork.
 
@@ -44,11 +44,14 @@ SERVICE_ITEM_TYPES: dict[str, str] = {
     "a11y": "Report",
     "rdl": "PaginatedReport",
     "pql_test": "SemanticModel",
+    "notebook": "Notebook",
 }
 
 # A report is exported in its stored format: Fabric will not convert a
 # PBIR-Legacy report to PBIR, so asking for PBIR fails the whole operation.
-_DEFINITION_FORMATS = {"SemanticModel": "TMDL"}
+# A notebook asks for Git source by name (Fabric's default today) so the export
+# is always the notebook-content.<ext> a local .Notebook folder holds.
+_DEFINITION_FORMATS = {"SemanticModel": "TMDL", "Notebook": "fabricGitSource"}
 _LEGACY_REASON = "stored as PBIR-Legacy, which the analyzers cannot read; convert to PBIR to test"
 ENUMERATION_LIMIT = 50
 _GUID = re.compile(r"^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$")
