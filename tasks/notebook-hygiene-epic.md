@@ -126,6 +126,18 @@ Approved 2026-12-09 after a review of every rule against Fabric's Spark best pra
 
 Document all three callers per vision.md's Definition of Done.
 
+**Progress (2026-12-09)**: done.
+- **Rule reference:** `docs/NOTEBOOK-RULES.md` is generated from the catalog (`tools/generate_notebook_rules_doc.py`). It covers every rule with its Ruff overlap and links, how to read a finding, the `rules.notebook` overlay, what isn't checked, the retired NB-04/NB-05, and the fixtures.
+- **README:** the command, `-q` output and service mode.
+- **QUICK-VALIDATION.md:** a pipeline snippet with its `::error::`/`::warning::` annotations.
+- **Skill:**
+  - the router;
+  - a `NotebookLint` SudoLang block with every rule ID, input, finding shape and exit path in `references/flags.md`;
+  - the overlay in `configuration.md`, the results layout in `operations.md`, scopes in `targeting-and-discovery.md`, and modules in `source-files.md`.
+- **Packaging:** the packaged skill copy is identical. The version stays `1.10.0b7`, which the skill already names: this ships in that beta.
+- **Tests:** 13 in `tests/test_notebook_documentation.py`.
+- **Fixes along the way:** configuration.md's metadata table said "Five files" with six listed; it now says seven, with `notebook-rules.json` added.
+
 **Requirements**:
 - Given a human, should find usage and the rule reference (including what isn't checked) in README and `docs/`
 - Given a pipeline, should copy a workflow snippet that runs `fab-test notebook` and annotates findings

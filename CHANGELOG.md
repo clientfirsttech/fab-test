@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-09
+
+- ✨ - Notebook Static Analysis - `fab-test notebook` checks Fabric notebooks against Fabric's Spark best practices. It reads a `.Notebook` folder's Git-source file (`.py`, `.sql`, `.scala` or `.r`), a bare `notebook-content.*` file, or an `.ipynb`. It's pure Python and needs no external tool. There are 16 rules:
+  - structure and pipelines: `%%configure` first, cells that parse, cell magics a pipeline can run, no inline `%pip install`;
+  - security: no `eval`/`exec`, no plain-text secrets;
+  - variable libraries: values looked up once;
+  - Spark: driver-heavy `collect`/`toPandas`, RDDs, Python UDFs, schema-less JSON/XML reads, AQE turned off, CSV/JSON/text writes, SparkR, and `print()` instead of log4j.
+
+  Each finding names the cell and the file line, and its message says what was found, why it matters and the fix. Each links the Microsoft Learn section behind it, in the envelope's `source_urls` and in the report's *Learn more* column. NB-06 links Ruff's docs, because Learn has no page on `eval` or `exec`. `docs/NOTEBOOK-RULES.md` lists every rule, the Ruff rule it overlaps, and what isn't checked. An `error` finding exits 1. A `warning` or `info` finding is annotated and exits 0.
+
+  `--workspace` and `WS.Workspace/NAME` export each deployed notebook as `fabricGitSource` and check it the same way. An export fab-test can't read is a warning locally and an error under CI. `notebook` is in `fab-test all` by default. A `rules.notebook` overlay in `fab-test.yml` disables a rule (with an optional reason) or changes its severity. `FAB_TEST_ENABLE_NOTEBOOK=0` turns the command off until release.
+
 ## 2026-12-08
 
 - 🔄 - A11y Report Parity - `fab-test a11y --report` was the only report still showing the findings-only table: no Status column, no All/Errors/Warnings/Passed filter, no search or sort, no run time, and "No findings." on a clean run. Its envelope now carries `test_results`, one row per issue plus a `pass` row for each pbir-a11y category with no issues, and `started_at`. **Changed (envelope):** an a11y finding's `rule` is now its category (`altText`, `contrast`, ...) instead of pbir-a11y's per-instance id (`7dd92b68db890cebe277-alt-missing`), which moves to `issue_id`; the message ends with pbir-a11y's fix instead of starting with `[category]`; `why` is a new key; and an untitled visual's `object` and `visual` read `tableEx 7dd92b68db890cebe277` instead of the bare id. Telemetry and CI annotations that group a11y findings by rule now group by category. `pbir`'s page also gains its run time (`started_at` was dropped). Every report's title now names the command (`fab-test a11y`, `bpa`, `pbir`, `pql-test`, `pql-lint`, `data-agent`) instead of the envelope's analyzer field (`fab-test pbir_a11y`); the envelope field itself is unchanged. `aidd-analyzer-contract` now requires `test_results` and `started_at`, and `tests/test_analyzer_contract_parity.py` fails a wrapper that wires neither (`pql-lint` and `dependencies` are recorded gaps).

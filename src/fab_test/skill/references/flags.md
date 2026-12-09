@@ -173,6 +173,42 @@ A `.rdl` file is discovered the same way a folder artifact is — by suffix, rec
 
 `LAY-03` and `SUB-01` both name "a Subreport nested in a Tablix" — the same check produces one finding tagged `"LAY-03/SUB-01"` rather than two separate findings for the same gap; both catalog rows in `test_results` show that one finding.
 
+### notebook
+
+Static analysis for Fabric notebooks against Fabric's Spark best practices. Pure Python, **no external tool, no install step**: `doctor` always reports it ready. Rules, their Microsoft Learn links, the Ruff rule each overlaps, and what isn't checked: `docs/NOTEBOOK-RULES.md`. `FAB_TEST_ENABLE_NOTEBOOK=0` turns the command off until release.
+
+```
+NotebookLint {
+  input: a *.Notebook folder (notebook-content.py | .sql | .scala | .r), a bare notebook-content.* file, or an .ipynb
+  service: WS.Workspace/NAME or --workspace => each deployed notebook exported as fabricGitSource, checked like a local folder
+  rules: NB-01 NB-02 NB-03 NB-06 NB-07 NB-08 NB-09 NB-10 SPK-01 SPK-02 SPK-03 SPK-04 SPK-05 SPK-06 SPK-07 SPK-08  // NB-04, NB-05 retired 2026-12-09
+  SPK-* except SPK-07 => only when a cell imports pyspark or names spark/sc (a heuristic)
+  finding: {rule, severity, object: "cell 2, line 1 (notebook-content.py:9)", message: "<what> -- <why>; <fix>", source_urls}
+  test_results: one row per catalog rule => pass | skip (with its reason: not applicable, couldn't be checked, or disabled) | the finding's severity
+  (an error finding) => exit 1, ::error::
+  (only warning or info findings) => exit 0, status warning, ::warning::
+  (a local notebook or the rules file can't be read) => one PARSE or RULES error finding, exit 1
+  (an export can't be read) => PARSE warning locally, error under CI; never a pass
+  (a rules.notebook overlay names an unknown rule ID or severity) => exit 2 before any notebook is read
+}
+```
+
+| Flag | Default |
+|------|---------|
+| `--rules-path PATH` | resolved via the metadata layers (`.fab-test/metadata/rules/notebook-rules.json` > `.github/metadata/...` > packaged) |
+| `--workspace`, `--keep-export`, `--all`, `--interactive` | see [Service-mode flags](#service-mode-flags-bpa-pbir-a11y-rdl-notebook-all) |
+
+```bash
+fab-test notebook                          # every discovered *.Notebook folder
+fab-test notebook Sales                    # one notebook by name
+fab-test notebook -q                       # notebook warning e=0 w=1 <envelope>
+fab-test notebook -v                       # adds a Rule/Severity/Where/Message findings table
+fab-test notebook "Dev.Workspace/Sales"    # one deployed notebook
+fab-test notebook --workspace Dev --format json
+```
+
+Tune a rule with a `rules.notebook` overlay in `fab-test.yml` (`disable`, optionally with a reason, and `severity`; nothing else): see [Rule Overlays](configuration.md#rule-overlays). Under `fab-test all` the notebook catalog resolves through the metadata layers; `all` has no notebook rules-path flag.
+
 ### pql-test
 
 | Flag | Env var | Description |
@@ -722,7 +758,7 @@ Current default list:
 
 ```json
 {
-  "fab_test_all": ["bpa", "pbir", "pql_test", "rdl"]
+  "fab_test_all": ["bpa", "pbir", "pql_test", "rdl", "notebook"]
 }
 ```
 
@@ -766,7 +802,7 @@ NAME:                  {"version", "name", "source_path", "content"}  (+ "refere
 --install/--uninstall: {"version", "dry_run", "files": [{"harness", "path", "action"}]}
 ```
 
-## Service-mode flags (`bpa`, `pbir`, `a11y`, `rdl`, `all`)
+## Service-mode flags (`bpa`, `pbir`, `a11y`, `rdl`, `notebook`, `all`)
 
 | Flag | Meaning |
 |------|---------|
