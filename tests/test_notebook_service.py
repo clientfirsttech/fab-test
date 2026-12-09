@@ -127,6 +127,8 @@ def test_given_an_unreadable_rules_file_in_a_service_run_should_stay_an_error(tm
 
 
 def test_given_ci_set_to_false_should_not_count_as_ci(tmp_path, monkeypatch):
+    for name in _CI_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("CI", "false")
     output = tmp_path / "out" / "envelope.json"
     args = argparse.Namespace(artifact_path=str(_unreadable(tmp_path)), rules_path="", output_path=str(output),

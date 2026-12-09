@@ -148,3 +148,5 @@ Document all three callers per vision.md's Definition of Done.
 ## Quality gates
 
 Whole-repo `ruff check .`, the complexity and module-budget ratchets with ruff installed, the full suite with `--cov-fail-under=80` in CI's two halves, and the environment-dependent tests under `GITHUB_ACTIONS=true CI=true`.
+
+**Progress (2026-12-09)**: done. `ruff check .` (0.16.10) clean; `test_quality_ratchets.py` 42 passed, none skipped. First half (`-n auto -m "not playwright" --cov`) 4,574 passed, 24 skipped; Playwright half (serial, `--cov-append --cov-fail-under=80`) 223 passed, total coverage 90.18%. Under `GITHUB_ACTIONS=true CI=true` one real leak: `test_given_ci_set_to_false_should_not_count_as_ci` cleared only `CI`, so on a GitHub runner `GITHUB_ACTIONS` still made it count as CI; it now clears all three CI variables first. `test_real_promptfoo_validates_the_same_effective_config` failed once under load and passed alone and on the re-run (Data Agent, untouched here). Re-run: 4,574 passed, 0 failed.
