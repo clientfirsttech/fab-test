@@ -24,11 +24,6 @@
      "Page 1"
     ],
     [
-     "tabOrder",
-     "warning",
-     "Page 1"
-    ],
-    [
      "visualTitles",
      "warning",
      "Page 1 / card d0e0f896e76232615d32"
@@ -74,16 +69,6 @@
      "Page 2"
     ],
     [
-     "tabOrder",
-     "warning",
-     "Page 1"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Page 2"
-    ],
-    [
      "visualTitles",
      "warning",
      "Page 2 / card 481eef1a13d264ebe5de"
@@ -122,16 +107,6 @@
      "pageTitles",
      "warning",
      "Page 2"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Page 1"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Page 2"
     ]
    ],
    "status": "failed"
@@ -155,11 +130,6 @@
     ],
     [
      "clutter",
-     "warning",
-     "Page 1"
-    ],
-    [
-     "tabOrder",
      "warning",
      "Page 1"
     ],
@@ -222,16 +192,6 @@
      "pageTitles",
      "warning",
      "Page C"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Page A"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Page B"
     ],
     [
      "visualTitles",
@@ -322,41 +282,6 @@
      "tabOrder",
      "error",
      "Empty and All"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Date Between"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Date Picker"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Date Relative"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Empty and All"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Input Slicer"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Page 2"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Standard Slicers"
     ]
    ],
    "status": "failed"
@@ -404,11 +329,6 @@
      "Page 4"
     ],
     [
-     "tabOrder",
-     "warning",
-     "Page 1"
-    ],
-    [
      "targetSize",
      "warning",
      "Page 1 / Divider Line"
@@ -442,11 +362,6 @@
      "altText",
      "error",
      "Page 1 / textFilter25A4896A83E0487089E2B90C9AE57C8A ae854917b1805e46dc69"
-    ],
-    [
-     "altText",
-     "error",
-     "Page 1 / visualGroup 7a1f92c4d8b344e0a112"
     ],
     [
      "altText",
@@ -487,11 +402,6 @@
      "altText",
      "error",
      "Page 1 / card 52c8fb32b166701a40c0"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Page 1"
     ],
     [
      "visualTitles",
@@ -526,11 +436,6 @@
      "Page 1"
     ],
     [
-     "tabOrder",
-     "warning",
-     "Page 1"
-    ],
-    [
      "visualTitles",
      "warning",
      "Page 1 / card d0e0f896e76232615d32"
@@ -576,16 +481,6 @@
      "Page 2"
     ],
     [
-     "tabOrder",
-     "warning",
-     "Page 1"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Page 2"
-    ],
-    [
      "visualTitles",
      "warning",
      "Page 2 / card 481eef1a13d264ebe5de"
@@ -624,16 +519,6 @@
      "pageTitles",
      "warning",
      "Page 2"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Page 1"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Page 2"
     ]
    ],
    "status": "failed"
@@ -657,11 +542,6 @@
     ],
     [
      "clutter",
-     "warning",
-     "Page 1"
-    ],
-    [
-     "tabOrder",
      "warning",
      "Page 1"
     ],
@@ -724,16 +604,6 @@
      "pageTitles",
      "warning",
      "Page C"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Page A"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Page B"
     ],
     [
      "visualTitles",
@@ -824,41 +694,6 @@
      "tabOrder",
      "error",
      "Empty and All"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Date Between"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Date Picker"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Date Relative"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Empty and All"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Input Slicer"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Page 2"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Standard Slicers"
     ]
    ],
    "status": "failed"
@@ -906,11 +741,6 @@
      "Page 4"
     ],
     [
-     "tabOrder",
-     "warning",
-     "Page 1"
-    ],
-    [
      "targetSize",
      "warning",
      "Page 1 / Divider Line"
@@ -944,11 +774,6 @@
      "altText",
      "error",
      "Page 1 / textFilter25A4896A83E0487089E2B90C9AE57C8A ae854917b1805e46dc69"
-    ],
-    [
-     "altText",
-     "error",
-     "Page 1 / visualGroup 7a1f92c4d8b344e0a112"
     ],
     [
      "altText",
@@ -989,11 +814,6 @@
      "altText",
      "error",
      "Page 1 / card 52c8fb32b166701a40c0"
-    ],
-    [
-     "tabOrder",
-     "warning",
-     "Page 1"
     ],
     [
      "visualTitles",

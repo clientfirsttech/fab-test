@@ -31,7 +31,7 @@ steps:
   - task: NodeTool@0
     inputs:
       versionSpec: "22.x"
-  - script: pip install "cft-fab-test==1.10.0b7"
+  - script: pip install "cft-fab-test==1.10.0b9"
     displayName: Install fab-test
   # Offline: pairing, ids, credentials, promptfoo validate. No secrets needed.
   - script: fab-test data-agent tests lint --format json

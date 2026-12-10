@@ -10,7 +10,7 @@ import pytest
 from fab_test.scripts import _clouds
 from fab_test.scripts._clouds import CloudError, fabric_api_root, resolve_cloud
 
-# Microsoft Learn, 2026-12-06 (see tasks/cloud-endpoints-epic.md for the pages).
+# Microsoft Learn, 2026-12-06 (see tasks/archive/2026-12-10-cloud-endpoints-epic.md for the pages).
 EXPECTED = {
     "public": ("https://login.microsoftonline.com", "https://api.powerbi.com", "https://app.powerbi.com",
                "https://api.fabric.microsoft.com", "https://analysis.windows.net/powerbi/api"),
