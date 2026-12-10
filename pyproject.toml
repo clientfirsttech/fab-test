@@ -43,7 +43,7 @@ classifiers = [
 ]
 dependencies = [
     "tabulate",
-    "pql-test==0.3.0",
+    "pql-test==0.4.0",
     "playwright",
     "pyyaml",
     "azure-identity",

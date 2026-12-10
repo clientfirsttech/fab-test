@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: pip install "cft-fab-test==1.10.0b7"
+      - run: pip install "cft-fab-test==1.10.0b8"
       # Offline: pairing, ids, credentials, promptfoo validate. No secrets needed.
       - name: Lint Data Agent suites
         run: fab-test data-agent tests lint --format json
