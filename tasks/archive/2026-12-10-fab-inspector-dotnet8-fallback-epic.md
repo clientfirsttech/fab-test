@@ -1,6 +1,8 @@
 # fab-inspector .NET 8 Fallback Epic
 
-**Status**: ✅ IMPLEMENTED 2026-11-19, 5/5 tasks; decisions 4-7 provisional, awaiting review.
+**Status**: ✅ COMPLETE (implemented 2026-11-19, 5/5 tasks; confirmed done by the user 2026-12-10)
+
+**Archived 2026-12-10** at the user's request. No open items.
 **Goal**: on a machine with the .NET 8 runtime but not .NET 10, `fab-test pbir` runs fab-inspector `3.4.0` (the last release that runs on .NET 8) instead of failing, and says so every run, until the fallback is removed.
 
 ## Overview

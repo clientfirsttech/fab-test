@@ -1,6 +1,8 @@
 # A11y Report Parity Epic
 
-**Status**: ✅ IMPLEMENTED (2026-12-08), awaiting review
+**Status**: ✅ COMPLETE (implemented 2026-12-08; confirmed complete by the user 2026-12-10)
+
+**Archived 2026-12-10** at the user's request. No open items.
 **Goal**: `fab-test a11y --report` reads like every other analyzer's report, and the contract stops the next analyzer from drifting the same way.
 
 ## Overview
