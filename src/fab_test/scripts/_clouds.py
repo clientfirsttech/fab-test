@@ -2,7 +2,7 @@
 
 Every host and token audience fab-test sends a request or a credential to is
 written here and nowhere else (``tests/test_clouds.py`` greps ``src/`` for
-strays). Values come from Microsoft Learn (see ``tasks/cloud-endpoints-epic.md``
+strays). Values come from Microsoft Learn (see ``tasks/archive/2026-12-10-cloud-endpoints-epic.md``
 for the pages); ``verified`` says whether a live tenant of that cloud has
 confirmed them, so a documentation-only row is never presented as proven.
 
