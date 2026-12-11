@@ -1,6 +1,8 @@
 # Skill Command Parity Epic
 
 **Status**: ✅ IMPLEMENTED (2026-12-03) on `docs/cli-command-review` (#93), awaiting one check: a real VS Code Copilot session listing the skill installed by `--install agents`. Ships in `1.10.0b6` (unpublished, so no further bump). Decisions approved 2026-12-03 for all three CLIs (pql-test's twin epic lists them); pql-test goes first. The conventions' D1 (no install-everything flag), D2 (two harnesses: `claude` and `agents`) and D3 (skills named after the product; `fab-test` already is) apply.
+
+**Archived 2026-12-10** at the user's request. Open items in the status above were not verified at archive time.
 **Goal**: `fab-test skill` matches the shared `skill` contract, so it works like `pql-test skill` and `pql-lint skill`.
 
 ## Overview

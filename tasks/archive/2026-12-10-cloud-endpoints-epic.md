@@ -1,6 +1,8 @@
 # Cloud Endpoints Epic
 
 **Status**: ✅ IMPLEMENTED 2026-12-06 on `fix/cloud-endpoints` (from `origin/dev`), not yet merged. AIDD review done: 2 blocking and 4 should-fix findings fixed (below). Only `public` is confirmed on a live tenant.
+
+**Archived 2026-12-10** at the user's request. Open items in the status above were not verified at archive time.
 **Goal**: every fab-test call to Power BI, Fabric or Entra goes to the host and audience of the cloud the run names (commercial, GCC, GCC High, DoD, China), from one table, and a cloud fab-test can't name a host for stops the run with exit 2 instead of sending a token somewhere else.
 
 ## Overview

@@ -1,6 +1,8 @@
 # Playwright Execution Configuration Epic
 
 **Status**: IMPLEMENTED (all 7 tasks verified locally through the installed CLI; not archived: live GitHub Actions and Azure DevOps runs are unverified, and the remote run was only exercised with a local Chromium also installed)
+
+**Archived 2026-12-10** at the user's request. Open items in the status above were not verified at archive time.
 **Goal**: Run fab-test's generated Python report tests locally or on Azure-hosted browsers through an optional execution configuration.
 
 ## Overview
