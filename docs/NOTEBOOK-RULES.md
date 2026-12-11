@@ -9,36 +9,46 @@ tool. With `--workspace`, or a `WS.Workspace/NAME` target, it exports each deplo
 notebook read-only and checks the export the same way.
 
 Fabric's [Spark best practices](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-overview)
-come first wherever they cover a rule. Ruff has no PySpark rules, so the Ruff
-column only names a Ruff rule that makes the same check. No Microsoft Learn page
-explains `eval` or `exec`, so NB-06 links Ruff's rule docs instead. Each rule's
-links ship in the JSON envelope as `source_urls`, on every finding and every
-`test_results` row, and show in the HTML report's *Learn more* column.
+come first wherever they cover a rule. Each rule's links ship in the JSON envelope
+as `source_urls`, on every finding and every `test_results` row, and show in the
+HTML report's *Learn more* column.
 
-`error` fails the run (exit 1); `warning` and `info` don't. In CI an error is
-annotated `::error::`, and a warning or info finding `::warning::`. `NB-` rules
-are about the notebook and its Python. `SPK-` rules are about Spark: every one
-except SPK-07 applies only when a cell imports `pyspark` or names `spark` or
-`sc`. That is a heuristic, not a type check.
+## How to read the table
 
-| Rule | Name | Severity | Ruff | Sources |
-|------|------|----------|------|---------|
-| NB-01 | %%configure is the first executable cell | error |  | MS Learn: Fabric Spark best practices, notebook session configuration; Spark session configuration magic command<br>[MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-development-monitoring#notebook-session-configuration) · [MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/author-execute-notebook#spark-session-configuration-magic-command) |
-| NB-02 | Python cells parse | error | invalid-syntax | MS Learn: Troubleshoot Spark application code errors<br>[MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/troubleshoot-spark-code-runtime-errors#application-code-errors) |
-| NB-03 | Code fab-test can't read | info |  | MS Learn: Magic commands in a notebook; Use multiple languages<br>[MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/author-execute-notebook#magic-commands-in-a-notebook) · [MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/author-execute-notebook#use-multiple-languages) |
-| NB-06 | No eval or exec | warning | S307, S102 | Ruff: S307 suspicious-eval-usage; S102 exec-builtin<br>[Ruff docs](https://docs.astral.sh/ruff/rules/suspicious-eval-usage/) · [Ruff docs](https://docs.astral.sh/ruff/rules/exec-builtin/) |
-| NB-07 | Look variable-library values up once | warning |  | MS Learn: Fabric Spark best practices, CI/CD flow; NotebookUtils variable library utilities<br>[MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-development-monitoring#cicd-flow) · [MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/notebookutils/notebookutils-variable-library) |
-| NB-08 | Only cell magics a pipeline can run | warning |  | MS Learn: Built-in magic commands<br>[MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/author-execute-notebook#built-in-magic-commands) |
-| NB-09 | No inline library installs | warning |  | MS Learn: Python inline installation; Running notebooks via API or pipeline with inline %pip installs<br>[MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/library-management#python-inline-installation) · [MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/notebook-limitation#running-notebooks-via-api-or-pipeline-with-inline-pip-installs) |
-| NB-10 | No secrets in plain text | warning | S105, S106 | MS Learn: Fabric Spark security, accessing Azure Key Vault from a notebook<br>[MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-security#accessing-azure-key-vault-akv-from-notebook) |
-| SPK-01 | Avoid driver-heavy actions | warning |  | MS Learn: Fabric Spark best practices, out of memory errors<br>[MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-basics#out-of-memory-oom-errors) |
-| SPK-02 | Prefer DataFrames to RDDs | warning |  | MS Learn: Fabric Spark best practices, general dos and don'ts<br>[MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-basics#general-dos-and-donts) |
-| SPK-03 | Prefer built-in functions to Python UDFs | warning |  | MS Learn: Fabric Spark best practices, UDF best practices<br>[MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-basics#udf-best-practices) |
-| SPK-04 | Give JSON and XML reads a schema | warning |  | MS Learn: Fabric Spark best practices, general dos and don'ts<br>[MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-basics#general-dos-and-donts) |
-| SPK-05 | Keep adaptive query execution on | warning |  | MS Learn: Fabric Spark best practices, general dos and don'ts<br>[MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-basics#general-dos-and-donts) |
-| SPK-06 | Write Delta, not CSV, JSON or text | info |  | MS Learn: Fabric Spark best practices, general dos and don'ts<br>[MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-basics#general-dos-and-donts) |
-| SPK-07 | Migrate SparkR | warning |  | MS Learn: Fabric Spark best practices, development best practices<br>[MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-development-monitoring#development-best-practices) |
-| SPK-08 | Log with log4j, not print() | info | T201 | MS Learn: Fabric Spark best practices, error logging<br>[MS Learn](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-basics#error-logging) |
+- **Rule IDs have gaps.** NB-04 and NB-05 were retired (see
+  [Retired rules](#retired-rules)). IDs are never reused or renumbered.
+- **Severity.** `error` fails the run (exit 1); `warning` and `info` don't. In CI
+  an error is annotated `::error::`, and a warning or info finding `::warning::`.
+- **NB-03 is a notice, not a best practice.** It says fab-test couldn't read some
+  code (SQL, Scala or R cells, magics), so no other rule has checked it.
+- **Rule groups.** `NB-` rules are about the notebook and its Python. `SPK-` rules
+  are about Spark. Every `SPK-` rule except SPK-07 applies only when a cell imports
+  `pyspark` or names `spark` or `sc`. That is a heuristic, not a type check. A
+  notebook that doesn't match gets `skip` rows for those rules, never `pass`.
+- **Ruff equivalent.** fab-test never runs Ruff and doesn't need it installed.
+  The column names the Ruff rule that flags the same thing, if one does. Ruff has
+  no PySpark rules.
+- **Sources.** The Microsoft Learn sections behind the rule. No Learn page covers
+  `eval` or `exec`, so NB-06 links Ruff's rule docs instead.
+
+| Rule | Name | Severity | Ruff equivalent | Sources |
+|------|------|----------|-----------------|---------|
+| NB-01 | %%configure is the first executable cell | error |  | MS Learn: [Fabric Spark best practices, notebook session configuration](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-development-monitoring#notebook-session-configuration) · [Spark session configuration magic command](https://learn.microsoft.com/en-us/fabric/data-engineering/author-execute-notebook#spark-session-configuration-magic-command) |
+| NB-02 | Python cells parse | error | invalid-syntax | MS Learn: [Troubleshoot Spark application code errors](https://learn.microsoft.com/en-us/fabric/data-engineering/troubleshoot-spark-code-runtime-errors#application-code-errors) |
+| NB-03 | Code fab-test can't read | info |  | MS Learn: [Magic commands in a notebook](https://learn.microsoft.com/en-us/fabric/data-engineering/author-execute-notebook#magic-commands-in-a-notebook) · [Use multiple languages](https://learn.microsoft.com/en-us/fabric/data-engineering/author-execute-notebook#use-multiple-languages) |
+| NB-06 | No eval or exec | warning | S307, S102 | Ruff: [S307 suspicious-eval-usage](https://docs.astral.sh/ruff/rules/suspicious-eval-usage/) · [S102 exec-builtin](https://docs.astral.sh/ruff/rules/exec-builtin/) |
+| NB-07 | Look variable-library values up once | warning |  | MS Learn: [Fabric Spark best practices, CI/CD flow](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-development-monitoring#cicd-flow) · [NotebookUtils variable library utilities](https://learn.microsoft.com/en-us/fabric/data-engineering/notebookutils/notebookutils-variable-library) |
+| NB-08 | Only cell magics a pipeline can run | warning |  | MS Learn: [Built-in magic commands](https://learn.microsoft.com/en-us/fabric/data-engineering/author-execute-notebook#built-in-magic-commands) |
+| NB-09 | No inline library installs | warning |  | MS Learn: [Python inline installation](https://learn.microsoft.com/en-us/fabric/data-engineering/library-management#python-inline-installation) · [Running notebooks via API or pipeline with inline %pip installs](https://learn.microsoft.com/en-us/fabric/data-engineering/notebook-limitation#running-notebooks-via-api-or-pipeline-with-inline-pip-installs) |
+| NB-10 | No secrets in plain text | warning | S105, S106 | MS Learn: [Fabric Spark security, accessing Azure Key Vault from a notebook](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-security#accessing-azure-key-vault-akv-from-notebook) |
+| SPK-01 | Avoid driver-heavy actions | warning |  | MS Learn: [Fabric Spark best practices, out of memory errors](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-basics#out-of-memory-oom-errors) |
+| SPK-02 | Prefer DataFrames to RDDs | warning |  | MS Learn: [Fabric Spark best practices, general dos and don'ts](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-basics#general-dos-and-donts) |
+| SPK-03 | Prefer built-in functions to Python UDFs | warning |  | MS Learn: [Fabric Spark best practices, UDF best practices](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-basics#udf-best-practices) |
+| SPK-04 | Give JSON and XML reads a schema | warning |  | MS Learn: [Fabric Spark best practices, general dos and don'ts](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-basics#general-dos-and-donts) |
+| SPK-05 | Keep adaptive query execution on | warning |  | MS Learn: [Fabric Spark best practices, general dos and don'ts](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-basics#general-dos-and-donts) |
+| SPK-06 | Write Delta, not CSV, JSON or text | info |  | MS Learn: [Fabric Spark best practices, general dos and don'ts](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-basics#general-dos-and-donts) |
+| SPK-07 | Migrate SparkR | warning |  | MS Learn: [Fabric Spark best practices, development best practices](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-development-monitoring#development-best-practices) |
+| SPK-08 | Log with log4j, not print() | info | T201 | MS Learn: [Fabric Spark best practices, error logging](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-basics#error-logging) |
 
 ## Reading a finding
 
@@ -68,18 +78,22 @@ rules:
     severity: {SPK-01: error}            # info | warning | error
 ```
 
-- `disable` turns a rule off. If you give a reason, it shows in that rule's
-  `skip` row as `disabled: <reason>`. A reason is one line of at most 200
-  printable characters.
+- `disable` turns a rule off. Give it either a list of rule IDs or a map of rule
+  ID to reason; the two forms do the same thing, and only the map records why. A
+  reason shows in that rule's `skip` row as `disabled: <reason>`. A reason is one
+  line of at most 200 printable characters.
 - `severity` changes whether a rule fails the run.
 - No other key is accepted. The checks are built in (so there's no `extend`),
   and no rule has a threshold (so there's no `settings`).
 
 A mistake in the overlay, such as an unknown rule ID or severity, stops the run
 before any notebook is read, with exit 2. `--rules-path FILE` points one run at
-another catalog file, used as it is: the overlay isn't applied to it.
+another catalog file, used as it is. **The `rules.notebook` overlay is not
+applied to it**, so `disable` and `severity` have no effect on that run.
 
 ## What isn't checked
+
+Limits of the checker:
 
 - **Code that isn't Python.** fab-test reads Python only. SQL, Scala and R
   cells, cell magics, and shell or line magics are noted as NB-03 (`info`), so a
@@ -88,12 +102,16 @@ another catalog file, used as it is: the overlay isn't applied to it.
   rules that depend on it report `unknown` (a `skip` row) rather than `pass`.
 - **Python code quality.** Ruff over the cells isn't run. The Ruff column only
   marks the overlap with Ruff's rules.
+- **Spark through an alias.** Spark rules look for the names `spark` and `sc` and
+  a `pyspark` import. A session bound to another name isn't recognized, so its
+  `SPK-` rules `skip`.
+
+Beyond static analysis:
+
 - **Runtime behavior.** A clean run doesn't show that a notebook works, is
   secure, or performs. Runtime version, native execution, partition sizing,
   high concurrency, out-of-memory events and skew need run-time evidence, not
   static analysis.
-- **Spark through an alias.** Spark rules look for the names `spark` and `sc` and
-  a `pyspark` import. A session bound to another name isn't recognized.
 
 ## Retired rules
 

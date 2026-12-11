@@ -28,20 +28,30 @@ tool. With `--workspace`, or a `WS.Workspace/NAME` target, it exports each deplo
 notebook read-only and checks the export the same way.
 
 Fabric's [Spark best practices](https://learn.microsoft.com/en-us/fabric/data-engineering/spark-best-practices-overview)
-come first wherever they cover a rule. Ruff has no PySpark rules, so the Ruff
-column only names a Ruff rule that makes the same check. No Microsoft Learn page
-explains `eval` or `exec`, so NB-06 links Ruff's rule docs instead. Each rule's
-links ship in the JSON envelope as `source_urls`, on every finding and every
-`test_results` row, and show in the HTML report's *Learn more* column.
+come first wherever they cover a rule. Each rule's links ship in the JSON envelope
+as `source_urls`, on every finding and every `test_results` row, and show in the
+HTML report's *Learn more* column.
 
-`error` fails the run (exit 1); `warning` and `info` don't. In CI an error is
-annotated `::error::`, and a warning or info finding `::warning::`. `NB-` rules
-are about the notebook and its Python. `SPK-` rules are about Spark: every one
-except SPK-07 applies only when a cell imports `pyspark` or names `spark` or
-`sc`. That is a heuristic, not a type check.
+## How to read the table
 
-| Rule | Name | Severity | Ruff | Sources |
-|------|------|----------|------|---------|
+- **Rule IDs have gaps.** NB-04 and NB-05 were retired (see
+  [Retired rules](#retired-rules)). IDs are never reused or renumbered.
+- **Severity.** `error` fails the run (exit 1); `warning` and `info` don't. In CI
+  an error is annotated `::error::`, and a warning or info finding `::warning::`.
+- **NB-03 is a notice, not a best practice.** It says fab-test couldn't read some
+  code (SQL, Scala or R cells, magics), so no other rule has checked it.
+- **Rule groups.** `NB-` rules are about the notebook and its Python. `SPK-` rules
+  are about Spark. Every `SPK-` rule except SPK-07 applies only when a cell imports
+  `pyspark` or names `spark` or `sc`. That is a heuristic, not a type check. A
+  notebook that doesn't match gets `skip` rows for those rules, never `pass`.
+- **Ruff equivalent.** fab-test never runs Ruff and doesn't need it installed.
+  The column names the Ruff rule that flags the same thing, if one does. Ruff has
+  no PySpark rules.
+- **Sources.** The Microsoft Learn sections behind the rule. No Learn page covers
+  `eval` or `exec`, so NB-06 links Ruff's rule docs instead.
+
+| Rule | Name | Severity | Ruff equivalent | Sources |
+|------|------|----------|-----------------|---------|
 """
 
 _FOOTER = """
@@ -73,18 +83,22 @@ rules:
     severity: {SPK-01: error}            # info | warning | error
 ```
 
-- `disable` turns a rule off. If you give a reason, it shows in that rule's
-  `skip` row as `disabled: <reason>`. A reason is one line of at most 200
-  printable characters.
+- `disable` turns a rule off. Give it either a list of rule IDs or a map of rule
+  ID to reason; the two forms do the same thing, and only the map records why. A
+  reason shows in that rule's `skip` row as `disabled: <reason>`. A reason is one
+  line of at most 200 printable characters.
 - `severity` changes whether a rule fails the run.
 - No other key is accepted. The checks are built in (so there's no `extend`),
   and no rule has a threshold (so there's no `settings`).
 
 A mistake in the overlay, such as an unknown rule ID or severity, stops the run
 before any notebook is read, with exit 2. `--rules-path FILE` points one run at
-another catalog file, used as it is: the overlay isn't applied to it.
+another catalog file, used as it is. **The `rules.notebook` overlay is not
+applied to it**, so `disable` and `severity` have no effect on that run.
 
 ## What isn't checked
+
+Limits of the checker:
 
 - **Code that isn't Python.** fab-test reads Python only. SQL, Scala and R
   cells, cell magics, and shell or line magics are noted as NB-03 (`info`), so a
@@ -93,12 +107,16 @@ another catalog file, used as it is: the overlay isn't applied to it.
   rules that depend on it report `unknown` (a `skip` row) rather than `pass`.
 - **Python code quality.** Ruff over the cells isn't run. The Ruff column only
   marks the overlap with Ruff's rules.
+- **Spark through an alias.** Spark rules look for the names `spark` and `sc` and
+  a `pyspark` import. A session bound to another name isn't recognized, so its
+  `SPK-` rules `skip`.
+
+Beyond static analysis:
+
 - **Runtime behavior.** A clean run doesn't show that a notebook works, is
   secure, or performs. Runtime version, native execution, partition sizing,
   high concurrency, out-of-memory events and skew need run-time evidence, not
   static analysis.
-- **Spark through an alias.** Spark rules look for the names `spark` and `sc` and
-  a `pyspark` import. A session bound to another name isn't recognized.
 
 ## Retired rules
 
@@ -122,7 +140,12 @@ _SITE_LABELS = {"learn.microsoft.com": "MS Learn", "docs.astral.sh": "Ruff docs"
 
 
 def _cell(rule: dict) -> str:
-    links = [f"[{_SITE_LABELS.get(urlparse(u).netloc, urlparse(u).netloc)}]({u})" for u in rule.get("source_urls", [])]
+    urls = rule.get("source_urls", [])
+    site, _, titles = rule["source"].partition(": ")
+    parts = titles.split("; ")
+    if urls and len(parts) == len(urls):
+        return f"{site}: " + " · ".join(f"[{part}]({url})" for part, url in zip(parts, urls))
+    links = [f"[{_SITE_LABELS.get(urlparse(u).netloc, urlparse(u).netloc)}]({u})" for u in urls]
     return f"{rule['source']}<br>{' · '.join(links)}" if links else rule["source"]
 
 

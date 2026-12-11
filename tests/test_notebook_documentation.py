@@ -72,7 +72,8 @@ def test_the_rule_reference_lists_every_rule_with_its_ruff_rule_and_links():
     assert [rule for rule in rows if rule in _RULE_IDS] == _RULE_IDS
     assert "S307, S102" in rows["NB-06"]
     assert "(https://docs.astral.sh/ruff/rules/suspicious-eval-usage/)" in rows["NB-06"]
-    assert "[MS Learn](https://learn.microsoft.com/" in rows["SPK-01"]
+    assert "[Fabric Spark best practices, out of memory errors](https://learn.microsoft.com/" in rows["SPK-01"]
+    assert "[MS Learn]" not in text
 
 
 def test_the_rule_reference_says_what_is_not_checked_and_why_the_retired_rules_went():
