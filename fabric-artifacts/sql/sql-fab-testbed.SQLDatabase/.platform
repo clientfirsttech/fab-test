@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SQLDatabase",
+    "displayName": "sql-fab-testbed"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "3bff9fe3-9c9e-bc01-4909-be9c92600133"
+  }
+}

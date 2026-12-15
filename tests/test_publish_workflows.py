@@ -353,7 +353,8 @@ def test_a_dispatch_off_main_is_refused(ref):
 def test_a_dispatch_with_no_version_is_refused():
     guard = _load_script("check_release_target.py")
 
-    assert guard.dispatch_problem("refs/heads/main", confirmed="") is not None
+    assert guard.dispatch_problem("refs/heads/main", confirmed="") == (
+        "manual publish needs the version to publish (the `version` input)")
 
 
 @pytest.mark.fab_test

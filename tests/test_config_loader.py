@@ -277,20 +277,26 @@ def test_main_narrates_duplicate_config_source_warning(tmp_path):
 
 @pytest.mark.fab_test
 def test_validate_config_passes_for_empty_config():
-    """An empty config is trivially valid."""
+    """An empty config is trivially valid; a config with only a typo'd key is not."""
     validate_config({})  # must not raise
+    with pytest.raises(ConfigError, match="unknown config key 'jbos'"):
+        validate_config({"jbos": 4})
 
 
 @pytest.mark.fab_test
 def test_validate_config_passes_for_valid_config():
-    """A config with only known keys and correct types is valid."""
+    """A config with only known keys and correct types is valid; the same keys mistyped are not."""
     validate_config({"jobs": 4, "format": "json", "artifact_dir": "/tmp/x"})  # must not raise
+    with pytest.raises(ConfigError, match="'jobs' must be of type int, got str"):
+        validate_config({"jobs": "4", "format": "json", "artifact_dir": "/tmp/x"})
 
 
 @pytest.mark.fab_test
 def test_validate_config_passes_for_rules_overlay_key():
-    """rules (bpa/pbir overlay config) is a valid top-level key."""
+    """rules (bpa/pbir overlay config) is a valid top-level key; a typo inside it is not."""
     validate_config({"rules": {"bpa": {"disable": ["SOME_RULE"]}}})  # must not raise
+    with pytest.raises(ConfigError, match=r"'rules\.bpa\.disabl' \(did you mean 'disable'\?\)"):
+        validate_config({"rules": {"bpa": {"disabl": ["SOME_RULE"]}}})
 
 
 @pytest.mark.fab_test
@@ -492,6 +498,8 @@ def test_validate_config_accepts_a_full_valid_rules_overlay():
             "rdl": {"disable": ["DS-02"], "severity": {"QRY-07": "info"}},
         }
     })  # must not raise
+    with pytest.raises(ConfigError, match=r"'rules\.pbir\.extnd'"):
+        validate_config({"rules": {"pbir": {"extnd": "extra.json"}}})
 
 
 @pytest.mark.fab_test

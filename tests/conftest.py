@@ -11,8 +11,11 @@ import pytest
 from fab_test.scripts._analyzer_envelope import EnvelopeIdentity, build_envelope
 from fab_test.scripts._analyzer_report import AnalyzerReporter, _resolve_verbosity
 
+# Under FAB_TEST_REQUIRE_TOOLS=1 (live CI) a skip fails unless the runner can't run the test.
+from tests._skip_policy import pytest_make_collect_report, pytest_runtest_makereport  # noqa: F401
+
 # pytest markers that belong to the analyzer contract tier.
-_ANALYZER_MARKERS = {"bpa", "pbir", "pql_test", "pql_lint", "rdl"}
+_ANALYZER_MARKERS = {"bpa", "pbir", "pql_test", "pql_lint", "rdl", "data_agent"}
 
 # Artifact glob per marker — used by zero-artifact detection.
 _MARKER_SUFFIX = {
@@ -21,6 +24,7 @@ _MARKER_SUFFIX = {
     "pql_test": "*.SemanticModel",
     "pql_lint": "*.SemanticModel",
     "rdl": "*.rdl",
+    "data_agent": "*.DataAgent",
 }
 
 
@@ -256,6 +260,34 @@ class _TimeoutArgs:
 
     def __init__(self, timeout=None):
         self.timeout = timeout
+
+
+@pytest.fixture(autouse=True)
+def _reset_results_stems():
+    """Discovery records which stems collide in a process-global map; start every test clean."""
+    from fab_test.scripts._results_stem import _SUFFIXED
+
+    _SUFFIXED.clear()
+
+
+@pytest.fixture(autouse=True)
+def _no_real_az(monkeypatch):
+    """No test runs the real `az`: with no service principal set, Data Agent auth falls back to az login,
+    which on a developer's machine would quietly succeed. A test that wants az patches AzureCliCredential."""
+    from fab_test.scripts import _credentials
+
+    def refuse():
+        raise _credentials.AzureCliSignInError("tests never run the real az; patch AzureCliCredential")
+
+    monkeypatch.setattr(_credentials, "_cli_credential", refuse)
+
+
+@pytest.fixture(autouse=True)
+def _default_verbosity(monkeypatch):
+    """Start every test at the default verbosity. An analyzer's main() run in-process with -v or -q sets
+    ANALYZER_VERBOSITY in os.environ for its subprocesses and leaves it set, so without this a test's
+    output depends on which tests ran before it on the same worker. A test that wants a level sets it."""
+    monkeypatch.delenv("ANALYZER_VERBOSITY", raising=False)
 
 
 def _clear_github_env(monkeypatch):

@@ -46,6 +46,8 @@ def test_validate_config_accepts_a_telemetry_block():
     documentation would have been refused by the config front door.
     """
     validate_config(_file_config())
+    with pytest.raises(ConfigError, match=r"'telemetry\.eventhous' \(did you mean 'eventhouse'\?\)"):
+        validate_config({"telemetry": {"eventhous": _file_config()["telemetry"]["eventhouse"]}})
 
 
 @pytest.mark.telemetry

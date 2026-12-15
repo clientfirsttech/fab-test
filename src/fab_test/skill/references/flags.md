@@ -6,7 +6,7 @@
 |------|---------|-------------|
 | `TARGET` (positional) | (discover all) | What to test — see [Targeting](targeting-and-discovery.md#targeting) for the grammar |
 | `--artifact STEM` | (all) | Deprecated alias for `TARGET`; passing both exits `2` |
-| `--artifact-dir DIR` | the working directory | Root to discover artifacts under, recursively |
+| `--artifact-dir DIR` | `artifact_dir` in `fab-test.yml`, else the working directory | Root to discover artifacts under, recursively |
 | `--output-dir DIR` | `fab-test-results` | Root directory for result envelopes |
 | `--dry-run` | off | List matching artifacts without running any analyzer |
 | `--telemetry` / `--no-telemetry` | config-driven | Force/suppress Eventhouse telemetry. A configured destination already enables it; `--telemetry` with none configured exits `2` — see [Telemetry](configuration.md#telemetry) |
@@ -31,6 +31,53 @@ The stem is the artifact folder name without its extension (`.SemanticModel`, `.
 The older spelling still works: `fab-test bpa --artifact SampleModel-PQLAssert`.
 
 ## Subcommand-Specific Flags
+
+### data-agent
+
+On by default (`FAB_TEST_ENABLE_DATA_AGENT=0` turns it off); aliases: `agent`, `data_agent`.
+Runs against deployed agents only. Suites live in `fab-tests/data-agent/`, outside
+the Git-connected folder (`--tests-dir` moves it). `tests init` writes your questions, one-key match
+types and follow-ups (`--answers FILE` without a person); `tests lint` checks
+the suite offline.
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `TARGET` | local items with paired suites | Item name/path or `WORKSPACE.Workspace/NAME.DataAgent` |
+| `--workspace NAME_OR_ID` | `FABRIC_WORKSPACE_ID`, then config `workspace:` | Select the workspace; without TARGET, enumerate its deployed agents |
+| `--tests FILE` | logicalId-paired `*.DataAgent.promptfoo.yaml` | Override pairing; required for a service target without a local item |
+| `--env-file PATH` | existing credential-file search | Passed through as `PLAYWRIGHT_ENV_FILE` to the Python provider |
+| `--auth az\|service-principal` | the principal if set, else `az login` | `az`: ask as your `az login` even when a principal is set; `service-principal`: never fall back |
+| `--all` | off | Allow live enumeration over five agents |
+
+Common run flags (`--artifact-dir`, `--output-dir`, `--timeout`, `--jobs`,
+`--dry-run`, verbosity, JSON, reports, telemetry) keep their usual meanings.
+Dry runs show local suite denominators, not a live workspace inventory.
+Node.js >=22.22.0, pinned promptfoo 0.124.0, and an identity (a full service
+principal, or `az login`) are required. Results live under `data_agent/<results_stem>/`; telemetry uses
+`fabric_dynamic_analysis` with artifact type `DataAgent`.
+`--timeout` bounds the whole run. When Fabric throttles the agent, the envelope's
+`retry_after` (UTC, ISO 8601) says when to run again, and its `message` names the
+cause once for every question it stopped.
+
+`fab-test data-agent tests init [TARGET]` and `fab-test data-agent tests lint [TARGET]`, flag by flag
+(the [walkthrough](https://github.com/clientfirsttech/fab-test/blob/main/docs/DATA-AGENT-TESTS-WALKTHROUGH.md) has the same table):
+
+| Flag | `tests init` | `tests lint` | `fab-test data-agent` |
+|---|---|---|---|
+| `TARGET` / `--artifact STEM` | the item to write tests for | the item to check; none checks every suite | the item to ask; none runs every item (no suite → skipped) |
+| `--artifact-dir DIR` | where items are found (`artifact_dir:`) | same | same |
+| `--tests FILE` | write or extend this suite | check this suite | ask with this suite |
+| `--tests-dir DIR` | where a new suite goes (`fab-tests/`) | where suites are found | same |
+| `--format text\|json` | ✓ (`next` in JSON) | ✓ (`{ok, suites, next}`) | ✓ |
+| `-q` / `-v` | `tests written added=N replaced=N kept=N unchanged=N removed=N PATH` / details | `tests passed\|failed e=N w=N PATH` per suite / each finding | one line per item / per-test detail |
+| `--questions` | suggestions, `decline`, the agent's `instructions`, the answers shape | — | — |
+| `--answers FILE` | `{"tests": [{query, expect, match, follow_ups, id?, replace?}], "replace_all"?, "remove"?: [ids]}` (`"tests"` optional with `"remove"`) | — | — |
+| `--force` | replace tests with matching ids; rewrite comments | — | — |
+| `--dry-run` | show the suite, write nothing | — | list items and suites; no token |
+| `--workspace`, `--env-file`, `--auth`, `--all`, `--report`, `--open-report`, `--telemetry`, `--timeout`, `--jobs`, `--output-dir` | exit 2 naming the run | exit 2 naming the run | the run's own flags |
+
+Exit codes: init 0, 2 (refusal, unreadable suite, no answers off a terminal), 130; lint 0, 1 (findings),
+2 (nothing pairs), 127 (promptfoo can't be installed); the run as every analyzer.
 
 ### local
 
@@ -73,8 +120,13 @@ fab-test bpa
 |------|---------|---------|
 | `--inspector-path PATH` | `PBIR_INSPECTOR_PATH` | `PBIR-Inspector/PBIRInspectorCLI` |
 | `--rules-path PATH` | — | resolved via the metadata layers (`.fab-test/metadata/rules/pbi-inspector-custom-rules.json` > `.github/metadata/...` > packaged) |
+| `--contract FILE` | — | none: each report pairs with the `*.odcs.yaml` under `--artifact-dir` whose `fabTestReport` is its `.platform` logicalId. A named file applies to every report in the run |
+| `--as-of YYYY-MM-DD` | — | today; the date calendar-driven slicer defaults resolve against |
 
-**Requires the .NET 8 runtime.** The `fab-inspector` release is a framework-dependent build (`.NET 8.0 dependency not included`, per its release notes) — the binary can be present, executable, and correctly versioned and still be unable to run. `fab-test doctor --analyzer pbir` checks for an installed .NET 8+ runtime (via `dotnet --list-runtimes`) and reports not-ready, with a link to the .NET download page, rather than reporting the binary alone as sufficient. If the runtime check somehow passes on a machine where the tool still can't run, the wrapper's own exit code and stderr are surfaced as an `error` envelope status (never a silent `passed` with zero findings) — see [Envelope schema keys](operations.md) for how `error` differs from `passed`.
+`fab-test pbir contract init [TARGET]` builds or extends `<Report>.Report.odcs.yaml`. TARGET is the report as `fab-test pbir` takes it: a path, or a name (`Sales`, `Sales.Report`) found under `--artifact-dir` (`--artifact` is its deprecated alias); `--artifact-dir` and `--format` default from `fab-test.yml` as the run's do. Flags: `--questions` (print them, then stop), `--answers FILE`, `--as-of`, `--dry-run` (show the contract, write nothing), `--force`, `--format text|json`, `-q` (one result line, `contract written|unchanged added=N replaced=N kept=N unchanged=N PATH`), `-v` (every rule and what happened to it).
+`fab-test pbir contract lint [TARGET]` checks a contract before a run, or with no TARGET every contract under `--artifact-dir`: `--contract FILE`, `--as-of`, `-q` (`contract lint passed|failed problems=N PATH`), `-v`, `--format json`. Exit 0 clean, 1 problems, 2 nothing to check. See [Slicer contracts](slicer-contracts.md#linting-a-contract), which also has the init / lint / run flag table.
+
+**Requires the .NET 10 runtime.** The `fab-inspector` release (4.0 and later) is a framework-dependent build (`Requires the .NET 10.0 runtime (not included)`, per its release notes; it will not start on an older runtime) — the binary can be present, executable, and correctly versioned and still be unable to run. `fab-test doctor --analyzer pbir` checks for an installed .NET 10+ runtime (via `dotnet --list-runtimes`) rather than reporting the binary alone as sufficient. **Temporary .NET 8 fallback:** on a machine with .NET 8 but not .NET 10, fab-test downloads and runs fab-inspector `3.4.0`, the last release that runs on .NET 8 (same findings; its native JSON lacks `TagsFilter`/`Tags`). Every such run prints `pbir_inspector: using fallback version 3.4.0; .NET 10+ runtime not found (installed: 8.x)` with the .NET 10 link (a `::warning::` annotation in CI), and `doctor` shows pbir as ⚠ with the same remedy, which `doctor --strict` fails on. The fallback is declared as `runtime_fallback` in `analyzers.json` and will be removed by 2027-02-10, since .NET 8 is past end of support; install .NET 10. With neither runtime, `doctor` reports not-ready with the .NET 10 download link. If the runtime check somehow passes on a machine where the tool still can't run, the wrapper's own exit code and stderr are surfaced as an `error` envelope status (never a silent `passed` with zero findings) — see [Envelope schema keys](operations.md) for how `error` differs from `passed`.
 
 ### a11y
 
@@ -94,7 +146,7 @@ fab-test a11y --fail-on warn            # tighten: a warn-level finding now fail
 fab-test a11y --format json             # machine-readable
 ```
 
-**Envelope status and exit code**: `pbir-a11y`'s own exit code decides the envelope's `status`, not a re-derivation from severities alone — `2` (a bad or unreadable project path) is a **tool error** (`status: "error"`), always distinct from `1` (a real accessibility finding at or above `--fail-on`'s threshold, `status: "failed"`) or `0` with findings still present below that threshold (`status: "warning"`). Under `--fail-on warn`, each warning finding is recorded with severity `error` and `tool_severity: "warning"`, since fab-test's exit code comes from finding severity: the run exits `1`. Findings carry the same four-column shape every analyzer's envelope does (`rule`/`severity`/`object`/`message`), plus three additive keys `pbir-a11y`'s output has and no other analyzer does — `category` (e.g. `altText`, `contrast`, `tabOrder`), `page`, and `visual` (`null` for a page-level finding) — useful to a caller filtering the raw envelope JSON; the shared summary table and `--report` HTML page read only the canonical four, with `category` folded into the `message` text (`[altText] Missing alt text: ...`) so a category is still findable there via the report's search box or by sorting the Message column.
+**Envelope status and exit code**: `pbir-a11y`'s own exit code decides the envelope's `status`, not a re-derivation from severities alone — `2` (a bad or unreadable project path) is a **tool error** (`status: "error"`), always distinct from `1` (a real accessibility finding at or above `--fail-on`'s threshold, `status: "failed"`) or `0` with findings still present below that threshold (`status: "warning"`). Under `--fail-on warn`, each warning finding is recorded with severity `error` and `tool_severity: "warning"`, since fab-test's exit code comes from finding severity: the run exits `1`. Findings carry the same four-column shape every analyzer's envelope does (`rule`/`severity`/`object`/`message`). The `rule` is pbir-a11y's category (`altText`, `contrast`, `tabOrder`, ...), since its own issue ids are per instance (`7dd92b68db890cebe277-alt-missing`, `...-noncontrast-#41A4FF`); `object` is `Page / visual`, an untitled visual named by type and id (`Page 2 / tableEx 7dd92b68db890cebe277`); and `message` is pbir-a11y's title and detail followed by its fix (`Missing alt text: ... Fix: ...`). Additive keys for a caller reading the raw envelope: `issue_id` (pbir-a11y's own id), `category`, `page`, `visual` (`null` for a page-level finding) and `why`. The envelope's `test_results` lists every issue plus a `pass` row for each category pbir-a11y checked and found nothing in (its own pass counts are always 0, so a pass means no issue in that category), so `--report` shows the same filterable, searchable, sortable list every analyzer's report does; a `warn` or `info` issue is a `warning` row. A tool error lists nothing as checked. pbir-a11y's review notes (its `notes`: tab order vs layout, overlapping visuals, groups, default group names, bookmarks, hidden visuals no bookmark shows) are unscored and never change its exit code, so they stay in `native.json` and are not findings.
 
 ### Node toolchain and the pbir-a11y build cache
 
@@ -186,6 +238,9 @@ Playwright validation can run in three modes: static `.env` mode, service-resolv
 | `--roles {auto,none}` | Discover RLS/OLS roles from the semantic model and test the page matrix under each one whenever RLS is in play — `PLAYWRIGHT_USE_RLS`, **or** an effective-identity user being configured at all (default: `auto`); `none` tests only `PLAYWRIGHT_ROLE` |
 | `--user-name UPN` | Effective-identity user for RLS embed tokens. Outranks `PLAYWRIGHT_USER_NAME`, which outranks `playwright_user_name` in `fab-test.yml` |
 | `--plan-only` | Discover the matrix, write `test-cases.csv`/`.json`, and stop — no embed token, no browser. Unlike `--dry-run`, which only lists matching artifacts, this resolves each one |
+
+
+**Cloud.** Every command that calls Power BI, Fabric or Entra reads the cloud from `FABRIC_CLOUD` (`public`, `usgov`, `usgovhigh`, `usgovdod`, `china`; `PLAYWRIGHT_CLOUD` is the older spelling) and exits `2` on a value it doesn't know. `auth login --cloud` is a separate setting for sign-in only. The hosts, what each cloud lacks and which are confirmed live are in the `credentials` reference. Telemetry destinations and the Data Agent are public-cloud only.
 | `--workers N` | Max `pytest-xdist` workers for running generated cases concurrently (default: `4`) [env: `PLAYWRIGHT_XDIST_WORKERS`] |
 | `--playwright-config PATH` | Optional validated local/Azure browser YAML [env: `PLAYWRIGHT_CONFIG_PATH`; config: `playwright_config`]. Not the global `--config` flag |
 | `--headed` | Show the local browser windows; off by default. Overrides `launch.headless` in the YAML and `PLAYWRIGHT_HEADLESS`. Ignored with a warning on Azure-hosted browsers |
@@ -420,6 +475,14 @@ the baseline) so the two cases can be told apart:
 A case that never rendered because its embed token failed records that failure
 as `actual`, never `rendered`.
 
+A paginated report renders only on a capacity (Fabric, Premium or Premium Per
+User). In a workspace without one, the report opens with "Query execution failed
+for dataset ...", so when a case fails with an RDL error, the workspace is
+checked once and, if it has no capacity, `actual` says so with the fix:
+`RDL error modal detected: the workspace isn't on a capacity, ...; assign one in
+the workspace's settings, under License info`. The check is best-effort; when
+it can't be made, `actual` stays `RDL error modal detected`.
+
 **A paginated report bound to a Power BI dataset resolves that binding
 automatically -- from the report's own local `.rdl` file, when one exists.**
 Power BI's `GET /reports/{id}` metadata lookup that resolves an interactive
@@ -488,7 +551,7 @@ denominator.
 fab-test playwright --workspace "Sales Dev"
 
 # Equivalent -- same shared flag
-fab-test playwright --workspace-id c4698d28-b05c-40bc-926c-707563ac85e7
+fab-test playwright --workspace-id 2aea22b0-2e68-485a-8902-e8e5da32e3ef
 
 # A real --artifact-dir keeps the repository as the denominator instead
 fab-test playwright --workspace "Sales Dev" --artifact-dir .
@@ -675,6 +738,33 @@ fab-test all \
 ```
 
 After all analyzers finish, `fab-test all` prints an aggregate summary table showing analyzer, artifact, status, errors, warnings, and output path, plus total errors and warnings across the run.
+
+### skill
+
+`fab-test skill` lists, prints and installs this skill; `skills` is a hidden alias. It is the same command as `pql-test skill` and `pql-lint skill` (shared CLI conventions, C6.1). How to install it for an agent, and remove an old Copilot copy, is in [Installing the skill for an agent](operations.md#installing-the-skill-for-an-agent).
+
+| Form / flag | Does |
+|---|---|
+| `fab-test skill` | Lists `fab-test` and each reference topic with its description |
+| `--list` | Names only, one per line |
+| `NAME` | Prints `fab-test` (the main file) or one topic (`flags`, `credentials`, ...); an unknown NAME exits `2` listing the valid ones |
+| `--install HARNESS` | Installs for `claude` (`.claude/skills/fab-test/`) or `agents` (`.agents/skills/fab-test/`, read by Copilot, Cursor and Devin). `copilot`, `cursor`, `windsurf`, `devin` are hidden aliases of `agents`; an unknown HARNESS exits `2` listing `claude, agents` |
+| `--show` | One state per harness: `not-installed`, `current`, `outdated`, `foreign` (no fab-test marker), `legacy` (the old `.github/instructions/fab-test/`) |
+| `--uninstall` | Removes what fab-test installed, for every harness; with `--install HARNESS`, only that one (`agents` includes the legacy folder) |
+| `--dry-run` | With `--install`/`--uninstall`: reports the same actions and changes nothing |
+| `--force` | With `--install`: overwrites a file that differs from what this version writes |
+| `--format {text,json}` | `text` |
+
+Install actions: `create`, `update` (an older fab-test wrote it), `unchanged`, `preserve` (differs and wasn't written by an older fab-test; exit `1`, `--force` overwrites). Uninstall actions: `remove`, `refuse` (no marker; never removed; exit `1`). Nothing to remove exits `0`. `--show` combined with another flag, a NAME with `--list`/`--install`/`--uninstall`, or `--dry-run`/`--force` without `--install`/`--uninstall` exits `2` naming why.
+
+`--format json`, one document per form, each with `version`:
+
+```text
+list (bare or --list): {"version", "skills": [{"name", "description", "source_path"}]}
+NAME:                  {"version", "name", "source_path", "content"}  (+ "reference_paths" for fab-test)
+--show:                {"version", "harnesses": [{"harness", "path", "state"}]}
+--install/--uninstall: {"version", "dry_run", "files": [{"harness", "path", "action"}]}
+```
 
 ## Service-mode flags (`bpa`, `pbir`, `a11y`, `rdl`, `all`)
 

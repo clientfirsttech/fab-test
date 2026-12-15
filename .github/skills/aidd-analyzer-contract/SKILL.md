@@ -12,13 +12,18 @@ produce no HTML report, send the wrong telemetry type, or be missing from
 `fab-test local`. This skill is the list of what "behaves like the other
 checks" means, so parity is planned up front instead of found in review.
 
+Its scope is the run (`fab-test <analyzer> [TARGET]`). Commands that author
+the files a run reads (`fab-test <analyzer> <noun> init|lint`) follow
+`aidd-command-grammar`.
+
 import references/checklist.md
 import references/known-gaps.md
 
 ## Contract
 
 Finding {
-  rule: String          // stable rule ID, e.g. "DS-02"
+  rule: String          // stable rule ID, e.g. "DS-02"; never a per-instance id (a tool's
+                        // id carrying a page, visual or value): keep that as an additive key
   severity: "error" | "warning" | "info"   // missing or unknown counts as error
   object: String        // the offending item's name, or its path when unnamed
   message: String       // what is wrong and how to fix it: the flag, key, or edit
@@ -28,8 +33,9 @@ Envelope {
   ...ENVELOPE_REQUIRED_KEYS   // _analyzer_envelope.py, via build_envelope(EnvelopeIdentity)
   status: "passed" | "warning" | "failed" | "error" | "skipped"
   findings: Finding[]
-  test_results?             // rule shape (rule/severity/object/message/status) or
-                            // test shape (suite_name/test_name/passed/expected/actual)
+  test_results              // every rule or test evaluated, passes included: rule shape
+                            // (rule/severity/object/message/status pass|error|warning|skip)
+                            // or test shape (suite_name/test_name/passed/expected/actual)
   duration_ms, started_at   // from Timer; keep started_at, don't discard it
   native_output_path?       // only if native.<ext> was actually written
 }
@@ -37,11 +43,15 @@ Envelope {
 Constraints {
   // Output — what every caller reads
   Write the envelope to <output_dir>/<registry key>/<artifact stem>/envelope.json with write_envelope
+  The <artifact stem> is results_stem(artifact) from _results_stem.py, never artifact.stem: two artifacts that share a stem get a suffixed folder, and every builder, reader, name in telemetry or a PR comment, and summary row must agree on it
   (the run fails for any reason) => still write an error envelope before exiting 1
   Exit 0 for pass or warnings only; exit 1 for any error finding or tool failure
   (a wrapper-level threshold like --fail-on) => express it as finding severity, since
     _artifact_exit_code decides from findings, not from the wrapper's exit code
   Call attach_report(envelope, output_path) before write_envelope, so --report/--open-report work
+  The report is render_report's, never the wrapper's own HTML: it shows test_results as the full list (status filter, search, sort) and started_at as the run time, so a wrapper missing either renders a page unlike every other analyzer's
+  (the tool reports only violations) => derive the passes from what it says it checked (BPA's rules, rdl's catalog, pbir-a11y's categories), never claim a pass for something it did not check, and list nothing as checked after a tool error
+  (a failed check below the error line: warn, info, low severity) => status "warning", as BPA's rows do
   (ANALYZER_OUTPUT_MODE=json) => log() goes to stderr; stdout stays pure JSON
   Honor ANALYZER_VERBOSITY and --verbose; verbosity never changes files on disk
   (ANALYZER_VERBOSITY=summary) => print nothing to stdout on a passing run: `-q` prints its one line per artifact from the envelope, so any banner, path, or result line the wrapper adds is a token the caller pays for twice
@@ -63,11 +73,17 @@ Constraints {
     _WRAPPED_TOOLS, and doctor readiness via requires_runtime/requires_platform
   (in-house, pure Python) => doctor reports it ready with no install step
 
+  // Modes — the same checks wherever it runs (Service Mode Parity)
+  (supports --workspace or WS.Workspace/NAME) => every check, rules overlay and authored file applies in each mode: the local folder, local/NAME, WS.Workspace/NAME and --workspace
+  An export carries no stable identity (getDefinition zeroed a Report's .platform logicalId, probed 2026-11-28; probe other types before relying on theirs), so an authored file pairs with a deployed item by display name, through the local item that records the identity
+  (a check or authored file can't apply in a mode) => a finding naming it, a warning that is an error under CI; never a silent pass
+
   // Proof
   Add a pytest marker in pytest.ini and in conftest's _ANALYZER_MARKERS/_MARKER_SUFFIX
   (the change grows a file at its test_module_budget ceiling) => split on the module's seam
     or record the growth in its exemption; never let the suite fail on it
-  Run the analyzer alone, via `all`, and via `local` through the installed console script
+  Run the analyzer alone, via `all`, via `local`, and (supports it) with `--workspace`, through the installed console script
+  (supports --workspace) => a live test compares local and service findings item by item: tests/test_analyzers_live.py, or a *_live.py a fabric-demo workflow runs
   Document all three callers with the `document` skill before the epic is done
 }
 
@@ -77,7 +93,8 @@ addAnalyzer(name) {
   1. Read references/checklist.md and list every touch point this analyzer needs
   2. Read references/known-gaps.md; do not copy a sibling's known deviation
   3. Write the requirements into the epic as Given/should lines (one per contract
-     group above that applies), including the module-budget plan
+     group above that applies), including the module-budget plan and, for every
+     check and authored file, how it applies in each mode
   4. TDD the wrapper first (aidd-tdd), then registration, then aggregate wiring
   5. Verify through the real CLI: `fab-test <name>`, `all`, `local`, `list`,
      `explain`, `doctor`, `--report`, `--open-report`, `--output-format json`,
@@ -87,6 +104,7 @@ addAnalyzer(name) {
 
 reviewAnalyzer(diff) {
   Check the diff against every Constraint above |> report each unmet one with its checklist row
+  (a check, overlay or pairing that only one mode applies, or that no live test runs in both) => a finding
 }
 
 Commands {

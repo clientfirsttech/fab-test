@@ -170,6 +170,42 @@ def test_report_names_the_analyzer_and_artifact():
 
 
 @pytest.mark.fab_test
+@pytest.mark.parametrize(
+    "envelope_analyzer,command",
+    [
+        ("pbir_a11y", "a11y"),
+        ("tabular_editor_bpa", "bpa"),
+        ("pbir_inspector", "pbir"),
+        ("pql_test", "pql-test"),
+        ("pqlint", "pql-lint"),
+        ("data_agent", "data-agent"),
+        # No mapping: the name already is the command, so it passes through.
+        ("rdl", "rdl"),
+        ("playwright", "playwright"),
+        ("brand_new_tool", "brand_new_tool"),
+    ],
+)
+def test_given_an_envelope_analyzer_should_title_the_report_with_the_command(envelope_analyzer, command):
+    """A person reads `fab-test a11y` because that is what they typed, not `pbir_a11y`."""
+    envelope = {**_envelope([]), "analyzer": envelope_analyzer, "artifact_path": "R.Report"}
+
+    html = render_report(envelope)
+
+    assert f"<h1>fab-test {command}</h1>" in html
+    assert f"<title>{command} — R.Report</title>" in html
+
+
+@pytest.mark.fab_test
+def test_given_a_titled_report_should_leave_the_envelope_analyzer_unchanged():
+    """Telemetry and CI annotations read the envelope's name; the title is display only."""
+    envelope = {**_envelope([]), "analyzer": "pbir_a11y"}
+
+    render_report(envelope)
+
+    assert envelope["analyzer"] == "pbir_a11y"
+
+
+@pytest.mark.fab_test
 def test_rule_findings_render_with_their_values():
     html = render_report(_envelope([_PBIR_FINDING]))
 

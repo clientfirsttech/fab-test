@@ -1,0 +1,828 @@
+{
+ "as_of": "2026-11-23",
+ "local": {
+  "Not Working Visuals": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / card d0e0f896e76232615d32"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 1 / columnChart 9be253a594a2130c259a"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 2 / card 144603c1297bb424d840"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 1 / card d0e0f896e76232615d32"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 2 / card 144603c1297bb424d840"
+    ]
+   ],
+   "status": "failed"
+  },
+  "RLSTest-ThinReport": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / tableEx 612d474f3b1cafae45f9"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 1 / tableEx 9ca97b9d46aebc5cf345"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 2 / card 481eef1a13d264ebe5de"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 2 / donutChart f4364e5b41077311fa18"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 2"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 2 / card 481eef1a13d264ebe5de"
+    ]
+   ],
+   "status": "failed"
+  },
+  "RLSTest-WithBookmarks": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / tableEx 4ef1c6d50103a322676b"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 1 / tableEx 649f1f7f10c6be403a2d"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 2 / tableEx 7dd92b68db890cebe277"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 2 / tableEx c8b7831205787013164b"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 2"
+    ]
+   ],
+   "status": "failed"
+  },
+  "Report with Bookmarks": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / barChart d829760585346b0a0050"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 1 / card 52c8fb32b166701a40c0"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 1 / gauge 0527edb48c081ba68836"
+    ],
+    [
+     "clutter",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 1 / card 52c8fb32b166701a40c0"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 1 / gauge 0527edb48c081ba68836"
+    ]
+   ],
+   "status": "failed"
+  },
+  "Report with Bookmarks - Broken Visuals": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page A / card 9c05e390048999766512"
+    ],
+    [
+     "altText",
+     "error",
+     "Page A / tableEx 86afba28cc7855ea0150"
+    ],
+    [
+     "altText",
+     "error",
+     "Page B / barChart d829760585346b0a0050"
+    ],
+    [
+     "altText",
+     "error",
+     "Page B / card 52c8fb32b166701a40c0"
+    ],
+    [
+     "altText",
+     "error",
+     "Page B / gauge 0527edb48c081ba68836"
+    ],
+    [
+     "altText",
+     "error",
+     "Page C / clusteredColumnChart a58c1b49ab4c7ff96f00"
+    ],
+    [
+     "clutter",
+     "warning",
+     "Page B"
+    ],
+    [
+     "clutter",
+     "warning",
+     "Page C"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page C"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page A / card 9c05e390048999766512"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page B / card 52c8fb32b166701a40c0"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page B / gauge 0527edb48c081ba68836"
+    ]
+   ],
+   "status": "failed"
+  },
+  "Report-with-Paginted-Report-Visual": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / rdlVisual acb969419d2e00d24f3a"
+    ],
+    [
+     "clutter",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 1"
+    ]
+   ],
+   "status": "failed"
+  },
+  "SampleModel-DefaultState": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Standard Slicers / Chart Measure"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Date Between"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Date Picker"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Date Relative"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Empty and All"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Input Slicer"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 2"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Standard Slicers"
+    ],
+    [
+     "tabOrder",
+     "error",
+     "Empty and All"
+    ]
+   ],
+   "status": "failed"
+  },
+  "SampleModel-PQLAssert": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / MarvelFact"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 2 / cardVisual 51ab84e49a469135920c"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 3 / card 728cbd2f9c9dcf30440d"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 4 / card 9140c926b86be6cf3760"
+    ],
+    [
+     "contrast",
+     "error",
+     "Page 1 / Top Ten Appearances"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 2"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 4"
+    ],
+    [
+     "targetSize",
+     "warning",
+     "Page 1 / Divider Line"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 2 / cardVisual 51ab84e49a469135920c"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 3 / card 728cbd2f9c9dcf30440d"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 4 / card 9140c926b86be6cf3760"
+    ]
+   ],
+   "status": "failed"
+  },
+  "ThinReport": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / Card with Title"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 1 / textFilter25A4896A83E0487089E2B90C9AE57C8A ae854917b1805e46dc69"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 2 / tableEx bce4d7a0c0826ba2b322"
+    ],
+    [
+     "clutter",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 2"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 1 / cardVisual 42303637da18cab42c69"
+    ]
+   ],
+   "status": "failed"
+  },
+  "Working Visuals": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / barChart d829760585346b0a0050"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 1 / card 52c8fb32b166701a40c0"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 1 / card 52c8fb32b166701a40c0"
+    ]
+   ],
+   "status": "failed"
+  }
+ },
+ "service": {
+  "Not Working Visuals": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / card d0e0f896e76232615d32"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 1 / columnChart 9be253a594a2130c259a"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 2 / card 144603c1297bb424d840"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 1 / card d0e0f896e76232615d32"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 2 / card 144603c1297bb424d840"
+    ]
+   ],
+   "status": "failed"
+  },
+  "RLSTest-ThinReport": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / tableEx 612d474f3b1cafae45f9"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 1 / tableEx 9ca97b9d46aebc5cf345"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 2 / card 481eef1a13d264ebe5de"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 2 / donutChart f4364e5b41077311fa18"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 2"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 2 / card 481eef1a13d264ebe5de"
+    ]
+   ],
+   "status": "failed"
+  },
+  "RLSTest-WithBookmarks": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / tableEx 4ef1c6d50103a322676b"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 1 / tableEx 649f1f7f10c6be403a2d"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 2 / tableEx 7dd92b68db890cebe277"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 2 / tableEx c8b7831205787013164b"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 2"
+    ]
+   ],
+   "status": "failed"
+  },
+  "Report with Bookmarks": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / barChart d829760585346b0a0050"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 1 / card 52c8fb32b166701a40c0"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 1 / gauge 0527edb48c081ba68836"
+    ],
+    [
+     "clutter",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 1 / card 52c8fb32b166701a40c0"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 1 / gauge 0527edb48c081ba68836"
+    ]
+   ],
+   "status": "failed"
+  },
+  "Report with Bookmarks - Broken Visuals": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page A / card 9c05e390048999766512"
+    ],
+    [
+     "altText",
+     "error",
+     "Page A / tableEx 86afba28cc7855ea0150"
+    ],
+    [
+     "altText",
+     "error",
+     "Page B / barChart d829760585346b0a0050"
+    ],
+    [
+     "altText",
+     "error",
+     "Page B / card 52c8fb32b166701a40c0"
+    ],
+    [
+     "altText",
+     "error",
+     "Page B / gauge 0527edb48c081ba68836"
+    ],
+    [
+     "altText",
+     "error",
+     "Page C / clusteredColumnChart a58c1b49ab4c7ff96f00"
+    ],
+    [
+     "clutter",
+     "warning",
+     "Page B"
+    ],
+    [
+     "clutter",
+     "warning",
+     "Page C"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page C"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page A / card 9c05e390048999766512"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page B / card 52c8fb32b166701a40c0"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page B / gauge 0527edb48c081ba68836"
+    ]
+   ],
+   "status": "failed"
+  },
+  "Report-with-Paginted-Report-Visual": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / rdlVisual acb969419d2e00d24f3a"
+    ],
+    [
+     "clutter",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 1"
+    ]
+   ],
+   "status": "failed"
+  },
+  "SampleModel-DefaultState": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Standard Slicers / Chart Measure"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Date Between"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Date Picker"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Date Relative"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Empty and All"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Input Slicer"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 2"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Standard Slicers"
+    ],
+    [
+     "tabOrder",
+     "error",
+     "Empty and All"
+    ]
+   ],
+   "status": "failed"
+  },
+  "SampleModel-PQLAssert": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / MarvelFact"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 2 / cardVisual 51ab84e49a469135920c"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 3 / card 728cbd2f9c9dcf30440d"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 4 / card 9140c926b86be6cf3760"
+    ],
+    [
+     "contrast",
+     "error",
+     "Page 1 / Top Ten Appearances"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 2"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 4"
+    ],
+    [
+     "targetSize",
+     "warning",
+     "Page 1 / Divider Line"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 2 / cardVisual 51ab84e49a469135920c"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 3 / card 728cbd2f9c9dcf30440d"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 4 / card 9140c926b86be6cf3760"
+    ]
+   ],
+   "status": "failed"
+  },
+  "ThinReport": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / Card with Title"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 1 / textFilter25A4896A83E0487089E2B90C9AE57C8A ae854917b1805e46dc69"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 2 / tableEx bce4d7a0c0826ba2b322"
+    ],
+    [
+     "clutter",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 1"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 2"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 1 / cardVisual 42303637da18cab42c69"
+    ]
+   ],
+   "status": "failed"
+  },
+  "Working Visuals": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / barChart d829760585346b0a0050"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 1 / card 52c8fb32b166701a40c0"
+    ],
+    [
+     "visualTitles",
+     "warning",
+     "Page 1 / card 52c8fb32b166701a40c0"
+    ]
+   ],
+   "status": "failed"
+  }
+ },
+ "workspace": "fab-test-working-area"
+}

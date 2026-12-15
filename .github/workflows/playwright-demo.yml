@@ -66,6 +66,11 @@ on:
         type: choice
         options: ["1", "2", "4", "8"]
 
+# The token only reads (CodeQL actions/missing-workflow-permissions); without
+# this, jobs get the repository's default scope.
+permissions:
+  contents: read
+
 jobs:
   playwright-demo:
     name: fab-test playwright (demo)
@@ -112,7 +117,7 @@ jobs:
 
       # Needed for two things this container image doesn't otherwise carry:
       # the pbir analyzer (doctor already reports it as not-ready without
-      # this: ".NET 8+ runtime not found") and, since this run, RLS role
+      # this: ".NET 10+ runtime not found") and, since this run, RLS role
       # discovery's XMLA fallback -- pythonnet's PYTHONNET_RUNTIME=coreclr
       # still needs a real .NET runtime to find, and this container has
       # none, confirmed live ("Can not determine dotnet root" / "Failed to
@@ -127,7 +132,7 @@ jobs:
         run: echo "DOTNET_INSTALL_DIR=$HOME/.dotnet" >> "$GITHUB_ENV"
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: "8.0.x"
+          dotnet-version: "10.0.x"
 
       # This repository's own current code, plus the dev extras --
       # pytest, pytest-playwright, pytest-html, and pytest-xdist are all

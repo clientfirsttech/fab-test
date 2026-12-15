@@ -59,6 +59,7 @@ from .playwright_validation.execution_runtime import (
     redact_execution_text,
 )
 from .playwright_validation.fabric_service_client import build_fabric_service_client
+from .playwright_validation.paginated_capacity import explain_paginated_failures
 from .playwright_validation.phase_timing import TIMING_PLUGIN, PhaseClock, case_timing, clear_case_timing
 from .playwright_validation.power_bi_api import PowerBiApiError
 from .playwright_validation.resolver import (
@@ -201,7 +202,7 @@ def _test_results_rows(
     test_cases_dir: Path,
     *,
     overall_success: bool,
-    cloud: str = "public",
+    cloud: str | None = None,
     fallback_error: str = "",
 ) -> list[dict[str, Any]]:
     """One row per generated case, using its own result.json when the spec wrote one.
@@ -679,7 +680,7 @@ def _write_embed_error_envelope(
     cases: list[TestCase],
     message: str,
     test_cases_dir: Path | None = None,
-    cloud: str = "public",
+    cloud: str | None = None,
 ) -> int:
     """Write an error envelope for an embed-context failure and return 1.
 
@@ -921,10 +922,10 @@ def _finish_report(
     if summary:
         message += f" ({summary})"
 
-    test_results = _test_results_rows(
+    test_results = explain_paginated_failures(_test_results_rows(
         cases, test_cases_dir, overall_success=success, cloud=config.cloud,
         fallback_error=setup_error or "",
-    )
+    ), config)  # an RDL error in a workspace with no capacity says so
     message = setup_error or message
     findings = (
         [{

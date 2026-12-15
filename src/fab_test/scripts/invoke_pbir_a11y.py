@@ -104,7 +104,10 @@ def write_results(result: WrapperResult) -> None:
         findings=result.findings,
         native_output_path_str=str(result.native_out) if result.native_out else "",
         duration_ms=result.duration_ms,
+        started_at=result.started_at,
     )
+    # Every category checked, passed or not -- the full list every report shows.
+    env["test_results"] = result.test_results or []
     attach_report(env, result.output_path)
     write_envelope(result.output_path, env)
 
@@ -132,29 +135,47 @@ def _map_a11y_severity(severity: str | None) -> str:
 
 
 def _visual_label(visual: dict[str, Any]) -> str:
-    """Best available human label for a visual, from the fields pbir-a11y ships."""
-    return visual.get("displayName") or visual.get("type") or visual.get("id") or "?"
+    """Best available human label for a visual, from the fields pbir-a11y ships.
+
+    PBIR gives an untitled visual its folder id as displayName, so a bare id
+    is led by the visual's type (``tableEx 7dd92b68...``): readable, and the
+    id still finds the visual's folder.
+    """
+    visual_id = visual.get("id") or ""
+    name = visual.get("displayName")
+    if name and name != visual_id:
+        return name
+    return " ".join(part for part in (visual.get("type"), visual_id) if part) or "?"
+
+
+# pbir-a11y's catch-all category; also where an issue with none is counted.
+_OTHER_CATEGORY = "other"
 
 
 def _normalize_a11y_issue(page_name: str, visual_name: str | None, issue: dict[str, Any]) -> dict[str, Any]:
     """Translate one pbir-a11y issue into the shared finding schema.
 
-    The shared schema's four columns (rule/severity/object/message) are
-    always present; `category`, `page`, and `visual` are additive extra
-    keys -- ignored by the shared renderer, available to a caller reading
-    the raw envelope JSON who wants to filter or group by them (the
-    `--report` task groups by category using these).
+    The rule is the issue's category: pbir-a11y's ids are per instance
+    (prefixed with the page's or visual's id, and some embed the value they
+    found, e.g. ``noncontrast-#41A4FF``), while its categories are the stable
+    unit it counts by. The id is kept as ``issue_id``, and `category`,
+    `page`, `visual` and `why` are additive keys for a caller reading the
+    raw envelope.
     """
     location = f"{page_name} / {visual_name}" if visual_name else page_name
-    category = issue.get("category") or "?"
+    message = f"{issue.get('title', '')}: {issue.get('detail', '')}".strip()
+    if issue.get("fix"):
+        message += f" Fix: {issue['fix']}"
     return {
-        "rule": issue.get("id") or "",
+        "rule": issue.get("category") or _OTHER_CATEGORY,
         "severity": _map_a11y_severity(issue.get("severity")),
         "object": location,
-        "message": f"[{category}] {issue.get('title', '')}: {issue.get('detail', '')}".strip(),
+        "message": message,
         "category": issue.get("category"),
         "page": page_name,
         "visual": visual_name,
+        "issue_id": issue.get("id") or "",
+        "why": issue.get("why") or "",
     }
 
 
@@ -179,6 +200,25 @@ def extract_findings(result: dict[str, Any]) -> list[dict[str, Any]]:
                 for issue in visual_report.get("issues", []) or []
             )
     return findings
+
+
+def build_test_results(findings: list[dict[str, Any]], result: dict[str, Any]) -> list[dict[str, Any]]:
+    """One row per issue, plus a ``pass`` row per category with none, for the report's full list.
+
+    The categories are the ones pbir-a11y's summary says it checked, so a new
+    one gets a row without a change here. A pass is "no issue in this
+    category", never the summary's own pass count, which pbir-a11y leaves at 0.
+    An issue under the error line (warn, info) is a ``warning`` row, as BPA's are.
+    """
+    rows = [{**f, "status": "error" if f["severity"] == "error" else "warning"} for f in findings]
+    flagged = {f["rule"] for f in findings}
+    checked = (result.get("summary") or {}).get("byCategory") or {}
+    rows.extend(
+        {"rule": category, "severity": "", "object": "", "message": f"No {category} issues found.", "status": "pass"}
+        for category in checked
+        if category not in flagged
+    )
+    return rows
 
 
 def apply_fail_on(findings: list[dict[str, Any]], fail_on: str) -> list[dict[str, Any]]:
@@ -210,8 +250,8 @@ def _write_a11y_failure(
 
 def _run_a11y_process(
     command: list[str], artifact_path: Path, output_path: Path, native_out: Path
-) -> "tuple[subprocess.CompletedProcess, int] | int":
-    """Run pbir-a11y, timed. Returns ``(proc, elapsed_ms)`` on success, or
+) -> "tuple[subprocess.CompletedProcess, Timer] | int":
+    """Run pbir-a11y, timed. Returns ``(proc, timer)`` on success, or
     writes a failure envelope and returns an exit code if it could not run."""
     with Timer() as timer:
         try:
@@ -236,7 +276,7 @@ def _run_a11y_process(
         except Exception as exc:  # noqa: BLE001 - wrapper boundary; failures become an envelope
             message = f"Unexpected error running pbir-a11y: {exc}"
             return _write_a11y_failure(output_path, artifact_path, native_out, message)
-    return proc, timer.elapsed_ms
+    return proc, timer
 
 
 def _classify_a11y_result(proc_returncode: int, findings: list[dict[str, Any]]) -> dict[str, Any]:
@@ -334,7 +374,7 @@ def run_a11y(args: argparse.Namespace) -> int:
     result = _run_a11y_process(command, artifact_path, output_path, native_out)
     if isinstance(result, int):
         return result
-    proc, elapsed_ms = result
+    proc, timer = result
 
     if level >= _VERBOSITY_LEVELS["debug"] and (proc.stdout or proc.stderr):
         log("--- stdout ---")
@@ -350,6 +390,8 @@ def run_a11y(args: argparse.Namespace) -> int:
     parsed = parse_a11y_json(proc.stdout or "")
     findings = apply_fail_on(extract_findings(parsed), fail_on) if parsed else []
     outcome = _classify_a11y_result(proc.returncode, findings)
+    # A tool error checked nothing, so it lists nothing as checked.
+    test_results = build_test_results(findings, parsed) if parsed and outcome["status"] != "error" else []
 
     write_results(
         WrapperResult(
@@ -359,7 +401,9 @@ def run_a11y(args: argparse.Namespace) -> int:
             artifact_path,
             message=outcome["message"],
             native_out=native_out,
-            duration_ms=elapsed_ms,
+            duration_ms=timer.elapsed_ms,
+            started_at=timer.started_at,
+            test_results=test_results,
         )
     )
     _log_a11y_outcome(outcome, findings, level)

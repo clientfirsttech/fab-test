@@ -38,3 +38,11 @@ personas:
       Rayfin config problems caught locally before deploy, deterministically.
     createdAt: 1791688081207
     updatedAt: 1791688081207
+  - id: bd5dhqpf414d91ulyndy3sph
+    name: Maintainer
+    description: >
+      Plans, builds and reviews fab-test's own commands, usually through an AI
+      agent following AIDD. Wants each new command to match the last one
+      without having to remember how the last one was built.
+    createdAt: 1795128050292
+    updatedAt: 1795128050292

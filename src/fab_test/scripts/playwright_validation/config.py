@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .._clouds import cloud_for, fabric_api_root, resolve_cloud
+
 
 def _repo_root() -> Path:
     """Return the repository root.
@@ -56,57 +58,24 @@ def resolve_env_file(explicit: Path | str | None = None) -> Path:
 
 
 def _api_root_for(cloud: str) -> str:
-    """Return the Power BI REST API root URL for the named cloud.
-
-    Mirrors the mapping in ``power_bi_api.py`` so dependent modules can reuse
-    the same endpoint selection without importing the API helper.
-    """
-    mapping = {
-        "public": "https://api.powerbi.com",
-        "germany": "https://api.powerbi.de",
-        "china": "https://api.powerbi.cn",
-        "usgov": "https://api.powerbigov.us",
-        "usgovhigh": "https://api.powerbigov.us",
-        "usgovdod": "https://api.powerbigov.us",
-    }
-    return mapping.get(cloud.lower(), mapping["public"])
+    """The Power BI REST API root for the named cloud (``_clouds`` holds the table)."""
+    return cloud_for(cloud).powerbi_api
 
 
 def _app_root_for(cloud: str) -> str:
-    """Return the interactive Power BI app root URL for the named cloud.
-
-    Distinct from ``_api_root_for``: this is the host a person's browser
-    opens (``app.powerbi.com``), not the REST API host (``api.powerbi.com``).
-    Used to build a deep link from a Playwright test case straight back to
-    the report page/bookmark it validated.
-    """
-    mapping = {
-        "public": "https://app.powerbi.com",
-        "germany": "https://app.powerbi.de",
-        "china": "https://app.powerbi.cn",
-        "usgov": "https://app.powerbigov.us",
-        "usgovhigh": "https://app.powerbigov.us",
-        "usgovdod": "https://app.powerbigov.us",
-    }
-    return mapping.get(cloud.lower(), mapping["public"])
+    """The interactive Power BI app root a person's browser opens, for a deep link
+    from a Playwright test case back to the report page it validated."""
+    return cloud_for(cloud).powerbi_app
 
 
 def _fabric_api_root_for(cloud: str) -> str:
-    """Return the Fabric REST API root URL for the named cloud.
+    """The Fabric REST API root for the named cloud; an error when it has none.
 
     Fabric workspaces and items are exposed through the Fabric REST API,
     separate from the Power BI REST API used for report embedding and
     semantic-model dependents.
     """
-    mapping = {
-        "public": "https://api.fabric.microsoft.com",
-        "germany": "https://api.fabric.microsoft.de",
-        "china": "https://api.fabric.microsoft.cn",
-        "usgov": "https://api.fabric.microsoft.us",
-        "usgovhigh": "https://api.fabric.microsoft.us",
-        "usgovdod": "https://api.fabric.microsoft.us",
-    }
-    return mapping.get(cloud.lower(), mapping["public"])
+    return fabric_api_root(cloud_for(cloud))
 
 
 def _user_name_from_config_file() -> str:
@@ -279,7 +248,7 @@ def load_config(
         user_name=get("PLAYWRIGHT_USER_NAME") or _user_name_from_config_file(),
         role=get("PLAYWRIGHT_ROLE"),
         use_rls=use_rls,
-        cloud=get("PLAYWRIGHT_CLOUD") or "public",
+        cloud=resolve_cloud(get("FABRIC_CLOUD") or get("PLAYWRIGHT_CLOUD") or "public").name,
         client_id=client_id,
         client_secret=client_secret,
         tenant_id=get("FABRIC_TENANT_ID"),

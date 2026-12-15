@@ -43,7 +43,7 @@ classifiers = [
 ]
 dependencies = [
     "tabulate",
-    "pql-test==0.1.19",
+    "pql-test==0.4.0",
     "playwright",
     "pyyaml",
     "azure-identity",
@@ -70,7 +70,7 @@ telemetry = [
 # fail to resolve. 12.21.0 needs only azure-storage-blob>=12.26.0, which the
 # Kusto pin satisfies exactly.
 telemetry-lakehouse = [
-    "azure-storage-file-datalake==12.25.0",
+    "azure-storage-file-datalake==12.26.1",
 ]
 # What `fab-test playwright` launches: it runs its render spec as a
 # `python -m pytest` child with `--html` and xdist workers. Not base
@@ -140,7 +140,9 @@ include = ["fab_test*"]
 # CI invocation (--cov-fail-under=80), never here and never in pytest.ini,
 # where it would fail every granular `pytest -m <marker>` run.
 source = ["src/fab_test"]
-branch = false
+# Branches count toward the floor (Test Quality epic): an error branch never taken is as
+# untested as a line never run. Measured 2026-11-28: 87% for the fast half alone, lines 89%.
+branch = true
 
 # Operational scripts, not library code. Each needs a live service to
 # execute at all, so a unit test can only assert that its argument parser

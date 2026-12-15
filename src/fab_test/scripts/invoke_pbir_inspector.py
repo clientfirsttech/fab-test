@@ -17,6 +17,7 @@ import argparse
 import contextlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -32,7 +33,9 @@ from ._analyzer_envelope import (
     native_output_path,
     write_envelope,
 )
-from ._pbir_report_fixups import fix_favicon_link, fix_log_type_filter, fix_screenshot_images
+from ._pbir_report_fixups import fix_favicon_link, fix_log_type_filter, fix_screenshot_images, mark_contract_ruleset
+from ._pbir_report_page import PAGE_NAME, write_pbir_report
+from ._pbir_rule_sources import contract_line, count_line, tag_sources, unapplied_finding, unpaired_reason
 from ._table_style import findings_table
 
 _VERBOSITY_LEVELS = {"summary": 0, "default": 1, "verbose": 2, "debug": 3}
@@ -121,8 +124,18 @@ def write_results(
     result: WrapperResult,
     rules_path: Path,
     native_html_out: "Path | None" = None,
-) -> None:
-    """Write standardized PBIR Inspector envelope JSON."""
+    contract_summary: "Path | None" = None,
+    report_page: bool = False,
+    unpaired: str = "",
+) -> dict[str, Any]:
+    """Write standardized PBIR Inspector envelope JSON, and return it.
+
+    With ``report_page`` (``--report``), fab-test's own page is written
+    beside the envelope and becomes ``native_html_output_path``, the page
+    `--open-report` and `fab-test all` link; PBIR Inspector's TestRun.html,
+    framed at its bottom, is kept as ``inspector_html_output_path``.
+    ``unpaired`` says why no slicer contract paired, for the page.
+    """
     env = build_envelope(
         EnvelopeIdentity("pbir_inspector", str(result.artifact_path)),
         status=result.status,
@@ -130,15 +143,22 @@ def write_results(
         findings=result.findings,
         native_output_path_str=str(result.native_out) if result.native_out else "",
         duration_ms=result.duration_ms,
+        started_at=result.started_at,
     )
     env["rules_file"] = str(rules_path)
-    if native_html_out is not None:
-        env["native_html_output_path"] = str(native_html_out)
     # Additive: every rule PBIR Inspector evaluated, passed or failed --
     # `findings` stays violations-only for callers already reading that
     # meaning. Mirrors BPA's `test_results` (HTML Report Format epic).
     env["test_results"] = result.test_results or []
+    if contract_summary is not None:  # PBIR Slicer Default State: the contract, as-of date and resolved values
+        env["contract"] = json.loads(contract_summary.read_text(encoding="utf-8"))
+    if native_html_out is not None:
+        env["inspector_html_output_path"] = env["native_html_output_path"] = str(native_html_out)
+    if report_page and (page := write_pbir_report(env, result.output_path.parent / PAGE_NAME, unpaired,
+                                                  native_html_out)):
+        env["native_html_output_path"] = str(page)
     write_envelope(result.output_path, env)
+    return env
 
 
 def parse_findings(raw_text: str) -> list[dict[str, Any]]:
@@ -204,37 +224,31 @@ def _is_violation(finding: dict[str, Any]) -> bool:
     return _is_error_finding(finding) or _is_warning_finding(finding)
 
 
-def _page_name(finding: dict[str, Any]) -> str:
-    """Extract a page name from a PBIR finding."""
-    parent = finding.get("ParentDisplayName") or ""
-    item_path = finding.get("ItemPath") or ""
-    if parent:
-        return parent
-    if item_path:
-        parts = [p for p in item_path.replace("\\", "/").split("/") if p]
-        if parts:
-            return parts[0]
-    return ""
+def _visual_page_names(artifact_path: Path) -> dict[str, str]:
+    """Map each visual id to its page's display name.
 
-
-def _object_name(finding: dict[str, Any]) -> str:
-    """Extract an object name from a PBIR finding."""
-    item_path = finding.get("ItemPath") or ""
-    if item_path:
-        parts = [p for p in item_path.replace("\\", "/").split("/") if p]
-        if parts:
-            return parts[-1]
-    return finding.get("ParentDisplayName") or ""
-
-
-def _pbir_severity_label(finding: dict[str, Any]) -> str:
-    """Return a severity label string for a PBIR finding."""
-    return "Error" if _is_error_finding(finding) else "Warning"
-
-
-def _pbir_severity_rank(finding: dict[str, Any]) -> int:
-    """Return numeric severity rank for sorting PBIR findings (errors first)."""
-    return 3 if _is_error_finding(finding) else 2
+    Report-scoped rules (``part: Report``) that test visuals by mapping
+    over them -- e.g. the filter-pane rules -- get ``ParentDisplayName:
+    "N/A"`` from PBIR Inspector, because the rule itself isn't attached
+    to any one page. ``_normalize_finding`` uses this map to recover
+    which page(s) the named visuals actually live on.
+    """
+    names: dict[str, str] = {}
+    pages_dir = artifact_path / "definition" / "pages"
+    if not pages_dir.is_dir():
+        return names
+    for page_dir in pages_dir.iterdir():
+        if not page_dir.is_dir():
+            continue
+        display_name = page_dir.name
+        page_json = page_dir / "page.json"
+        if page_json.is_file():
+            with contextlib.suppress(OSError, ValueError):
+                display_name = json.loads(page_json.read_text(encoding="utf-8-sig")).get("displayName") or display_name
+        for visual_dir in (page_dir / "visuals").glob("*"):
+            if visual_dir.is_dir():
+                names[visual_dir.name] = display_name
+    return names
 
 
 def _pbir_rule_id(finding: dict[str, Any]) -> str:
@@ -248,7 +262,26 @@ def _pbir_rule_id(finding: dict[str, Any]) -> str:
     )
 
 
-def _normalize_finding(finding: dict[str, Any]) -> dict[str, Any]:
+def _report_scoped_object(finding: dict[str, Any], page_names: dict[str, str]) -> str:
+    """Resolve the page(s) a report-scoped, per-visual finding actually names.
+
+    Only applies when PBIR Inspector left ``ParentDisplayName`` empty or
+    ``"N/A"`` (no single page owns the rule) and ``Actual`` is the list of
+    offending visual ids these rules return.
+    """
+    actual = finding.get("Actual")
+    if not isinstance(actual, list):
+        return ""
+    pages = sorted({page_names[visual_id] for visual_id in actual if visual_id in page_names})
+    return ", ".join(pages)
+
+
+def _unescape(message: str) -> str:
+    """PBIR Inspector JSON-escapes the result it quotes (an apostrophe arrives as backslash-u0027); show it."""
+    return re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), message)
+
+
+def _normalize_finding(finding: dict[str, Any], page_names: dict[str, str] | None = None) -> dict[str, Any]:
     """Translate a PBIR Inspector result into the shared finding schema.
 
     The shared schema expects ``rule``, ``severity``, ``object``, and
@@ -258,11 +291,14 @@ def _normalize_finding(finding: dict[str, Any]) -> dict[str, Any]:
     immediately actionable.
     """
     severity = "error" if _is_error_finding(finding) else "warning"
+    object_name = finding.get("ParentDisplayName") or ""
+    if page_names and object_name in ("", "N/A"):
+        object_name = _report_scoped_object(finding, page_names) or object_name
     return {
         "rule": _pbir_rule_id(finding),
         "severity": severity,
-        "object": finding.get("ParentDisplayName") or "",
-        "message": finding.get("Message") or "",
+        "object": object_name,
+        "message": _unescape(finding.get("Message") or ""),
     }
 
 
@@ -275,7 +311,9 @@ def _pbir_status(finding: dict[str, Any]) -> str:
     return "pass"
 
 
-def _pbir_test_results(raw_findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _pbir_test_results(
+    raw_findings: list[dict[str, Any]], page_names: dict[str, str] | None = None
+) -> list[dict[str, Any]]:
     """Return one row per rule result PBIR Inspector evaluated, passed or failed.
 
     ``findings`` stays violations-only for the callers already reading
@@ -283,7 +321,7 @@ def _pbir_test_results(raw_findings: list[dict[str, Any]]) -> list[dict[str, Any
     additive, same as BPA's ``_bpa_test_results`` -- so telemetry can see
     what ran even on a run with nothing to report.
     """
-    return [{**_normalize_finding(f), "status": _pbir_status(f)} for f in raw_findings]
+    return [{**_normalize_finding(f, page_names), "status": _pbir_status(f)} for f in raw_findings]
 
 
 def _print_findings_table(findings: list[dict[str, Any]]) -> None:
@@ -307,6 +345,7 @@ def _log_run_header(
     inspector_path: Path,
     output_path: Path,
     native_out: Path,
+    contract: str = "",
 ) -> None:
     """Print the pre-run banner, once verbosity clears the default threshold."""
     if level < _VERBOSITY_LEVELS["default"]:
@@ -321,6 +360,8 @@ def _log_run_header(
         log(f"🔧 Tool:     {inspector_path}")
     log(f"📊 Envelope: {output_path}")
     log(f"📄 Native JSON: {native_out}")
+    if contract:  # which slicer contract's rules join the PBIR rules, or why none do
+        log(contract)
     log("")
 
 
@@ -348,8 +389,8 @@ def _run_inspector_process(
     rules_path: Path,
     native_out: Path,
     inspector_path: Path,
-) -> "tuple[subprocess.CompletedProcess, int] | int":
-    """Run the inspector binary, timed. Returns ``(proc, elapsed_ms)`` on success,
+) -> "tuple[subprocess.CompletedProcess, Timer] | int":
+    """Run the inspector binary, timed. Returns ``(proc, timer)`` on success,
     or writes a failure envelope and returns an exit code if it could not run."""
     with Timer() as timer:
         try:
@@ -370,7 +411,7 @@ def _run_inspector_process(
         except Exception as exc:  # noqa: BLE001 - wrapper boundary; failures become an envelope
             message = f"Unexpected error running PBIR Inspector: {exc}"
             return _write_inspector_failure(output_path, artifact_path, rules_path, native_out, "error", message)
-    return proc, timer.elapsed_ms
+    return proc, timer
 
 
 def _read_native_output(native_out: Path, fallback_stdout: str) -> str:
@@ -476,8 +517,9 @@ def _classify_inspector_result(
 def _log_inspector_outcome(
     outcome: dict[str, Any],
     findings: list[dict[str, Any]],
-    native_html_out: Path | None,
+    env: dict[str, Any],
     level: int,
+    paired: bool = False,
 ) -> None:
     """Print the post-run summary lines, matching the pre-split log order."""
     if level < _VERBOSITY_LEVELS["default"]:
@@ -485,10 +527,13 @@ def _log_inspector_outcome(
     if not findings:
         icon = "✅" if outcome["status"] == "passed" else "❌"
         log(f"{icon} {outcome['message']}")
-    if native_html_out:
-        log(f"📄 Native HTML: {native_html_out}")
+    if env.get("native_html_output_path"):
+        log(f"📄 Report: {env['native_html_output_path']}")
+    if env.get("inspector_html_output_path") not in (None, env.get("native_html_output_path")):
+        log(f"📄 PBIR Inspector's page: {env['inspector_html_output_path']}")
     if findings:
-        log(f"📊 {len(findings)} finding(s) ({outcome['error_count']} error(s), {outcome['warning_count']} warning(s))")
+        counts = f"{outcome['error_count']} error(s), {outcome['warning_count']} warning(s)"
+        log(f"📊 {len(findings)} finding(s) ({counts}): {count_line(findings, paired)}")
         if level >= _VERBOSITY_LEVELS["verbose"]:
             _print_findings_table(findings)
 
@@ -527,7 +572,10 @@ def run_inspector(args: argparse.Namespace) -> int:
     emit_html: bool = getattr(args, "emit_html", False)
 
     level = _verbosity()
-    _log_run_header(level, artifact_stem, artifact_path, rules_path, inspector_path, output_path, native_out)
+    contract_summary = Path(args.contract_summary) if getattr(args, "contract_summary", None) else None
+    unapplied = getattr(args, "contract_unapplied", None) or ""
+    _log_run_header(level, artifact_stem, artifact_path, rules_path, inspector_path, output_path, native_out,
+                    contract=contract_line(artifact_path, contract_summary, unapplied))
 
     # Ensure output directories exist before invoking the tool.
     native_out.parent.mkdir(parents=True, exist_ok=True)
@@ -552,7 +600,7 @@ def run_inspector(args: argparse.Namespace) -> int:
     result = _run_inspector_process(command, output_path, artifact_path, rules_path, native_out, inspector_path)
     if isinstance(result, int):
         return result
-    proc, elapsed_ms = result
+    proc, timer = result
 
     if level >= _VERBOSITY_LEVELS["debug"] and (proc.stdout or proc.stderr):
         log("--- stdout ---")
@@ -563,12 +611,18 @@ def run_inspector(args: argparse.Namespace) -> int:
 
     raw_text = _read_native_output(native_out, proc.stdout)
     raw_findings = parse_findings(raw_text)
-    findings = [_normalize_finding(f) for f in raw_findings if _is_violation(f)]
-    test_results = _pbir_test_results(raw_findings)
+    page_names = _visual_page_names(artifact_path)
+    findings = tag_sources([_normalize_finding(f, page_names) for f in raw_findings if _is_violation(f)])
+    test_results = tag_sources(_pbir_test_results(raw_findings, page_names))
     native_html_out = _locate_native_html(native_out, emit_html, inspector_path)
+    if native_html_out:  # its Ruleset Name filter can then tell the contract's results apart
+        mark_contract_ruleset(native_html_out)
 
     outcome = _classify_inspector_result(findings, proc.returncode, has_output=bool(raw_findings))
-    write_results(
+    if unapplied and outcome["status"] != "error":  # a tool that never ran stays the error it is
+        findings.append(unapplied_finding(unapplied))
+        outcome = _classify_inspector_result(findings, proc.returncode)
+    env = write_results(
         WrapperResult(
             output_path,
             outcome["status"],
@@ -576,13 +630,17 @@ def run_inspector(args: argparse.Namespace) -> int:
             artifact_path,
             message=outcome["message"],
             native_out=native_out,
-            duration_ms=elapsed_ms,
+            duration_ms=timer.elapsed_ms,
+            started_at=timer.started_at,
             test_results=test_results,
         ),
         rules_path,
         native_html_out=native_html_out,
+        contract_summary=contract_summary,
+        report_page=emit_html,
+        unpaired="" if contract_summary is not None else unpaired_reason(artifact_path, unapplied),
     )
-    _log_inspector_outcome(outcome, findings, native_html_out, level)
+    _log_inspector_outcome(outcome, findings, env, level, paired=contract_summary is not None)
 
     if outcome["status"] == "passed":
         return 0
@@ -622,6 +680,16 @@ def main() -> int:
             "Path where the PBIR Inspector envelope JSON will be written "
             "(default: fab-test-results/pbir/<stem>/envelope.json)"
         ),
+    )
+    parser.add_argument(
+        "--contract-summary",
+        default=None,
+        help="Slicer contract summary JSON (as-of date, resolved values) to copy into the envelope",
+    )
+    parser.add_argument(
+        "--contract-unapplied",
+        default=None,
+        help="Why a slicer contract for this report could not apply; recorded as a finding",
     )
     parser.add_argument(
         "--emit-html",

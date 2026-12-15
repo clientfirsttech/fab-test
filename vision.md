@@ -42,8 +42,18 @@ Constraints {
   (backward compat) => existing commands, env vars, and result paths released in
                        1.0.0 and later keep working; new surfaces are additive
                        and optional
+  (output modes)  => a new command, flag or output is run under -q, the default, -v,
+                     --format json and --report / --open-report before review passes:
+                     -q prints only the result, the default adds what a person acts on,
+                     -v adds per-item detail, json stdout stays one document, and the
+                     HTML report shows what the terminal shows. A flag that doesn't
+                     apply is refused naming the command that does, never left to
+                     argparse's "unrecognized arguments"
   (secrets)       => credentials are never written to stdout, result envelopes, the run
                      manifest, or telemetry
+  (vulnerabilities) => a known vulnerability in a version uv.lock pins is found within
+                     a day, not at the next push, and its fix reaches main only
+                     through dev and a person's review
   (documentation) => an epic is not done until all three callers are documented: the
                      agent has a skill, the human has updated docs, and the pipeline
                      has YAML that is easy to produce. Any one missing => not done
@@ -66,7 +76,7 @@ The coverage floor and the granular-test constraint pull in opposite directions 
 | Review / commit checkpoint | Full suite with coverage | Reported; below 80% blocks the commit |
 | CI | Full suite with `--cov-fail-under=80` | Enforced; build fails below the floor |
 
-Rules: coverage is scoped to `src/fab_test` (tests are excluded from the denominator), the 80% floor is a ratchet that does not go down, and the threshold lives in the CI invocation — **not** in `pytest.ini`, where it would fail every granular run and defeat the token-saving constraint.
+Rules: coverage is scoped to `src/fab_test` (tests are excluded from the denominator) and counts branches as well as lines (`branch = true`; Test Quality epic), the 80% floor is a ratchet that does not go down, and the threshold lives in the CI invocation — **not** in `pytest.ini`, where it would fail every granular run and defeat the token-saving constraint.
 
 One module is omitted from the denominator, by explicit path in `[tool.coverage.run]`: `validate_fabric_service_client.py`. It needs a live service to execute at all, so a unit test could only assert that its argument parser accepts flags — which would inflate the figure rather than improve it. `eventhouse_logger.py` was listed too until it earned a seam (Eventhouse Shipping §5): the ingest needs a cluster, but the validators deciding what reaches the wire never did, and being omitted is how they went untested entirely. Exclusions are single files, never patterns, so library code added later cannot fall into the gap; `tests/test_coverage_config.py` fails if an entry goes stale or if a core CLI module is ever listed.
 
@@ -98,6 +108,7 @@ The callers worth enumerating for the surfaces that keep biting:
 | Artifact discovery | `_run_analyzer`, `list`, `explain`, the aggregate summary |
 | Table widths | the summary, the findings tables, the analyzer wrappers |
 | Envelope writing | every `invoke_*` wrapper |
+| Results folder name (`results_stem`) | every command builder, envelope read, the run manifest, `explain`, the summary and index, telemetry's `artifact_name`, PR comment headings |
 
 Before editing one of these, list its callers. After editing, run each. "It worked for
 the command I was asked about" is the failure mode, not the verification.

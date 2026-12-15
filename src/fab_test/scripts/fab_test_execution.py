@@ -23,40 +23,45 @@ from ._analyzer_annotations import (
 )
 from ._analyzer_envelope import severity_counts, write_envelope
 from ._cli_utils import CHECKOUT_REMEDIATION, narrate, skipped_checkout_lines
+from ._command_builders import (
+    bound_desktop_instance as _bound_desktop_instance,
+)
+from ._command_builders import (
+    build_command as _build_command,
+)
+from ._command_builders import (
+    playwright_test_cases_dir as _playwright_test_cases_dir,
+)
 from ._config import resolve_setting
-from ._credentials import configured_workspace, redact_secrets
+from ._credentials import redact_secrets
 from ._fab_test_context import (
     _DEFAULT_SUBPROCESS_TIMEOUT,
     _PYPROJECT_CONFIG,
-    RESULTS_ROOT,
 )
-from ._playwright_changed import changed_since_requested, resolve_changed_reports
 from ._playwright_dataset_target import (
     DatasetTargetExit,
-    dataset_target_requested,
-    dataset_workspace_only_requested,
-    resolve_dataset_targets,
-    resolve_dataset_workspace_artifact,
-    resolve_dataset_workspace_targets,
-    resolve_workspace_reports,
-    workspace_reports_requested,
 )
 from ._playwright_timeout_scaling import (
     Narration as PlaywrightNarration,
 )
 from ._playwright_timeout_scaling import run_playwright_with_scaled_timeout
+from ._readiness import (
+    preflight_error as _preflight_error,
+)
 from ._report_html import resolve_report
+from ._results_stem import results_stem
 from ._run_manifest import RunManifest
-from ._scan import find_rdl_files as _find_rdl_files
+from ._run_targets import (
+    _discover_for,
+    _manifest_target,
+    _target_of,
+)
 from ._scan import find_skipped_checkouts as _find_skipped_checkouts
 from ._service_export import (
     ServiceExportError,
-    build_service_client,
-    export_for_analyzer,
-    is_service_run,
     service_skip_exit,
 )
-from ._target import target_from_args
+from ._slicer_contract_run import unused_contract_notices
 from .fab_test_registry import (
     ANALYZER_REGISTRY as _ANALYZER_REGISTRY,
 )
@@ -64,25 +69,10 @@ from .fab_test_registry import (
     applicable_analyzers as _applicable_analyzers,
 )
 from .fab_test_registry import (
-    bound_desktop_instance as _bound_desktop_instance,
-)
-from .fab_test_registry import (
-    build_command as _build_command,
-)
-from .fab_test_registry import (
-    discover_artifacts as _discover,
-)
-from .fab_test_registry import (
     discover_pbip_sources as _discover_pbip_sources,
 )
 from .fab_test_registry import (
     is_repository_scoped as _is_repository_scoped,
-)
-from .fab_test_registry import (
-    playwright_test_cases_dir as _playwright_test_cases_dir,
-)
-from .fab_test_registry import (
-    preflight_error as _preflight_error,
 )
 from .fab_test_summary import _print_summary, _read_artifact_envelope
 from .fab_test_telemetry import (
@@ -92,7 +82,6 @@ from .fab_test_telemetry import (
     _telemetry_destination,
 )
 from .playwright_validation.execution_config import resolve_jobs
-from .playwright_validation.resolver import resolve_workspace_id
 
 # Referenced by _run_analyzer via _is_ci(); a module-level function rather
 # than inline os.environ reads so tests can monkeypatch it as one seam.
@@ -366,7 +355,7 @@ def _load_artifact_envelope(
     analyzer produced no envelope and no clean exit -- its stderr is then
     the only record of why.
     """
-    envelope = _read_artifact_envelope(output_dir, name, artifact.stem)
+    envelope = _read_artifact_envelope(output_dir, name, results_stem(artifact))
     if envelope is not None:
         return envelope, False
     if returncode == 0:
@@ -388,12 +377,13 @@ def _stamp_mode(
     envelope: dict[str, Any], args: argparse.Namespace, output_dir: Path, name: str, artifact: Path
 ) -> None:
     """Add the additive ``mode``/``source`` fields, in memory and in the envelope file."""
-    resolved = getattr(args, "resolved_mode", None)
+    resolved = (getattr(args, "data_agent_mode", None) if name == "data_agent"
+                else getattr(args, "resolved_mode", None))
     if resolved is None:
         return
     envelope["mode"] = resolved.mode
     envelope["source"] = resolved.source
-    path = output_dir / name / artifact.stem / "envelope.json"
+    path = output_dir / name / results_stem(artifact) / "envelope.json"
     if path.exists():
         with contextlib.suppress(OSError):
             path.write_text(json.dumps(envelope, indent=2), encoding="utf-8")
@@ -425,10 +415,10 @@ def _finalize_artifact_run(
     _send_telemetry(name, artifact, envelope, args, ctx.telemetry)
 
     if ctx.manifest is not None:
-        envelope_path = output_dir / name / artifact.stem / "envelope.json"
+        envelope_path = output_dir / name / results_stem(artifact) / "envelope.json"
         ctx.manifest.record_artifact(
             name,
-            artifact.stem,
+            results_stem(artifact),
             envelope.get("status", "unknown"),
             str(envelope_path) if envelope_path.exists() else None,
             errors,
@@ -451,7 +441,7 @@ def _run_one_artifact(
 ) -> tuple[str, int]:
     """Run one analyzer against one artifact. Returns (stem, exit_code)."""
     output_format = getattr(args, "output_format", "text")
-    display_name = "." if _is_repository_scoped(name) else artifact.stem
+    display_name = "." if _is_repository_scoped(name) else results_stem(artifact)
     quiet = getattr(args, "quiet", False)
     if not quiet:
         _announce_artifact_run(name, display_name, index, total, ctx, output_format)
@@ -471,7 +461,7 @@ def _run_one_artifact(
         # the flat outer timeout unchanged.
         test_cases_path = _playwright_test_cases_dir(output_dir, artifact) / "test-cases.json"
 
-    envelope_file = output_dir / name / artifact.stem / "envelope.json"
+    envelope_file = output_dir / name / results_stem(artifact) / "envelope.json"
     with contextlib.suppress(OSError):  # an aborted run must not inherit (and re-stamp) an earlier envelope
         envelope_file.unlink(missing_ok=True)
 
@@ -494,187 +484,7 @@ def _run_one_artifact(
     )
     outcome = (aborted, int((time.monotonic() - started) * 1000))
     artifact_code = _finalize_artifact_run(name, artifact, args, ctx, proc, envelope, outcome, output_dir)
-    return (artifact.stem, artifact_code)
-
-
-def _manifest_target(args: argparse.Namespace) -> dict[str, Any] | None:
-    """Return the resolved target as a plain dict for `run.json`, or None."""
-    target = getattr(args, "resolved_target", None)
-    if target is None:
-        return None
-    manifest = target.as_dict(getattr(args, "workspace_id", "") or "")
-    mode = getattr(args, "resolved_mode", None)
-    if manifest["workspace"] is None and mode is not None and mode.mode == "service":
-        # `--workspace NAME --artifact X`: the target is a bare name, and the
-        # workspace came from the flag.
-        manifest["workspace"] = mode.workspace
-    return manifest
-
-
-def _resolve_workspace_target(args: argparse.Namespace) -> int | None:
-    """Turn a workspace *name* into the ID the analyzers accept.
-
-    Returns an exit code on failure, or None when there is nothing to do
-    -- which is the overwhelmingly common case, so the Fabric client is
-    imported and built only when a workspace was actually named. A GUID
-    short-circuits inside `resolve_workspace_id` without a round trip.
-    """
-    target = _target_of(args)
-    if target is not None and target.workspace:
-        name = target.workspace
-    elif not getattr(args, "workspace_id", ""):
-        name = (getattr(args, "file_config", None) or {}).get("workspace", "")
-    else:
-        # --workspace stores its value in workspace_id, which may be a display name.
-        name = args.workspace_id
-    if not name:
-        return None
-
-    from .playwright_validation.resolver import _GUID_PATTERN
-    if _GUID_PATTERN.match(name.strip()):
-        # Already an ID: skip building a client for nothing.
-        args.workspace_id = name.strip()
-        return None
-    return _lookup_workspace_id(args, name)
-
-
-def _lookup_workspace_id(args: argparse.Namespace, name: str) -> int | None:
-    """Resolve a display name into args.workspace_id; an exit code on failure, else None."""
-    from .playwright_validation.fabric_service_client import build_fabric_service_client, credential_failure_detail
-    from .playwright_validation.resolver import AmbiguousWorkspaceError, ServiceResolutionError, WorkspaceNotFoundError
-
-    try:
-        if getattr(args, "interactive", False):
-            client = build_service_client(args)
-        else:
-            client = build_fabric_service_client(env_file=getattr(args, "playwright_env_file", None))
-            args._service_client = client
-        args.workspace_id = resolve_workspace_id(client, name)
-    except ServiceExportError as exc:
-        print(f"  ✗ fab-test: {exc}", file=sys.stderr)
-        return exc.code
-    except AmbiguousWorkspaceError as exc:
-        print(f"  ✗ fab-test: {exc}", file=sys.stderr)
-        return 2
-    except WorkspaceNotFoundError as exc:
-        print(f"  ✗ fab-test: {exc}", file=sys.stderr)
-        return 1
-    except ServiceResolutionError as exc:
-        detail = "".join(f"\n    {line}" for line in credential_failure_detail(exc, getattr(args, "verbose", 0) or 0))
-        print(f"  ✗ fab-test: could not resolve workspace '{name}': {exc}{detail}", file=sys.stderr)
-        return 1
-    return None
-
-
-# One definition, shared with fab_test_summary, so a second discovery pass
-# cannot drift back to reading args.artifact directly -- which it did, and
-# which crashed `fab-test all --artifact X`.
-_target_of = target_from_args
-
-
-def _playwright_remote_target(args: argparse.Namespace) -> Path | None:
-    """A playwright target named explicitly, with an environment to resolve it
-    against, but no matching local folder.
-
-    Playwright never reads report content from disk for either report type --
-    the local folder under ``--artifact-dir`` is purely a naming anchor for
-    the "discover everything" batch case. A caller who named a specific
-    report (``--artifact NAME`` or ``WORKSPACE.Workspace/NAME.Type``) and an
-    environment has stated an intent to resolve it live via ``resolve_report``,
-    which a paginated (RDL) report especially needs: this repo's
-    ``fabric-artifacts/`` tree only ever holds PBIR-format interactive
-    reports, so an RDL report can never have a local folder to be found by at
-    all. A real filesystem path (``./src/Sales.Report``) is left alone --
-    naming a specific location and finding nothing there is a real miss, not
-    a signal to resolve remotely.
-    """
-    target = _target_of(args)
-    if target is None or target.scope not in ("path", "workspace"):
-        return None
-    if target.scope == "path" and target.path is not None:
-        return None
-    environment = getattr(args, "environment", "") or os.getenv("FABRIC_ENVIRONMENT", "")
-    workspace = configured_workspace(args, playwright=False)
-    if not environment and not workspace:
-        return None
-    return Path(target.name)
-
-
-def _discover_rdl_files(args: argparse.Namespace, output_dir: Path) -> list[Path]:
-    """Return local ``.rdl`` files matching the current target, if any.
-
-    A paginated report is a flat ``NAME.rdl`` file, not a folder with a
-    Fabric type suffix -- ``discover_artifacts``/`scan` cannot find it, since
-    they only ever match directory names. Narrowed the same way
-    `discover_artifacts` narrows a directory match: a target naming a
-    different type finds nothing, and a target naming a name filters to it.
-    """
-    target = _target_of(args)
-    if target is not None and target.type is not None and target.type != "PaginatedReport":
-        return []
-    files = _find_rdl_files(Path(args.artifact_dir), excluded_paths=[output_dir])
-    if target is None or target.name is None:
-        return files
-    return [f for f in files if f.stem == target.name]
-
-
-def _playwright_service_resolved_target(args: argparse.Namespace) -> list[Path] | None:
-    """Return a service-resolved target list for one of playwright's
-    non-local modes, or ``None`` when none apply and ordinary discovery
-    should decide instead.
-
-    Covers `--changed-since` and an impact manifest, `--dataset-id` (that
-    dataset's dependents), and `--dataset-workspace-id` alone (every dataset
-    in that workspace) -- split out of `_discover_for` so its own early
-    returns don't count against that function's return-count budget.
-    """
-    if getattr(args, "impact_manifest", None):
-        return [Path(".")]
-    if changed_since_requested(args):
-        return resolve_changed_reports(args)
-    if workspace_reports_requested(args):
-        return resolve_workspace_reports(args)
-    if dataset_target_requested(args):
-        return resolve_dataset_targets(args)
-    if dataset_workspace_only_requested(args):
-        return resolve_dataset_workspace_targets(args)
-    return None
-
-
-def _discover_for(name: str, args: argparse.Namespace, glob: str) -> list[Path]:
-    """Return the artifacts ``name`` will run against.
-
-    Two analyzers do not discover at all: a repository-scoped one runs once
-    against the repo metadata, and impact-manifest- or dataset-driven
-    Playwright validates a service-resolved set whatever exists locally.
-    """
-    if _is_repository_scoped(name):
-        return [Path(".")]
-    if is_service_run(name, args):
-        return export_for_analyzer(name, args, Path(getattr(args, "output_dir", RESULTS_ROOT)))
-    if name == "playwright":
-        resolved = _playwright_service_resolved_target(args)
-        if resolved is not None:
-            return resolved
-    output_dir = Path(getattr(args, "output_dir", RESULTS_ROOT))
-    discovered = _discover(Path(args.artifact_dir), glob, _target_of(args), output_dir=output_dir)
-    if name == "playwright":
-        # playwright's own registered glob only ever covers *.Report, so a
-        # paginated report -- a flat .rdl file, never discovered by the
-        # directory-suffix scan above -- needs its own lookup or a batch run
-        # (no --artifact) would never find one at all.
-        discovered = discovered + _discover_rdl_files(args, output_dir)
-        if not discovered:
-            remote = _playwright_remote_target(args)
-            if remote is not None:
-                return [remote]
-            # Last resort: --dataset-workspace-id with a bare name and no
-            # local match -- resolve it against Fabric to tell a report
-            # from a dataset (Playwright Dataset Target epic).
-            dataset_remote = resolve_dataset_workspace_artifact(args)
-            if dataset_remote is not None:
-                return dataset_remote
-    return discovered
+    return (results_stem(artifact), artifact_code)
 
 
 def _report_no_artifacts(name: str, glob: str, args: argparse.Namespace, *, emit_own_json: bool) -> int:
@@ -773,6 +583,13 @@ def _report_dry_run(
                     "dry_run": True,
                     "target": resolved,
                     "artifacts": [a.name for a in artifacts],
+                    **({"mode": args.data_agent_mode.mode, "source": args.data_agent_mode.source,
+                        "denominators": [
+                            {"artifact": str(a), "agent": args.data_agent_names[a],
+                             "tests": str(args.data_agent_suites[a]) if args.data_agent_suites[a] else None,
+                             "status": "planned" if args.data_agent_suites[a] else "skipped"}
+                            for a in artifacts
+                        ]} if name == "data_agent" else {}),
                 },
                 indent=2,
             )
@@ -883,6 +700,8 @@ def _run_analyzer(
 
     verbosity = _verbosity_env(args)
     timeout, timeout_is_default = _resolve_timeout(args)
+    if name == "data_agent":
+        args.data_agent_timeout = max(0.1, timeout - 2)  # leave the wrapper time to persist a timeout envelope
     ctx = _RunContext(
         in_ci=_is_ci(),
         sub_env=_analyzer_sub_env(args, output_format),
@@ -905,6 +724,8 @@ def _run_analyzer(
     else:
         results = [_run(pair) for pair in indexed]
 
+    for notice in unused_contract_notices(args) if name == "pbir" else []:
+        narrate(notice, output_format=output_format)
     return max(service_skip_exit(name, args), _print_summary(  # a skipped report never passed
         name,
         results,

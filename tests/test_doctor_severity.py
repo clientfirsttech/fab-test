@@ -16,8 +16,8 @@ import argparse
 import pytest
 
 from fab_test.scripts import _credentials
-from fab_test.scripts import fab_test_registry as registry
-from fab_test.scripts.fab_test_summary import _print_doctor
+from fab_test.scripts import _readiness as readiness
+from fab_test.scripts._admin_output import _print_doctor
 
 _WS = "798dfd00-0081-45d3-a7a7-f74f62e57277"
 _STATUSES = {"ready", "warning", "info", "error"}
@@ -41,10 +41,13 @@ def _clean(monkeypatch, tmp_path):
     ):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("PLAYWRIGHT_ENV_FILE", str(tmp_path / "none.env"))
-    monkeypatch.setattr(registry, "desktop_ports", list)
+    monkeypatch.setattr(readiness, "desktop_ports", list)
     monkeypatch.setattr(_credentials, "ambient_credential_available", lambda: True)
-    from fab_test.scripts import _pql_identity
+    monkeypatch.setattr(_credentials, "az_cli_available", lambda: True)
+    from fab_test.scripts import _cloud_readiness, _pql_identity, _service_export
 
+    monkeypatch.setattr(_cloud_readiness, "az_cli_available", lambda: True)
+    monkeypatch.setattr(_service_export, "az_cli_available", lambda: True)
     monkeypatch.setattr(_pql_identity, "identity_check", lambda: None)  # no az / pql-test subprocess
 
 
@@ -71,7 +74,7 @@ def test_a_service_principal_without_a_workspace_is_a_warning_about_the_workspac
 ):
     _service_principal(monkeypatch)
 
-    result = registry.check_readiness(analyzer, _args())
+    result = readiness.check_readiness(analyzer, _args())
 
     assert result["status"] == "warning"
     assert result["ready"] is False
@@ -84,7 +87,7 @@ def test_a_service_principal_without_a_workspace_is_a_warning_about_the_workspac
 
 @pytest.mark.parametrize("analyzer", ["pql_test", "dependencies"])
 def test_an_ambient_credential_without_a_workspace_is_info_naming_az_login(analyzer):
-    result = registry.check_readiness(analyzer, _args())
+    result = readiness.check_readiness(analyzer, _args())
 
     assert result["status"] == "info"
     assert result["ready"] is None
@@ -95,7 +98,7 @@ def test_an_ambient_credential_without_a_workspace_is_info_naming_az_login(analy
 
 
 def test_playwright_without_a_workspace_or_service_principal_is_info_without_az_login():
-    result = registry.check_readiness("playwright", _args())
+    result = readiness.check_readiness("playwright", _args())
 
     assert result["status"] == "info"
     assert "run `az login`" not in result["remediation"].lower()
@@ -106,7 +109,7 @@ def test_playwright_without_a_workspace_or_service_principal_is_info_without_az_
 def test_no_credential_machinery_at_all_is_still_info(monkeypatch):
     monkeypatch.setattr(_credentials, "ambient_credential_available", lambda: False)
 
-    result = registry.check_readiness("pql_test", _args())
+    result = readiness.check_readiness("pql_test", _args())
 
     assert result["status"] == "info"
 
@@ -114,7 +117,7 @@ def test_no_credential_machinery_at_all_is_still_info(monkeypatch):
 def test_a_partial_service_principal_without_a_workspace_is_an_error(monkeypatch):
     monkeypatch.setenv("FABRIC_TENANT_ID", "tenant-1")
 
-    result = registry.check_readiness("pql_test", _args())
+    result = readiness.check_readiness("pql_test", _args())
 
     assert result["status"] == "error"
     assert result["ready"] is False
@@ -123,20 +126,20 @@ def test_a_partial_service_principal_without_a_workspace_is_an_error(monkeypatch
 
 
 def test_pql_test_remediation_offers_desktop():
-    assert "Power BI Desktop" in registry.check_readiness("pql_test", _args())["remediation"]
+    assert "Power BI Desktop" in readiness.check_readiness("pql_test", _args())["remediation"]
 
 
 @pytest.mark.parametrize("analyzer", ["playwright", "dependencies"])
 def test_the_playwright_family_remediation_names_its_env_file_key(analyzer, monkeypatch):
     _service_principal(monkeypatch)
 
-    assert "PLAYWRIGHT_WORKSPACE_ID" in registry.check_readiness(analyzer, _args())["remediation"]
+    assert "PLAYWRIGHT_WORKSPACE_ID" in readiness.check_readiness(analyzer, _args())["remediation"]
 
 
 def test_pql_test_with_a_running_desktop_stays_ready(monkeypatch):
-    monkeypatch.setattr(registry, "desktop_ports", lambda: [51001])
+    monkeypatch.setattr(readiness, "desktop_ports", lambda: [51001])
 
-    result = registry.check_readiness("pql_test", _args())
+    result = readiness.check_readiness("pql_test", _args())
 
     assert result["status"] == "ready"
 
@@ -149,26 +152,91 @@ def test_pql_test_with_a_running_desktop_stays_ready(monkeypatch):
 def test_a_workspace_and_service_principal_is_ready(monkeypatch):
     _service_principal(monkeypatch)
 
-    assert registry.check_readiness("playwright", _args(workspace_id=_WS))["status"] == "ready"
+    assert readiness.check_readiness("playwright", _args(workspace_id=_WS))["status"] == "ready"
 
 
 def test_a_workspace_with_only_az_login_is_ready_for_pql_test():
-    assert registry.check_readiness("pql_test", _args(workspace_id=_WS))["status"] == "ready"
+    assert readiness.check_readiness("pql_test", _args(workspace_id=_WS))["status"] == "ready"
 
 
 def test_a_workspace_with_only_az_login_is_an_error_for_playwright():
-    assert registry.check_readiness("playwright", _args(workspace_id=_WS))["status"] == "error"
+    assert readiness.check_readiness("playwright", _args(workspace_id=_WS))["status"] == "error"
 
 
 def test_a_workspace_with_a_partial_service_principal_is_an_error(monkeypatch):
     monkeypatch.setenv("FABRIC_TENANT_ID", "tenant-1")
 
-    assert registry.check_readiness("pql_test", _args(workspace_id=_WS))["status"] == "error"
+    assert readiness.check_readiness("pql_test", _args(workspace_id=_WS))["status"] == "error"
 
 
 @pytest.mark.parametrize("analyzer", ["pql_lint", "rdl", "pql_test", "playwright"])
 def test_every_readiness_row_carries_a_status(analyzer):
-    assert registry.check_readiness(analyzer, _args())["status"] in _STATUSES
+    assert readiness.check_readiness(analyzer, _args())["status"] in _STATUSES
+
+
+# --------------------------------------------------------------------------- #
+# Azure CLI presence (Doctor Az Detection epic)
+# --------------------------------------------------------------------------- #
+
+
+def test_a_workspace_with_ambient_credentials_and_no_az_cli_is_an_error(monkeypatch):
+    from fab_test.scripts import _cloud_readiness
+
+    monkeypatch.setattr(_cloud_readiness, "az_cli_available", lambda: False)
+
+    result = readiness.check_readiness("pql_test", _args(workspace_id=_WS))
+
+    assert result["status"] == "error"
+    assert result["ready"] is False
+    assert "Azure CLI" in result["reason"]
+    assert "not installed" in result["reason"]
+    assert "Install the Azure CLI" in result["remediation"]
+
+
+def test_a_workspace_with_ambient_credentials_and_az_cli_present_is_still_ready(monkeypatch):
+    from fab_test.scripts import _cloud_readiness
+
+    monkeypatch.setattr(_cloud_readiness, "az_cli_available", lambda: True)
+
+    result = readiness.check_readiness("pql_test", _args(workspace_id=_WS))
+
+    assert result["status"] == "ready"
+
+
+def test_a_service_principal_is_unaffected_by_a_missing_az_cli(monkeypatch):
+    from fab_test.scripts import _cloud_readiness
+
+    _service_principal(monkeypatch)
+    monkeypatch.setattr(_cloud_readiness, "az_cli_available", lambda: False)
+
+    # "dependencies", not "playwright": this assertion is about the az-presence
+    # branch, not about whether the playwright runner extra is installed here.
+    assert readiness.check_readiness("dependencies", _args(workspace_id=_WS))["status"] == "ready"
+
+
+def test_no_workspace_never_probes_the_az_cli(monkeypatch):
+    from fab_test.scripts import _cloud_readiness
+
+    def _boom():
+        raise AssertionError("az_cli_available must not be called without a workspace")
+
+    monkeypatch.setattr(_cloud_readiness, "az_cli_available", _boom)
+
+    result = readiness.check_readiness("pql_test", _args())
+
+    assert result["status"] == "info"
+
+
+def test_a_missing_az_cli_is_reported_before_the_pql_test_identity_check(monkeypatch):
+    from fab_test.scripts import _cloud_readiness
+
+    _identity(monkeypatch, None)  # az not found: identity_check cannot compare
+    monkeypatch.setattr(_cloud_readiness, "az_cli_available", lambda: False)
+
+    result = readiness.check_readiness("pql_test", _args(workspace_id=_WS))
+
+    assert result["status"] == "error"
+    assert "Azure CLI" in result["reason"]
 
 
 # --------------------------------------------------------------------------- #
@@ -257,6 +325,40 @@ def test_the_service_line_offers_no_interactive_sign_in_in_ci(monkeypatch):
     assert "--interactive" not in line
 
 
+def test_the_service_line_names_a_missing_az_cli(monkeypatch):
+    """Given an ambient credential and no `az`, should say so (Doctor Az Detection epic)."""
+    from fab_test.scripts import _service_export
+    from fab_test.scripts._service_export import service_readiness
+
+    monkeypatch.setattr(_service_export, "az_cli_available", lambda: False)
+
+    line = service_readiness(_args())
+
+    assert "Azure CLI" in line
+    assert "not installed" in line
+
+
+def test_the_service_line_is_silent_about_az_when_it_is_present():
+    from fab_test.scripts._service_export import service_readiness
+
+    line = service_readiness(_args())
+
+    assert "Azure CLI" not in line
+
+
+def test_the_service_line_does_not_mention_az_for_a_service_principal(monkeypatch):
+    """A configured service principal never needs `az`, missing or not."""
+    from fab_test.scripts import _service_export
+    from fab_test.scripts._service_export import service_readiness
+
+    _service_principal(monkeypatch)
+    monkeypatch.setattr(_service_export, "az_cli_available", lambda: False)
+
+    line = service_readiness(_args())
+
+    assert "Azure CLI" not in line
+
+
 # --------------------------------------------------------------------------- #
 # A tool fetched on first run is not broken
 # --------------------------------------------------------------------------- #
@@ -285,7 +387,7 @@ def _identity(monkeypatch, result):
 def test_pql_test_signed_in_as_another_account_is_an_error(monkeypatch):
     _identity(monkeypatch, ("john@kerski.net", "fab-test is signed in as john@kerski.net but pql-test as x@y.z."))
 
-    result = registry.check_readiness("pql_test", _args(workspace_id=_WS))
+    result = readiness.check_readiness("pql_test", _args(workspace_id=_WS))
 
     assert result["status"] == "error"
     assert "x@y.z" in result["remediation"]
@@ -294,7 +396,7 @@ def test_pql_test_signed_in_as_another_account_is_an_error(monkeypatch):
 def test_pql_test_signed_in_as_the_same_account_is_ready_and_says_so(monkeypatch):
     _identity(monkeypatch, ("john@kerski.net", None))
 
-    result = registry.check_readiness("pql_test", _args(workspace_id=_WS))
+    result = readiness.check_readiness("pql_test", _args(workspace_id=_WS))
 
     assert result["status"] == "ready"
     assert "john@kerski.net" in result["reason"]
@@ -304,7 +406,7 @@ def test_pql_test_signed_in_as_the_same_account_is_ready_and_says_so(monkeypatch
 def test_pql_test_identity_that_cannot_be_compared_stays_unverified(monkeypatch):
     _identity(monkeypatch, None)
 
-    result = registry.check_readiness("pql_test", _args(workspace_id=_WS))
+    result = readiness.check_readiness("pql_test", _args(workspace_id=_WS))
 
     assert result["status"] == "ready"
     assert "unverified" in result["reason"]
@@ -314,10 +416,10 @@ def test_a_service_principal_never_runs_the_identity_check(monkeypatch):
     _service_principal(monkeypatch)
     _identity(monkeypatch, ("a@b.c", "must not be used"))
 
-    assert registry.check_readiness("pql_test", _args(workspace_id=_WS))["status"] == "ready"
+    assert readiness.check_readiness("pql_test", _args(workspace_id=_WS))["status"] == "ready"
 
 
 def test_dependencies_never_runs_the_identity_check(monkeypatch):
     _identity(monkeypatch, ("a@b.c", "must not be used"))
 
-    assert registry.check_readiness("dependencies", _args(workspace_id=_WS))["status"] == "ready"
+    assert readiness.check_readiness("dependencies", _args(workspace_id=_WS))["status"] == "ready"

@@ -182,14 +182,20 @@ def test_explicit_flag_ships_when_only_lakehouse_is_configured():
 
 @pytest.mark.telemetry
 def test_validate_config_accepts_a_lakehouse_telemetry_block():
-    """Given a `telemetry.lakehouse` block, should validate."""
+    """Given a `telemetry.lakehouse` block, should validate; the block misspelled should not."""
     validate_config(_lakehouse_file_config())
+    with pytest.raises(ConfigError, match=r"'telemetry\.lakehous' \(did you mean 'lakehouse'\?\)"):
+        validate_config({"telemetry": {"lakehous": _lakehouse_file_config()["telemetry"]["lakehouse"]}})
 
 
 @pytest.mark.telemetry
 def test_validate_config_accepts_both_destinations_together():
-    """Given both `telemetry.eventhouse` and `telemetry.lakehouse`, should validate."""
+    """Given both `telemetry.eventhouse` and `telemetry.lakehouse`, should validate, and still check each."""
     validate_config(_both_file_config())
+    both = _both_file_config()
+    both["telemetry"]["eventhouse"]["cluster"] = "x"
+    with pytest.raises(ConfigError, match=r"'telemetry\.eventhouse\.cluster'"):
+        validate_config(both)
 
 
 @pytest.mark.telemetry

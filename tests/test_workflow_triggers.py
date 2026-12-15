@@ -28,6 +28,12 @@ contract tests against the `visual-error-testing` workspace on same-repository
 pull requests and pushes, behind the same `fabric-demo` Environment, and skips
 fork and dependabot PRs; `tests/test_playwright_workflows_drift.py` guards that.
 
+`data-agent-live.yml` (Data Agent Testing epic) is the third: it asks the
+deployed Data Agent with this repository's code, behind `fabric-demo`, but only
+when a file `fab-test data-agent` imports changes (a live agent needs a paid,
+running capacity), or by hand; `tests/test_data_agent_live_workflow.py` keeps
+its path filter equal to the run path's import closure.
+
 What is left is what a package repository needs: build, publish, rehearse,
 the setup GitHub Copilot's agent reads, and that one narrow demo.
 
@@ -52,6 +58,10 @@ _EXPECTED_WORKFLOWS = {
     "check-tool-updates.yml",
     "playwright-demo.yml",
     "live-ci.yml",
+    "data-agent-live.yml",
+    "security-sweep.yml",
+    # Security Release Automation: publishes a sweep-only release from main.
+    "security-release.yml",
 }
 
 _SELF_STARTING_TRIGGERS = ("push", "pull_request", "pull_request_target", "schedule")
@@ -124,6 +134,17 @@ def test_the_tools_the_workflows_call_exist():
                     assert (_ROOT / token).exists(), f"{name} calls missing {token}"
 
 
+@pytest.mark.fab_test
+@pytest.mark.parametrize("name", sorted(_EXPECTED_WORKFLOWS))
+def test_given_a_workflow_should_declare_its_token_permissions(name):
+    """Without `permissions:`, a job gets the repository's default token scope (CodeQL
+    actions/missing-workflow-permissions). Declared at the top, or on every job."""
+    data = yaml.safe_load((_WORKFLOWS / name).read_text(encoding="utf-8"))
+    undeclared = [job for job, spec in data["jobs"].items() if "permissions" not in spec]
+
+    assert "permissions" in data or undeclared == [], f"{name}: {undeclared} run with the default token scope"
+
+
 # --------------------------------------------------------------------------
 # check-tool-updates.yml (Tool Version Currency epic)
 # --------------------------------------------------------------------------
@@ -181,6 +202,15 @@ def test_dependabot_watches_pip_and_github_actions():
     ecosystems = {update["package-ecosystem"] for update in data["updates"]}
 
     assert ecosystems == {"pip", "github-actions"}, ecosystems
+
+
+@pytest.mark.fab_test
+def test_given_dependabot_should_send_every_update_to_dev():
+    """main is the default branch; updates that skip dev skip the review path (Security Sweep epic)."""
+    data = yaml.safe_load((_ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+
+    assert {u["package-ecosystem"]: u.get("target-branch") for u in data["updates"]} == {
+        "pip": "dev", "github-actions": "dev"}
 
 
 # --------------------------------------------------------------------------

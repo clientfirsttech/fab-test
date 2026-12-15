@@ -18,18 +18,20 @@ from __future__ import annotations
 
 import argparse
 import configparser
+import inspect
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+from fab_test.scripts._command_builders import _COMMAND_BUILDERS
 from fab_test.scripts.fab_test_admin import _TOOL_DISPLAY_NAMES
 from fab_test.scripts.fab_test_local import _LOCAL_ANALYZERS
 from fab_test.scripts.fab_test_parser import build_parser
 from fab_test.scripts.fab_test_registry import (
     _BOOTSTRAP_REGISTRY_NAME,
-    _COMMAND_BUILDERS,
     ANALYZER_REGISTRY,
     ANALYZER_SCOPES,
     HIDDEN_ANALYZERS,
@@ -96,6 +98,21 @@ def _unregistered(names: set[str]) -> set[str]:
     return names - set(ANALYZER_REGISTRY)
 
 
+# The wrapper module a builder runs: `_script_module("invoke_x")`, or `-m fab_test.scripts.invoke_x`.
+_WRAPPER_MODULE = re.compile(r'(?:_script_module\("|fab_test\.scripts\.)(invoke_\w+)')
+
+
+def _wrapper_source(name: str) -> str:
+    match = _WRAPPER_MODULE.search(inspect.getsource(_COMMAND_BUILDERS[name]))
+    assert match, f"{name}: its command builder names no invoke_* wrapper"
+    return (_ROOT / "src" / "fab_test" / "scripts" / f"{match.group(1)}.py").read_text(encoding="utf-8")
+
+
+def _wrappers_without(pattern: str) -> set[str]:
+    """Analyzers whose wrapper never writes ``pattern``: the report renders what the envelope holds."""
+    return {name for name in _COMMAND_BUILDERS if not re.search(pattern, _wrapper_source(name))}
+
+
 _CHECKS: dict[str, Callable[[], set[str]]] = {
     "scopes": lambda: _missing_from(set(ANALYZER_SCOPES)),
     "command builder": lambda: _missing_from(set(_COMMAND_BUILDERS)),
@@ -112,6 +129,11 @@ _CHECKS: dict[str, Callable[[], set[str]]] = {
     "unregistered name": lambda: _unregistered(
         set(_LOCAL_ANALYZERS) | set(_ANALYZERS_JSON["fab_test_all"]) | set(_TOOL_DISPLAY_NAMES) | _ANALYZER_MARKERS
     ),
+    # The report's full filterable list, and its "run ... UTC" line. A tripwire for a wrapper
+    # that never wires either up: the envelope write, and the run's clock. Each wrapper's own
+    # tests cover the hop between (WrapperResult -> build_envelope).
+    "envelope test_results": lambda: _wrappers_without(r'\w\["test_results"\] = '),
+    "envelope started_at": lambda: _wrappers_without(r"\bstarted_at=(?:timer|clock)\.started_at\b"),
 }
 
 _KNOWN_GAPS: dict[str, set[str]] = {
@@ -121,6 +143,9 @@ _KNOWN_GAPS: dict[str, set[str]] = {
     "artifact_analyzers static": {"a11y", "pql_lint"},
     "local bundle": {"a11y"},
     "conftest marker maps": {"a11y"},
+    # Neither writes a report.html yet; dependencies is repository-scoped.
+    "envelope test_results": {"pql_lint", "dependencies"},
+    "envelope started_at": {"pql_lint", "dependencies"},
 }
 
 

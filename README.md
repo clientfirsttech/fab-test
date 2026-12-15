@@ -16,7 +16,7 @@ every command in this README are unchanged.
 
 ### From PyPI (beta)
 
-The current release is the beta `1.9.0b11`. pip skips pre-releases unless you
+The current release is the beta `1.10.0b9`. pip skips pre-releases unless you
 pass `--pre` or name the version, so a bare `pip install cft-fab-test` finds
 nothing until the first final release.
 
@@ -24,7 +24,7 @@ nothing until the first final release.
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 
-pip install --pre cft-fab-test          # or pin it: "cft-fab-test==1.9.0b11"
+pip install --pre cft-fab-test          # or pin it: "cft-fab-test==1.10.0b9"
 
 fab-test --version
 ```
@@ -246,6 +246,84 @@ fab-test playwright --dataset-id <DATASET_GUID> --dataset-workspace-id <WORKSPAC
 fab-test dependencies --semantic-model SalesModel --env dev --env-file .env
 ```
 
+### Data Agent regression tests
+
+`fab-test data-agent` (alias `agent`) is on by default;
+`FAB_TEST_ENABLE_DATA_AGENT=0` turns it off. It tests deployed agents, never Power BI Desktop. A bare run takes
+its workspace from `FABRIC_WORKSPACE_ID` or `workspace:` in `fab-test.yml`;
+`--workspace NAME_OR_ID` overrides it and enumerates deployed agents.
+Enumeration over five agents requires `--all`.
+
+Each item's suite is `fab-tests/data-agent/Sales.DataAgent.promptfoo.yaml`:
+test files live in `fab-tests/` at the repository root, outside the Fabric
+Git-connected folder, where Commit to Git can't delete them and you can find
+them (`--tests-dir` or `tests_dir:` moves it). A suite pairs by
+`fabTestDataAgent`, equal to the item's `.platform` `config.logicalId`. The `.platform` display name identifies
+the deployed agent. Renaming either file does not break pairing. Missing suites
+are skipped; duplicate identity claims fail before evaluation.
+
+```bash
+fab-test data-agent --artifact-dir fabric-artifacts --dry-run --format json
+fab-test data-agent Sales.DataAgent --report
+fab-test data-agent "Dev.Workspace/Sales.DataAgent" --tests Sales.DataAgent.promptfoo.yaml
+```
+
+**First time?** [docs/DATA-AGENT-TESTS-WALKTHROUGH.md](https://github.com/clientfirsttech/fab-test/blob/main/docs/DATA-AGENT-TESTS-WALKTHROUGH.md)
+goes from a published agent to a passing suite in CI, with the init / lint / run
+flag table. Copy a pipeline from
+[`docs/examples/github-actions/data-agent-tests.yml`](https://github.com/clientfirsttech/fab-test/blob/main/docs/examples/github-actions/data-agent-tests.yml) or
+[`docs/examples/azure-devops/data-agent-tests.yml`](https://github.com/clientfirsttech/fab-test/blob/main/docs/examples/azure-devops/data-agent-tests.yml):
+each lints every suite, then asks the agents, on every change and weekly.
+
+The run needs Node.js >=22.22.0 and a full service principal
+(`FABRIC_TENANT_ID`, `FABRIC_CLIENT_ID`, `FABRIC_CLIENT_SECRET`, or the existing
+service-principal aliases). `--env-file` supplies a credential file. The
+principal needs the tenant setting **Service principals can use Fabric APIs**,
+**Member** or **Contributor** in the agent's workspace, and **read access to
+every data source** the agent uses: the agent queries as the caller, so sharing
+only the agent isn't enough ([Microsoft Learn](https://learn.microsoft.com/fabric/data-science/data-agent-service-principal)).
+The agent must be published, on a running paid capacity.
+Promptfoo 0.124.0 installs through the existing tool bootstrap. Conversation
+tests run sequentially in one Python worker. Redacted native results, the
+effective config, and the envelope live under
+`fab-test-results/data_agent/<item>/`; `--report` adds the standard HTML report.
+`all` includes the enabled analyzer only with a workspace configured; `local`
+never includes it.
+
+`fab-test data-agent tests init Sales` asks for your questions, one at a time:
+the expected answer (Enter if the agent should decline), how it matches in one
+key (`n` number, `c` contains, `x` exact, `s` starts with, `e` ends with,
+`p` pattern, `r` refuses; Enter takes the default shown), and any follow-ups
+asked in the same conversation. `?` lists suggestions from the agent's measures
+and tables, marking the ones it should decline (a table its source has but it
+leaves out); a number picks one. In CI, or for an agent, pass the same answers as
+JSON with `--answers FILE` (`--questions` prints the shape). When the suite
+exists, init lists its tests and asks `[a]dd to it (Enter) or [r]eplace all`
+(`"replace_all": true` in an answers file); replacing with no new questions
+writes nothing. Typing a question it already has asks keep (Enter) or
+replace (`"replace": true`). Then run
+`fab-test data-agent tests lint Sales` before the run.
+
+**A suite is code.** promptfoo runs its `javascript` assertions and `file://`
+hooks with your permissions. Run suites only from trusted branches, never from
+`pull_request_target` or fork pull requests that can reach your secrets.
+fab-test narrows what a suite can reach:
+- **Fabric hosts only.** The token goes only to Fabric and Power BI hosts. A
+  suite's `base_url` or `fabric_urls` on any other host is refused, by `tests lint`
+  and by the run before promptfoo starts, with the same message. On a Fabric host
+  it still works, and lint warns that fab-test can resolve the agent instead. Allow an
+  exact extra host, such as a gateway, with `FAB_TEST_DATA_AGENT_ALLOWED_HOSTS`
+  (comma-separated) in the caller's environment; a suite can't set it.
+- **No secret in promptfoo's environment.** The service principal never
+  appears in promptfoo's environment. It goes to the provider through a private
+  temporary file that is deleted after the run.
+- **Reserved `env:` keys.** A suite's `env:` may not set `FAB_TEST_*`,
+  `FABRIC_*`, `AZURE_*`, `PROMPTFOO_*` or `PLAYWRIGHT_ENV_FILE`.
+
+Telemetry includes the agent's redacted answers, as every analyzer's envelope
+does. Anyone who can read the telemetry database sees them, so grant it to the
+same audience as the agent's data sources.
+
 ### Keep the output short: `-q`
 
 A default run explains itself for a person: a banner, a result line, and a summary per artifact. When you only need to know whether it passed (an AI agent in an edit loop, a busy CI log), add `-q`:
@@ -259,6 +337,8 @@ rdl failed e=3 w=3 fab-test-results/rdl/QRY-02/envelope.json
 ```
 
 One line per artifact: `<analyzer> <status> e=<errors> w=<warnings> <where>`, where `<where>` is the envelope with the findings. Exit codes and every file under `fab-test-results/` are unchanged, and a failure still says why: a missing credential, a timeout, or a crash prints its message above the lines.
+
+Two artifacts under `--artifact-dir` that share a name, such as `ACC-03.rdl` beside `ACC-03.PaginatedReport/ACC-03.rdl`, cannot share a results folder. Each gets `<name>-<8 hex digits>`, the same in CI as locally, and the summary shows that folder name. A name nobody else shares keeps its plain path.
 
 | Command | Before | Default now | `-q` |
 |---------|-------:|------------:|-----:|
@@ -443,6 +523,20 @@ With a user configured, an RLS-secured model's roles are discovered and tested
 under one embed token each. `PLAYWRIGHT_USER_NAME` still wins over the file, and
 a case with no role embeds with no identity at all.
 
+### Checking what a report's slicers open with
+
+A slicer contract (`fab-tests/pbir/<Report>.Report.odcs.yaml`) states the
+values each slicer is preselected with, fixed or following the calendar (the
+current semester). `fab-test pbir` checks it with the packaged rules;
+`fab-test pbir contract init` builds it by asking about each slicer.
+
+```bash
+fab-test pbir contract init fabric-artifacts/SampleModel-DefaultState.Report
+fab-test pbir --artifact SampleModel-DefaultState --as-of 2027-01-15
+```
+
+See [docs/SLICER-CONTRACTS.md](https://github.com/clientfirsttech/fab-test/blob/main/docs/SLICER-CONTRACTS.md).
+
 ### Validating a paginated (RDL) report
 
 A Power BI paginated report has no page/bookmark dimension and doesn't fire the
@@ -532,7 +626,9 @@ fab-test auth login         # delegates to `pql-test auth login`
 
 `fab-test doctor` uses the same chain but never acquires a token, so it reports an ambient credential as `unverified` and points at `auth status`. That is expected.
 
-> `--env` is the test environment label (`DEV`, `PROD`). `--cloud`, on `auth login` only, selects the Azure cloud. They are deliberately different names.
+> `--env` is the test environment label (`DEV`, `PROD`). `--cloud`, on `auth login`, selects the Azure cloud there; every other command reads `FABRIC_CLOUD`. They are deliberately different names.
+
+**Clouds.** Set `FABRIC_CLOUD` to `public` (the default), `usgov` (GCC), `usgovhigh` (GCC High), `usgovdod` (DoD) or `china`, and every Power BI, Fabric and Entra call goes to that cloud's host, signing in at its authority. A value fab-test doesn't know exits `2` rather than falling back to `public`. GCC, DoD and China have no documented Fabric REST API, so what lists or exports Fabric items stops there with a message; the Data Agent is public-only; only `public` has been confirmed on a live tenant, and `fab-test doctor` says so for the others. The table of hosts is in the fab-test skill's `credentials` reference.
 
 ### Readable reports
 
@@ -555,16 +651,16 @@ Each artifact gets a self-contained HTML page beside its envelope, and `fab-test
   ╰────────────┴───────────────────────┴──────────┴───────┴────────╯
 
   pbir/SampleModel-PQLAssert
-    fab-test-results/pbir/SampleModel-PQLAssert/native.json/TestRun.html
+    fab-test-results/pbir/SampleModel-PQLAssert/report.html
   bpa/SampleModel-PQLAssert
     fab-test-results/bpa/SampleModel-PQLAssert/report.html
 
   Index:  fab-test-results/index.html
 ```
 
-PBIR Inspector writes its own `TestRun.html` and it appears **with or without** `--report`; it is richer than anything generated from the envelope, so `fab-test` never overwrites it. Two upstream asset paths in it are repaired in place, both by inlining as base64 so nothing 404s once the report is copied out of the tool's install directory: the favicon link, and every per-object screenshot. Tabular Editor emits TRX and `pql-test` emits JSON, so those two get a generated `report.html`.
+Every analyzer's report is fab-test's `report.html`. For `pbir` it is the same page as `bpa`'s: one filterable table for both rule sets, whose *Source* column says where each row came from (*PBIR rules*, or *Slicer contract (file name)*), a line above it with the contract's path and each set's counts, and PBIR Inspector's own `TestRun.html` (screenshots, page wireframes, its own filters) collapsed in a frame at the bottom. `fab-test` never overwrites PBIR Inspector's page. Two upstream asset paths in it are repaired in place, both by inlining as base64 so nothing 404s once the report is copied out of the tool's install directory: the favicon link, and every per-object screenshot. Tabular Editor emits TRX and `pql-test` emits JSON, so neither has a page of its own.
 
-Every analyzer's envelope also records **every test conducted, not only the failures**: pass, fail, warning, and skip. The two generated reports show that as a table with an All / Errors / Warnings / Passed filter, so a passing run no longer reads as an empty page; PBIR Inspector's own report keeps its own UI, so for that one the full list is there for telemetry to read rather than for the filter to show.
+Every analyzer's envelope also records **every test conducted, not only the failures**: pass, fail, warning, and skip. The reports show that as a table with an All / Errors / Warnings / Passed filter, so a passing run no longer reads as an empty page. pbir-a11y reports only issues, so `a11y`'s table adds a *pass* row for each accessibility category (`altText`, `contrast`, `tabOrder`, ...) it checked and found nothing in; its *Rule* column is that category, and each message ends with pbir-a11y's fix. Each report's title names the command that produced it (`fab-test a11y`, `fab-test bpa`).
 
 That table also has a **search box and sortable column headers**: type to narrow to a rule, test, or object by name, or click a header to sort by that column (click again to reverse); the sorted column shows a ▲/▼ arrow so it's obvious which column and direction is active, and the arrow moves to whichever column you click next. Both work together with the status filter. The report stays fully offline and self-contained; the small script behind search and sort never fetches or links to anything outside the page itself.
 
@@ -596,7 +692,7 @@ cat fab-test-results/run.json          # 4. read the manifest instead of globbin
 
 Full CLI reference: [`.github/skills/fab-test/SKILL.md`](https://github.com/clientfirsttech/fab-test/blob/main/.github/skills/fab-test/SKILL.md).
 
-See [`docs/QUICK-VALIDATION.md`](https://github.com/clientfirsttech/fab-test/blob/main/docs/QUICK-VALIDATION.md) for a complete local build-and-test workflow, and [`docs/RELEASE.md`](https://github.com/clientfirsttech/fab-test/blob/main/docs/RELEASE.md) for how `fab-test` itself is published.
+See [`docs/QUICK-VALIDATION.md`](https://github.com/clientfirsttech/fab-test/blob/main/docs/QUICK-VALIDATION.md) for a complete local build-and-test workflow, and [`docs/RELEASE.md`](https://github.com/clientfirsttech/fab-test/blob/main/docs/RELEASE.md) for how `fab-test` itself is published. A daily [security sweep](https://github.com/clientfirsttech/fab-test/blob/main/docs/SECURITY-SWEEP.md) audits `dev`'s `uv.lock` and offers the smallest fix as a PR.
 
 ## Configuration
 
@@ -765,16 +861,20 @@ Unlike the other repository-only skills, the `fab-test` CLI reference skill (`SK
 
 ```bash
 fab-test skill                    # list the main skill and its reference topics
+fab-test skill --list             # names only, one per line
 fab-test skill fab-test           # print the resolved main SKILL.md
 fab-test skill flags              # print one reference topic (e.g. flags, credentials)
 
-fab-test skill --install claude   # write .claude/skills/fab-test/ (SKILL.md + references/)
-fab-test skill --install copilot  # write .github/instructions/fab-test/ (Copilot's applyTo shape)
-fab-test skill --show             # report install state for every known harness
-fab-test skill --install claude --uninstall   # remove a directory this command created
+fab-test skill --install claude   # write .claude/skills/fab-test/ (Claude Code)
+fab-test skill --install agents   # write .agents/skills/fab-test/ (GitHub Copilot, Cursor, Devin)
+fab-test skill --show             # not-installed, current, outdated, foreign or legacy, per harness
+fab-test skill --uninstall        # remove what fab-test installed, for every harness
+fab-test skill --uninstall --install claude   # ...or for one
 ```
 
-A repo-level override (`.fab-test/skill/SKILL.md` or `.github/skills/fab-test/SKILL.md`) is resolved ahead of the packaged copy when present, so a fork can customize the skill without patching the wheel. `--install` is idempotent and never clobbers a differing local copy without `--force`; `--dry-run` reports the plan first.
+It's the same command as `pql-test skill` and `pql-lint skill`, and `skills` works as well as `skill`. A repo-level override (`.fab-test/skill/SKILL.md` or `.github/skills/fab-test/SKILL.md`) is resolved ahead of the packaged copy when present, so a fork can customize the skill without patching the wheel. Every installed file carries an `<!-- Installed by fab-test skill vX -->` marker. Running `--install` again after an upgrade updates what an older fab-test wrote. It never overwrites a file it didn't write, or one you've edited, without `--force`, and `--uninstall` never removes a folder without the marker. `--dry-run` reports the plan first, and `--format json` reports every form as one document with `version`.
+
+`copilot`, `cursor`, `windsurf` and `devin` still work as names for `agents`. Up to 1.10.0b5, `--install copilot` wrote a Copilot instructions file to `.github/instructions/fab-test/`. `--show` now reports that folder as `legacy`, and `fab-test skill --uninstall --install agents` removes it.
 
 What the distribution *does* carry is the metadata the analyzers need, so `bpa`, `pbir`, and `doctor` work from a plain `pip install` with no checkout:
 

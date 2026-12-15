@@ -80,12 +80,13 @@ def _get_json(url: str, timeout: int = _TIMEOUT) -> Any:
     GitHub API call -- the unauthenticated API allows only 60 requests/hour,
     easily exhausted by a handful of releases lookups.
     """
-    scheme = urlparse(url).scheme
-    if scheme not in _ALLOWED_SCHEMES:
-        raise ValueError(f"Refusing to fetch a {scheme or 'scheme-less'} URL: {url}")
+    parsed = urlparse(url)
+    if parsed.scheme not in _ALLOWED_SCHEMES:
+        raise ValueError(f"Refusing to fetch a {parsed.scheme or 'scheme-less'} URL: {url}")
     headers = {"User-Agent": _USER_AGENT, "Accept": "application/json"}
     token = os.environ.get("GITHUB_TOKEN", "")
-    if token and "api.github.com" in url:
+    # The host itself, not a substring: "https://evil.example/?api.github.com" mustn't get the token.
+    if token and parsed.hostname == "api.github.com":
         headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(url, headers=headers)  # noqa: S310 - scheme checked above
     with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - scheme checked above

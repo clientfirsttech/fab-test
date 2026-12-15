@@ -44,7 +44,7 @@ pbir failed e=29 w=1 fab-test-results/pbir/SampleModel-PQLAssert/envelope.json
 playwright failed e=0 w=0 ThinReport
 ```
 
-`<analyzer>` is the registry name (`pql_test`, not `pql-test`). `<status>` is `passed`, `warning`, `failed`, or `skipped`. `<where>` is the envelope path relative to the working directory, or the artifact name when the analyzer wrote no envelope — it is last because artifact names contain spaces. Exit codes are unchanged, and a failure the findings cannot explain still prints its remediation above the lines: a missing credential, a timeout, or a crash with no findings. In CI the analyzer's `::error::`/`::warning::` annotations still pass through. When every artifact fails the same check, its message is printed once.
+`<analyzer>` is the registry name (`pql_test`, not `pql-test`). `<status>` is `passed`, `warning`, `failed`, or `skipped`. `<where>` is the envelope path relative to the working directory, or the artifact name when the analyzer wrote no envelope — it is last because artifact names contain spaces. Exit codes are unchanged, and a failure the findings cannot explain still prints its remediation above the lines: a missing credential, a timeout, or a crash with no findings. In CI the analyzer's `::error::`/`::warning::` annotations still pass through. When every artifact fails the same check, its message is printed once. With `--format json`, `-q` leaves stdout byte-identical to the same run without it, and stderr is silent for passing artifacts.
 
 Under `fab-test all`, each analyzer prints its own lines as it finishes and the aggregate table is left out.
 
@@ -71,8 +71,9 @@ fab-test-results/
   pbir/
     <artifact-stem>/
       envelope.json
+      report.html     ← generated, only with --report; frames TestRun.html
       native.json/
-        TestRun.html  ← PBIR Inspector's own report, always written
+        TestRun.html  ← PBIR Inspector's own report, only with --report
   pql_test/
     <artifact-stem>/
       envelope.json
@@ -96,18 +97,21 @@ fab-test-results/
         results.xml
 ```
 
+Two artifacts under `--artifact-dir` that share a stem (`ACC-03.rdl` beside `ACC-03.PaginatedReport/ACC-03.rdl`) cannot share a folder, so each gets `<stem>-<8 hex digits>`, derived from its path relative to `--artifact-dir` so it is the same in CI as on a laptop. The summary, `run.json` and `-q` lines name that folder. A stem nobody else shares keeps its plain name, so existing paths are unchanged. A target that names a path (`--artifact ./x/ACC-03.rdl`) does not scan, so it keeps the plain name.
+
 `envelope.json` required keys: `schema_version`, `analyzer`, `artifact_path`, `status`, `message`, `findings`, `native_output_path`, `duration_ms`.
 
 Optional keys — **absent, never null**, so a consumer tests presence:
 
 | Key | Meaning |
 |-----|---------|
-| `native_html_output_path` | A readable HTML report for this artifact: PBIR Inspector's own `TestRun.html`, or the one `fab-test` generated under `--report`. |
+| `native_html_output_path` | A readable HTML report for this artifact: the one `fab-test` generated under `--report` (for `pbir`, its page framing PBIR Inspector's). |
+| `inspector_html_output_path` | `pbir` only, under `--report`: PBIR Inspector's own `TestRun.html`. |
 | `started_at` | UTC ISO-8601 wall-clock time the run started. `duration_ms` says how long; this says when. |
 | `timings` | `playwright` only: where the report's time went. `discovery_ms` (resolving pages, roles, parameters, and generating cases), `token_ms` (minting embed tokens), `render_ms` (the pytest session), `total_ms`, `browser_setup_ms` (fixture setup summed across cases: the browser launch or Azure connection on each worker's first case, plus context and page creation), `backend`, and the `workers` the report actually used. `duration_ms` stays the render phase alone. |
 
 
-For `pql_test`, the envelope also contains `test_results` (full result array from pql-test, native shape). For `bpa`, it contains one entry per rule TE2 evaluated (`RuleName`/`RuleID`/`Severity`/`Category`/`ObjectName` plus a computed `status` of `pass`/`error`/`warning`), passed and failed alike — unlike `findings`, which stays failure-only. `pbir` matches the same idea in the shared `rule`/`severity`/`object`/`message` shape (each with a `status`), so telemetry can see every rule PBIR Inspector evaluated, not only the ones that failed — `pbir`'s own `TestRun.html` still has its own filter UI, so this field feeds telemetry, not the shared report's full-list filter, for that analyzer specifically. `rdl` matches `pbir`'s shape: one row per active rule that passed or is disabled, and one row per hit for a rule that fired (so a rule firing on four datasets has four rows), `status` one of `pass`/`skip`/`warning`/`error` — `skip` means disabled in the overlay. Planned rules (`status: planned` in the catalog) have no row at all; they do not run and never show in a user's results. `playwright` uses the pql-test-shaped `test_results` too (one row per generated report x page x bookmark case), plus an `evidence` map per row (`screenshot`/`console`/`network` paths, whichever exist) that the shared renderer turns into links when `--report` is on (see the `playwright` section in [Flags](flags.md)). All five are `[]` when the analyzer produced no per-test breakdown.
+For `pql_test`, the envelope also contains `test_results` (full result array from pql-test, native shape). For `bpa`, it contains one entry per rule TE2 evaluated (`RuleName`/`RuleID`/`Severity`/`Category`/`ObjectName` plus a computed `status` of `pass`/`error`/`warning`), passed and failed alike — unlike `findings`, which stays failure-only. `pbir` matches the same idea in the shared `rule`/`severity`/`object`/`message` shape (each with a `status`), so telemetry can see every rule PBIR Inspector evaluated, not only the ones that failed — and, as for `bpa`, its report page shows them in the full-list filter (one table, its *Source* column telling the PBIR rules from the slicer contract's checks). `rdl` matches `pbir`'s shape: one row per active rule that passed or is disabled, and one row per hit for a rule that fired (so a rule firing on four datasets has four rows), `status` one of `pass`/`skip`/`warning`/`error` — `skip` means disabled in the overlay. Planned rules (`status: planned` in the catalog) have no row at all; they do not run and never show in a user's results. `playwright` uses the pql-test-shaped `test_results` too (one row per generated report x page x bookmark case), plus an `evidence` map per row (`screenshot`/`console`/`network` paths, whichever exist) that the shared renderer turns into links when `--report` is on (see the `playwright` section in [Flags](flags.md)). All five are `[]` when the analyzer produced no per-test breakdown.
 
 `status` values: `passed` | `failed` | `warning` | `skipped` | `error` | `timeout` | `dry-run`.
 
@@ -150,3 +154,27 @@ Downloaded tools are extracted into `.fab-test-tools/<analyzer>/`, recorded in a
 - **bpa**: errors with download hint if `TabularEditor.exe` is missing
 - **pbir**: errors with path hint if `PBIRInspectorCLI` is missing
 - **pql_test**: silently falls back to `python -m pql_test` if `pql-test` is not on PATH; then checks `.venv`
+
+## Installing the skill for an agent
+
+`fab-test skill --install` copies this skill, as packaged with the installed fab-test, into a repository so the agent there reads the version that matches its CLI. Flags and JSON shapes are in [flags.md](flags.md#skill).
+
+```bash
+fab-test skill --install claude   # .claude/skills/fab-test/  (Claude Code; Copilot and Cursor read it too)
+fab-test skill --install agents   # .agents/skills/fab-test/  (GitHub Copilot, Cursor, Devin)
+fab-test skill --show             # current, outdated, foreign, not-installed or legacy, per harness
+fab-test skill --uninstall        # remove fab-test's installs for every harness
+```
+
+Install one harness per agent you use. With both, Copilot and Cursor read the skill twice, since they read `.claude/skills` as well.
+
+Each installed file carries `<!-- Installed by fab-test skill vX -->` (after the frontmatter in `SKILL.md`, first line of each reference), and the installed description carries no version, so the description an agent reads doesn't change between releases. After upgrading fab-test, `--install` again updates every file an older fab-test wrote; a file it didn't write, or one edited since this version wrote it, is preserved (exit `1`) unless `--force`. `--uninstall` never deletes a folder without the marker.
+
+**Upgrading from 1.10.0b5 or earlier.** `--install copilot` used to write a Copilot instructions file, `.github/instructions/fab-test/fab-test.instructions.md`. It now installs the skill to `.agents/skills/fab-test/`. `--show` reports the old folder as `legacy` and `--install` names it. Remove it with:
+
+```bash
+fab-test skill --uninstall --install agents   # removes .github/instructions/fab-test/ too
+fab-test skill --install agents
+```
+
+An install from before the marker (the version in its description, `(fab-test 1.10.0b5)`) reads as `outdated`, never `foreign`, and `--install` updates it.

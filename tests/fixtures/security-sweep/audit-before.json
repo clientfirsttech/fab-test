@@ -1,0 +1,211 @@
+{
+ "dependencies": [
+  {
+   "name": "requests",
+   "version": "2.25.0",
+   "vulns": [
+    {
+     "id": "PYSEC-2023-74",
+     "fix_versions": [
+      "2.31.0"
+     ],
+     "aliases": [
+      "GHSA-j8r2-6x86-q33q",
+      "CVE-2023-32681"
+     ],
+     "description": "Requests is a HTTP library. Since Requests 2.3.0, Requests has been leaking Prox"
+    },
+    {
+     "id": "PYSEC-2026-1873",
+     "fix_versions": [
+      "2.32.0"
+     ],
+     "aliases": [
+      "GHSA-9wx4-h78v-vm56",
+      "CVE-2024-35195"
+     ],
+     "description": "When using a `requests.Session`, if the first request to a given origin is made "
+    },
+    {
+     "id": "PYSEC-2026-1872",
+     "fix_versions": [
+      "2.32.4"
+     ],
+     "aliases": [
+      "GHSA-9hjg-9r4m-mvj7",
+      "CVE-2024-47081"
+     ],
+     "description": "### Impact  Due to a URL parsing issue, Requests releases prior to 2.32.4 may le"
+    },
+    {
+     "id": "PYSEC-2026-2275",
+     "fix_versions": [
+      "2.33.0"
+     ],
+     "aliases": [
+      "CVE-2026-25645",
+      "GHSA-gc5v-m9x4-r6x2"
+     ],
+     "description": "Requests is a HTTP library. Prior to version 2.33.0, the `requests.utils.extract"
+    }
+   ]
+  },
+  {
+   "name": "urllib3",
+   "version": "1.26.4",
+   "vulns": [
+    {
+     "id": "PYSEC-2021-108",
+     "fix_versions": [
+      "1.26.5"
+     ],
+     "aliases": [
+      "CVE-2021-33503",
+      "GHSA-q2q7-5pp4-w6pg"
+     ],
+     "description": "An issue was discovered in urllib3 before 1.26.5. When provided with a URL conta"
+    },
+    {
+     "id": "PYSEC-2023-192",
+     "fix_versions": [
+      "1.26.17",
+      "2.0.6"
+     ],
+     "aliases": [
+      "GHSA-v845-jxx5-vc9f",
+      "CVE-2023-43804"
+     ],
+     "description": "urllib3 is a user-friendly HTTP client library for Python. urllib3 doesn't treat"
+    },
+    {
+     "id": "PYSEC-2023-212",
+     "fix_versions": [
+      "1.26.18",
+      "2.0.7"
+     ],
+     "aliases": [
+      "GHSA-g4mx-q9vg-27p4",
+      "CVE-2023-45803"
+     ],
+     "description": "urllib3 is a user-friendly HTTP client library for Python. urllib3 previously wo"
+    },
+    {
+     "id": "PYSEC-2026-141",
+     "fix_versions": [
+      "2.7.0"
+     ],
+     "aliases": [
+      "GHSA-qccp-gfcp-xxvc",
+      "CVE-2026-44431"
+     ],
+     "description": "urllib3 is an HTTP client library for Python. From 1.23 to before 2.7.0, cross-o"
+    },
+    {
+     "id": "PYSEC-2026-1999",
+     "fix_versions": [
+      "2.5.0"
+     ],
+     "aliases": [
+      "CVE-2025-50181",
+      "GHSA-pq67-6m6q-mj2v"
+     ],
+     "description": "urllib3 handles redirects and retries using the same mechanism, which is control"
+    },
+    {
+     "id": "PYSEC-2026-1998",
+     "fix_versions": [
+      "2.6.0"
+     ],
+     "aliases": [
+      "CVE-2025-66418",
+      "GHSA-gm62-xv2j-4w53"
+     ],
+     "description": "## Impact  urllib3 supports chained HTTP encoding algorithms for response conten"
+    },
+    {
+     "id": "PYSEC-2026-1995",
+     "fix_versions": [
+      "1.26.19",
+      "2.2.2"
+     ],
+     "aliases": [
+      "GHSA-34jh-p97f-mpxf",
+      "CVE-2024-37891"
+     ],
+     "description": "When using urllib3's proxy support with `ProxyManager`, the `Proxy-Authorization"
+    },
+    {
+     "id": "PYSEC-2026-1994",
+     "fix_versions": [
+      "2.6.0"
+     ],
+     "aliases": [
+      "GHSA-2xpw-w6gg-jr37",
+      "CVE-2025-66471"
+     ],
+     "description": "### Impact  urllib3's [streaming API](https://urllib3.readthedocs.io/en/2.5.0/ad"
+    },
+    {
+     "id": "PYSEC-2026-1996",
+     "fix_versions": [
+      "2.6.3"
+     ],
+     "aliases": [
+      "CVE-2026-21441",
+      "GHSA-38jv-5279-wg99"
+     ],
+     "description": "### Impact  urllib3's [streaming API](https://urllib3.readthedocs.io/en/2.6.2/ad"
+    },
+    {
+     "id": "PYSEC-2026-4177",
+     "fix_versions": [
+      "2.8.0"
+     ],
+     "aliases": [
+      "CVE-2026-97689",
+      "GHSA-vxq7-64xx-v4gw"
+     ],
+     "description": "## Impact  urllib3's [streaming API](https://urllib3.readthedocs.io/en/2.7.0/adv"
+    },
+    {
+     "id": "PYSEC-2026-4175",
+     "fix_versions": [
+      "2.8.0"
+     ],
+     "aliases": [
+      "GHSA-8988-9cw3-xx77",
+      "CVE-2026-97687"
+     ],
+     "description": "## Impact  urllib3 supports configuring TLS independently for an HTTPS proxy and"
+    }
+   ]
+  },
+  {
+   "name": "idna",
+   "version": "3.7",
+   "vulns": [
+    {
+     "id": "PYSEC-2026-215",
+     "fix_versions": [
+      "3.15"
+     ],
+     "aliases": [
+      "GHSA-65pc-fj4g-8rjx",
+      "CVE-2026-45409"
+     ],
+     "description": "Internationalized Domain Names in Applications (IDNA) for Python provides suppor"
+    }
+   ]
+  },
+  {
+   "name": "fab-test",
+   "skip_reason": "Dependency not found on PyPI and could not be audited: fab-test (1.9.0)"
+  },
+  {
+   "name": "tabulate",
+   "version": "0.9.0",
+   "vulns": []
+  }
+ ],
+ "fixes": []
+}

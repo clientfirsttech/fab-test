@@ -16,6 +16,7 @@ from typing import Any
 
 import requests
 
+from .._clouds import cloud_for, run_cloud
 from .config import _api_root_for, _fabric_api_root_for
 from .resolver import ServiceClient, ServiceResolutionError
 
@@ -44,7 +45,7 @@ class ServicePrincipalCredentials:
     tenant_id: str
     client_id: str
     client_secret: str
-    cloud: str = "public"
+    cloud: str | None = None
 
 
 def _authenticate_service_principal(
@@ -64,17 +65,18 @@ def _authenticate_service_principal(
             "azure-identity is required for service-principal authentication."
         ) from exc
 
-    resource = "https://analysis.windows.net/powerbi/api"
+    cloud = cloud_for(credentials.cloud)
     credential = ClientSecretCredential(
         tenant_id=credentials.tenant_id,
         client_id=credentials.client_id,
         client_secret=credentials.client_secret,
+        authority=cloud.authority_host,
     )
-    token = credential.get_token(f"{resource}/.default")
+    token = credential.get_token(cloud.powerbi_scope)
     return token.token
 
 
-def _authenticate_ambient() -> str:
+def _authenticate_ambient(cloud: str | None = None) -> str:
     """Acquire an access token via whatever ambient Azure credential is
     available (``az login``, a managed identity, VS Code sign-in, an
     environment credential, ...), so a developer already signed in to Azure
@@ -93,7 +95,7 @@ def _authenticate_ambient() -> str:
 
     from azure.core.exceptions import ClientAuthenticationError  # type: ignore[import-untyped]
 
-    resource = "https://analysis.windows.net/powerbi/api"
+    target = cloud_for(cloud)
     # On failure the chain logs a WARNING listing all nine credentials it
     # tried, and with no logging configured Python prints it to stderr above
     # our own error. The same text stays on the chained exception, so
@@ -102,7 +104,7 @@ def _authenticate_ambient() -> str:
     previous_level = identity_logger.level
     identity_logger.setLevel(logging.ERROR)
     try:
-        token = DefaultAzureCredential().get_token(f"{resource}/.default")
+        token = DefaultAzureCredential(authority=target.authority_host).get_token(target.powerbi_scope)
     except ClientAuthenticationError as exc:
         raise FabricServiceClientError(
             "DefaultAzureCredential could not find a usable ambient credential."
@@ -157,7 +159,7 @@ class FabricServiceClient(ServiceClient):
         self._timeout = timeout_seconds
         self._access_token = _authenticate_service_principal(credentials)
         self._api_root = _api_root_for(credentials.cloud)
-        self._fabric_api_root = _fabric_api_root_for(credentials.cloud)
+        self._cloud = credentials.cloud
         self.credential_source = "service-principal"
 
     @classmethod
@@ -165,7 +167,7 @@ class FabricServiceClient(ServiceClient):
         cls,
         access_token: str,
         *,
-        cloud: str = "public",
+        cloud: str | None = None,
         timeout_seconds: int = 30,
         credential_source: str = "ambient",
     ) -> FabricServiceClient:
@@ -179,10 +181,17 @@ class FabricServiceClient(ServiceClient):
         instance._credentials = None
         instance._timeout = timeout_seconds
         instance._access_token = access_token
+        cloud = cloud or run_cloud().name
         instance._api_root = _api_root_for(cloud)
-        instance._fabric_api_root = _fabric_api_root_for(cloud)
+        instance._cloud = cloud
         instance.credential_source = credential_source
         return instance
+
+    @property
+    def _fabric_api_root(self) -> str:
+        """The Fabric REST API root; raised only when a Fabric call is made, so a GCC client
+        (Power BI API only) can still be built and used for what that cloud offers."""
+        return _fabric_api_root_for(self._cloud)
 
     @property
     def access_token(self) -> str:
@@ -335,7 +344,7 @@ def build_fabric_service_client(
     tenant_id: str = "",
     client_id: str = "",
     client_secret: str = "",
-    cloud: str = "public",
+    cloud: str | None = None,
     env_file: Path | str | None = None,
 ) -> FabricServiceClient:
     """Build a ``FabricServiceClient`` from explicit values or environment.
@@ -350,6 +359,8 @@ def build_fabric_service_client(
        treated as a mistake, not silently overridden by ambient auth.
     """
     from .config import _parse_env_file, resolve_env_file
+
+    cloud = cloud or run_cloud().name  # FABRIC_CLOUD, else PLAYWRIGHT_CLOUD, else public
 
     # The same search probe_credentials reports from, so `auth status` never
     # verifies one identity and then tests reachability as another.
@@ -380,7 +391,7 @@ def build_fabric_service_client(
         from .._credentials import SIGN_IN_REMEDIATION
 
         try:
-            token = _authenticate_ambient()
+            token = _authenticate_ambient(cloud)
         except FabricServiceClientError as exc:
             raise ServiceResolutionError(
                 f"not signed in to Fabric. {SIGN_IN_REMEDIATION}."
