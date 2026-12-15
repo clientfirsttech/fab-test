@@ -140,6 +140,7 @@
       "args": ["scripts/invoke_pql_test.py", "--artifact-path", "{artifact_path}", "--artifact-name", "{artifact_name}", "--output-path", "{output_path}"],
       "description": "Runs DAX/PQL tests from the pql-test PyPI package through a Python wrapper.",
       "exit_code_success": 0,
+      "requires_platform": "win32",
       "native_output": {"extension": "json", "format": "JSON"},
       "reference": "https://pypi.org/project/pql-test/",
       "tool_install": {

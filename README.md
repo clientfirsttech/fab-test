@@ -16,7 +16,7 @@ every command in this README are unchanged.
 
 ### From PyPI (beta)
 
-The current release is the beta `1.10.0b9`. pip skips pre-releases unless you
+The current release is the beta `1.10.0b10`. pip skips pre-releases unless you
 pass `--pre` or name the version, so a bare `pip install cft-fab-test` finds
 nothing until the first final release.
 
@@ -24,7 +24,7 @@ nothing until the first final release.
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 
-pip install --pre cft-fab-test          # or pin it: "cft-fab-test==1.10.0b9"
+pip install --pre cft-fab-test          # or pin it: "cft-fab-test==1.10.0b10"
 
 fab-test --version
 ```
@@ -179,7 +179,7 @@ fab-test local --dry-run    # see the plan first
 fab-test local              # BPA, PBIR Inspector, and Desktop-bound pql-test
 ```
 
-A missing prerequisite (e.g. `pqlint` not installed) is reported as skipped with a remediation hint, not a failure. Likewise, if Power BI Desktop is not open, `pql-test` cannot reach the model and no DAX tests execute — that artifact reports `warning` with zero counts and exits 0, rather than a misleading `failed` or a green `passed` over a run in which nothing happened. See [`docs/QUICKSTART-LOCAL.md`](https://github.com/clientfirsttech/fab-test/blob/main/docs/QUICKSTART-LOCAL.md) for the full walkthrough.
+A missing prerequisite (e.g. `pqlint` not installed) is reported as skipped with a remediation hint, not a failure. `pql-test` requires Windows because its XMLA driver, `pyadomd`, is Windows-only; other platforms refuse before running with exit code 126. On Windows, a local run that cannot reach Power BI Desktop remains a `warning` with zero counts and exit code 0. A deployed `pql-test` run in CI fails if discovery returns no tests or all discovered tests fail to connect, so a pipeline cannot pass silently without checking the model. Explicitly skipped tests retain their `skipped` status. See [`docs/QUICKSTART-LOCAL.md`](https://github.com/clientfirsttech/fab-test/blob/main/docs/QUICKSTART-LOCAL.md) for the full walkthrough.
 
 ### Wrapper contract tests with pytest
 

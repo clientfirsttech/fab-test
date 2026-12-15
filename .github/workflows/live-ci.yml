@@ -91,7 +91,8 @@ jobs:
       # Each analyzer locally and against the live workspace, matched with
       # recordings (rdl and pbir service mode included). The PBIR Inspector
       # rule tests need .NET 10, set up above, so in build.yml they skip.
-      # pql-test runs in the Windows job: on Linux it queries no tests.
+      # pql-test runs in the Windows job: Linux refuses it before execution
+      # because its XMLA driver, pyadomd, is Windows-only.
       - name: Live analyzer tests
         run: >-
           pytest -m integration -q -rs -p no:cacheprovider

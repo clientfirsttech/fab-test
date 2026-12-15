@@ -98,6 +98,8 @@ def classify(
     findings: list[dict[str, Any]],
     returncode: int,
     connection_error: str = "",
+    *,
+    fail_on_no_tests: bool = False,
 ) -> tuple[str, str]:
     """Classify the run and build its message.
 
@@ -134,15 +136,19 @@ def classify(
     # is not a pass, and a green check is how a developer comes to believe
     # tests ran when none did.
     if total == 0 and not findings:
-        return "warning", _nothing_ran_message(returncode, connection_error)
-    if returncode == 0 and not findings:
-        return "passed", f"pql-test passed: {counter_msg}"
-    all_skipped = (
+        status, message = "warning", _nothing_ran_message(returncode, connection_error)
+    elif (
         test_summary is not None and total > 0 and passed == 0 and failed == 0
         and skipped == total
-    )
-    if all_skipped:
-        return "skipped", f"pql-test skipped: {counter_msg}"
-    if is_connection_skip(findings):
-        return "warning", "pql-test ran no tests: could not connect to the model"
-    return "failed", f"pql-test failed: {counter_msg}"
+    ):
+        status, message = "skipped", f"pql-test skipped: {counter_msg}"
+    elif returncode == 0 and not findings:
+        status, message = "passed", f"pql-test passed: {counter_msg}"
+    elif is_connection_skip(findings):
+        status, message = "warning", "pql-test ran no tests: could not connect to the model"
+    else:
+        status, message = "failed", f"pql-test failed: {counter_msg}"
+
+    if fail_on_no_tests and status == "warning":
+        return "failed", f"{message}; CI requires at least one test to execute"
+    return status, message
