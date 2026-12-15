@@ -1,21 +1,23 @@
 # Fabric App Service Mode Epic
 
-**Status**: 📋 PLANNED — added 2026-12-15 (user: cover the command in every mode); starts after [Fabric App Static Analysis](fabric-app-static-analysis-epic.md). Task 1 is a live probe that needs a Rayfin app deployed to a test workspace; every later task depends on what it finds.
-**Goal**: `fab-test fabric-app --workspace` and `WS.Workspace/NAME` check a deployed Fabric App's live configuration, its data API permissions and the website users actually download, and say plainly which source checks a deployed app can't get.
+**Status**: 📋 PLANNED — added 2026-12-15 (user: cover the command in every mode); starts after [Fabric App Static Analysis](fabric-app-static-analysis-epic.md). Partly probed 2026-12-15 from `fabric-app-1`, committed by Git integration to `working-area`; the probe still needs a full Rayfin app (data, auth, functions) deployed to `fab-test-working-area`.
+**Goal**: `fab-test fabric-app` checks a deployed Fabric App's definition — its live configuration, its data API permissions and the website users actually download — the same way whether the definition comes from `--workspace`/`WS.Workspace/NAME` or from a `*.AppBackend` folder committed by Git integration, and says plainly which source checks a deployed app can't get.
 **Version Bump**: the next public beta, per vision.md's beta rule.
 
 ## Overview
 
-A deployed Fabric App (`AppBackend`) has a download, but not of its source. Per the core epic's discovery (2026-10-10, not yet confirmed live), Fabric's `getDefinition` returns `rayfin.yml`, `dab-config.json`, `static-app.zip` (the built website) and `.platform`. There's no TypeScript, `package.json`, lockfile or `node_modules`, so the type check, lint, supply chain, versions, budgets and the AUTH and DAX source rules can't run. Three checks can, and they matter most on what is actually deployed: the live `rayfin.yml`, who can read data through the deployed data API, and secrets in the bundle every user's browser receives (Vite copies each `VITE_*` value into it). Without this epic, `--workspace` gives a Fabric App nothing; the core epic only says so honestly.
+A deployed Fabric App (`AppBackend`) has a download, but not of its source. `fabric-app-1` in `fab-test-working-area` (Rayfin 2.1.0, an app over the `SampleModel-PQLAssert` semantic model through a `fabric-semanticmodel` connector) is committed by Git integration as `fabric-app-1.AppBackend/` holding `.platform` (type `AppBackend`, a real `logicalId`), `.fabric-app-metadata.json` (`packageVersions` for `@microsoft/rayfin-auth` and `@microsoft/rayfin-cli`), `rayfin.yml` and `frontend/static-app.zip` (the built website: `index.html`, one 3 MB `index-*.js`, CSS, locale chunks and `THIRD_PARTY_NOTICES.txt`). There's no `dab-config.json`, since its `data.enabled` is false. There's no TypeScript, `package.json`, lockfile or `node_modules`, so the type check, lint, supply chain, versions, budgets and the AUTH source rules can't run. Three checks can, and they matter most on what is actually deployed: the live `rayfin.yml`, who can read data through the deployed data API, and secrets in the bundle every user's browser receives (Vite copies each `VITE_*` value into it; `fabric-app-1`'s bundle carries a `pk-` publishable key, which SEC-03's allowlist must pass, and two `EVALUATE` queries, which the DAX Review epic could read here too). Without this epic, a deployed app gets nothing; the core epic only says so honestly.
 
-This follows the Service Targeting pattern (`_service_export.py`): export the item through `getDefinition` into the shape the analyzer reads, run the same checks, delete the export unless `--keep-export`. It follows `aidd-analyzer-contract`'s Modes constraints and Service Mode Parity decision 1: every check applies in each mode, or a finding names it.
+Because a committed `*.AppBackend` folder and a `getDefinition` export are the same shape, one set of checks serves both, as `pbir` serves a committed `.Report` folder and an exported one. This follows the Service Targeting pattern (`_service_export.py`): export the item through `getDefinition` into the shape the analyzer reads, run the same checks, delete the export unless `--keep-export`. It follows `aidd-analyzer-contract`'s Modes constraints and Service Mode Parity decision 1: every check applies in each mode, or a finding names it.
 
 Decisions to approve:
 
 1. **Same rules, both modes.** A rule that can read the exported files runs on them with the same id, severity and overlay as on source: CFG-01 to CFG-08 on the exported `rayfin.yml`, SEC-03 on the unzipped `static-app.zip`. New DAB rules read `dab-config.json` in both modes, if the probe finds it, or something that builds it, in the source project too; a DAB rule that can only run on the deployed app is marked so in the catalog.
 2. **What can't apply is one finding, not silence.** A service run adds one `APP.unapplied` finding (core decision 12) listing the checks a deployed app has no input for (`types`, `lint`, DEP, VER, TS, BUD, AUTH, DAX, `baseline`, `audit`, `churn`), naming the fix: run `fabric-app` on the source project. A warning locally, an error under CI, as for every other unapplied check. Proposed alternative for the user: under CI, an error only when the run was asked for one of those checks by `--check`, since a service run never can; decided with task 1's result.
-3. **Pairing a deployed app with its source** (analyzer contract, Modes): by display name through the local project, as `pbir` pairs a deployed report, because an export carries no stable identity. The local project's name is the one `rayfin.yml` deploys under, which the probe confirms. A deployed app with no local project still gets the service checks; a name two local projects share is a finding.
+3. **Pairing a deployed app with its source** (analyzer contract, Modes): a committed `*.AppBackend` folder carries a real `logicalId` in `.platform`; a `getDefinition` export may zero it, as it does for a Report (probe 2026-11-28), so a `--workspace` app pairs by display name through the local item folder that records the identity, as `pbir` pairs a deployed report. How a source project records the name it deploys under is still open for the probe. A deployed app with no local project still gets the service checks; a name two local projects share is a finding.
 4. **The bundle is scanned, never executed.** `static-app.zip` is unzipped into the run's temporary export folder with path-traversal and size limits (a zip slip or a zip bomb is refused with a finding, not followed), and only gitleaks reads it.
+
+5. **Three ways in, one set of checks.** A `*.AppBackend` folder found by the shared search (core decision 13: an ordinary suffix, like `.Report`), `--workspace`, and `WS.Workspace/NAME` all run decision 1's checks on the same shape. `rayfin_version` comes from `.fabric-app-metadata.json`'s `packageVersions`.
 
 DAB rules (to confirm against the probe's `dab-config.json`; names provisional):
 
@@ -30,19 +32,17 @@ DAB rules (to confirm against the probe's `dab-config.json`; names provisional):
 
 ## Live probe
 
-Deploy each `rayfin-*` fixture to a test workspace with `rayfin up`, export it, and record what comes back, before any code. This is the step that needs a Rayfin app in the workspace. The test workspace already holds `fabric-app-1`, an app built from a Power BI Desktop report, not a Rayfin project (user, 2026-12-15): the probe uses it as the near miss that service mode must never pick up.
+Record what a deployed app's definition holds, before any code. `fabric-app-1` (Rayfin 2.1.0, data off) is probed from its Git-integration commit (`working-area` branch, 3bbe461, 2026-12-15): the Overview records it. Still needed (user, 2026-12-15): a full Rayfin app with data, auth and functions, deployed to `fab-test-working-area` and committed the same way, so `dab-config.json` and the functions definition can be seen.
 
 **Requirements**:
-- Given the test workspace, should list its items with their REST `type` and record the types of `fabric-app-1` and of each deployed Rayfin app, so service mode exports by type (`AppBackend` only), never by "app" in a name or portal label
-- Given `fabric-app-1`, should record whether `getDefinition` works on it and what it returns, and `fabric-app --workspace` must not export or check it; a test with a stubbed item list holding both kinds should select only the `AppBackend` one
-- Given `fabric-app-1` targeted by name (`WS.Workspace/fabric-app-1`), should exit 2 naming its type and saying it isn't a Rayfin Fabric App, never report a pass for an item it didn't check
-- Given each fixture deployed with `rayfin up` (`RAYFIN_TELEMETRY_OPTOUT=1`), should call `getDefinition` on the `AppBackend` item and record every part's path and size in this epic, confirming or correcting the core epic's list
-- Given the exported `rayfin.yml`, should record whether it equals the source file, and which CFG rules give the same verdict on both
-- Given `dab-config.json`, should record its roles and permissions for the template's entities, and whether the source project has it or builds it (which decides decision 1 for DAB rules)
-- Given `static-app.zip`, should record its layout, and whether a `VITE_*` value set at build time appears in it (a planted, generated value, never a real secret)
-- Given the deployed item's display name, should record how it relates to the local project (folder name, `rayfin.yml` name), for decision 3
+- Given `fabric-app-1.AppBackend/` on `working-area`, should record its parts (done 2026-12-15: `.platform`, `.fabric-app-metadata.json`, `rayfin.yml`, `frontend/static-app.zip`; no `dab-config.json`), and run every CFG rule against its `rayfin.yml` once the core epic's 2.x rules exist
+- Given a full Rayfin app (the 2.x `todoapp` or `universal-app` template, data and auth on) deployed with `rayfin up` (`RAYFIN_TELEMETRY_OPTOUT=1`) and committed by Git integration, should record every part's path and size, and the same from `getDefinition`, and whether the two are byte-identical apart from `.platform`'s `logicalId`
+- Given that app's `dab-config.json`, should record its roles and permissions for the template's entities, and whether the source project has it or builds it (which decides decision 1 for DAB rules)
+- Given its `static-app.zip`, should record whether a `VITE_*` value set at build time appears in it (a planted, generated value, never a real secret)
+- Given the deployed item's display name, should record how it relates to the source project (folder name, any name in `rayfin.yml` or `package.json`), for decision 3
+- Given the workspace's item list, should select by REST `type` `AppBackend` only, never by "app" in a name or portal label; a test with a stubbed list holding an `AppBackend` and a Power BI report should select only the first, and `WS.Workspace/NAME` naming a non-`AppBackend` item should exit 2 naming its type
 - Given a service principal with Viewer, Contributor and no access, should record which can call `getDefinition`, for the readiness message
-- Given the probe's results, should settle decisions 1–3 and rewrite the DAB rules from what was found; delete the deployed items afterwards
+- Given the probe's results, should settle decisions 1–3 and rewrite the DAB rules from what was found; delete any items deployed only for the probe afterwards
 
 ---
 
@@ -78,6 +78,7 @@ CFG on the exported `rayfin.yml`, SEC-03 on the bundle, and the DAB rules, per d
 Decision 3, and proof that each mode applies every check it can.
 
 **Requirements**:
+- Given `fabric-app-1.AppBackend/` checked locally and `fab-test-working-area.Workspace/fabric-app-1` checked via the service, should give the same CFG and SEC-03 findings (decision 5)
 - Given a deployed app whose name matches one local project, should pair them, and the summary should name both
 - Given a name two local projects share, should add a finding naming both, as `pbir`'s `CONTRACT.unapplied` does
 - Given `tests/test_analyzers_live.py`, should run `fabric-app` on a fixture locally and with `--workspace` against the deployed copy, comparing CFG, SEC-03 and DAB findings item by item, with any difference recorded in `_KNOWN_GAPS` (empty when this epic closes)
