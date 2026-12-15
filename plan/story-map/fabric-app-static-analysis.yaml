@@ -34,7 +34,7 @@ discovery:
     - aidd churn's Cx is the max per-function cyclomatic complexity from tsmetrics-core (MIT); deterministic per file, not exported by aidd.
     - Rayfin gitignores rayfin/.env, .env.secrets, .deployments.json and local.settings.json, but nothing stops them being force-added; Vite inlines every VITE_* variable into the client bundle.
   proposed:
-    - New analyzer `app`, Fabric type AppBackend for telemetry, opt-in for `fab-test all`, included in `fab-test local`.
+    - New analyzer `fabric-app` (internal key `fabric_app`; hidden aliases `app` and `rayfin`; renamed from `app` 2026-12-15 so it isn't read as a Power BI app), Fabric type AppBackend for telemetry, opt-in for `fab-test all`, included in `fab-test local`.
     - A rule catalog like RDL's (metadata/rules/app-rules.json) - CFG, AUTH, SEC, DEP, VER, TS and BUD rules, 33 in all.
     - A pinned ESLint baseline from fab-test's cache - jsx-a11y, @eslint-react, no-unsanitized, eslint-plugin-security - skipping families the project already enables.
     - gitleaks in dir mode (never history) for secret scanning, pinned and sha256-verified.

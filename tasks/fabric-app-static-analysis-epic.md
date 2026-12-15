@@ -1,7 +1,7 @@
 # Fabric App Static Analysis Epic
 
 **Status**: 🔄 IN PROGRESS — fixtures and tool proof done (2026-10-11); decisions recorded (2026-10-12); AIDD-reviewed against `main`'s skills and split into this core epic plus three follow-ups (2026-12-15). Registration can start: Core Module Split landed 2026-11-05.
-**Goal**: `fab-test app` gives a Fabric App (Rayfin project) a local, deterministic quality and security gate on AIDD's conventions — Rayfin configuration and source rules, secrets, supply chain, versioning, TypeScript, the project's own linter, and file and complexity budgets.
+**Goal**: `fab-test fabric-app` gives a Fabric App (Rayfin project) a local, deterministic quality and security gate on AIDD's conventions — Rayfin configuration and source rules, secrets, supply chain, versioning, TypeScript, the project's own linter, and file and complexity budgets.
 **Version Bump**: the next public beta in the `1.10.0bN` series (`main` is at `1.10.0b9`), per vision.md's beta rule; MINOR once the beta series ends.
 **Follow-ups**, each after this epic ships: [Fabric App DAX Review](fabric-app-dax-review-epic.md), [Fabric App Baseline Lint](fabric-app-baseline-lint-epic.md), [Fabric App Time-Dependent Checks](fabric-app-time-dependent-checks-epic.md) (`audit`, `churn` and the Rayfin drift check).
 
@@ -9,7 +9,7 @@
 
 Fabric Apps (REST type `AppBackend`, portal "App (preview)") have no Fabric-side validation, and each repository hand-rolls lint, budget, audit and versioning scripts that drift: clientfirsttech/pq-lint has `check-file-budget.ts` (800 lines, no allowlist), `npx aidd churn` and an `npmAuditBeforeLog` gate; pqer-website has only Biome's recommended rules; Rayfin's own template ships ESLint with `react-hooks` but no accessibility, XSS, security, secret or supply-chain checks. Rayfin has no `check`/`validate` command (`rayfin up --dry-run` resolves the workspace, so it is not offline), yet its agent rules are statically checkable. `AppBackend` is not in Fabric Git integration and its exported definition (`rayfin.yml`, `dab-config.json`, `static-app.zip`, `.platform`) is built output, so source is found by Rayfin project markers. Every default check reads only the commit, the lockfile and `node_modules`: same input, same verdict. Journey: [plan/story-map/fabric-app-static-analysis.yaml](../plan/story-map/fabric-app-static-analysis.yaml).
 
-Since Core Module Split (archived 2026-11-05), `fab_test_registry.py` (281 lines), `fab_test_execution.py` (657) and `_command_builders.py` (466) have room for the registration. `fab_test_parser.py` sits at its 1088-line exemption ceiling, whose note says the next addition extracts its subparser builder, so `app`'s lives in a new `_app_parser.py`, as `skill`'s lives in `_skill_parser.py`. Everything new lives in new modules (`invoke_app.py`, `_app_parser.py`, `_app_rules.py`, `_app_checks_*.py`, `_app_toolchain.py`), each under the 400-line soft budget, and bootstrap logic sits beside `_npm_toolchain.py` (114), not in `_analyzer_tool_bootstrap.py` (625).
+Since Core Module Split (archived 2026-11-05), `fab_test_registry.py` (281 lines), `fab_test_execution.py` (657) and `_command_builders.py` (466) have room for the registration. `fab_test_parser.py` sits at its 1088-line exemption ceiling, whose note says the next addition extracts its subparser builder, so `fabric-app`'s lives in a new `_fabric_app_parser.py`, as `skill`'s lives in `_skill_parser.py`. Everything new lives in new modules (`invoke_fabric_app.py`, `_fabric_app_parser.py`, `_fabric_app_rules.py`, `_fabric_app_checks_*.py`, `_fabric_app_toolchain.py`), each under the 400-line soft budget, and bootstrap logic sits beside `_npm_toolchain.py` (114), not in `_analyzer_tool_bootstrap.py` (625).
 
 **Split (2026-12-15).** The plan had grown to 22 tasks and 52 rules. Per vision.md's simplicity constraint, this epic ships the gate a Fabric App needs first; the DAX review (DAX-01 to DAX-16), fab-test's pinned baseline lint, and the time-dependent checks with the Rayfin drift check follow as their own epics, reusing this one's catalog, overlay, toolchain and report. Decisions keep their numbers; 5, 9 and 11 moved with their checks.
 
@@ -17,20 +17,20 @@ Since Core Module Split (archived 2026-11-05), `fab_test_registry.py` (281 lines
 
 Decisions to approve:
 
-1. **Name and scope**: analyzer `app`, alias `rayfin` (hidden: `--help`, `help`, error messages and docs name only `app`, per CLI convention C1.2); the registry key, results folder and envelope `analyzer` are all `app` (not the `pbir_inspector`/`pbir` split recorded as a known gap); telemetry `artifact_type` `AppBackend`, in `fabric_static_analysis`. In `fab-test local`; opt-in for `fab-test all` (not in the packaged `fab_test_all`), but registered at every touch point a11y's known gaps skip (`artifact_analyzers`, `_LOCAL_ANALYZERS`, the conftest marker maps, `release_source`). Source only: `app --workspace` exits 2 naming the reason; `all --workspace` with `app` selected reports it `skipped` with that reason in the summary and its envelope, never by leaving it out. No authoring verbs: a person authors nothing for `app` beyond `rules.app` in `fab-test.yml`, which `fab-test init` writes, so `aidd-command-grammar`'s `<analyzer> <noun> init|lint` doesn't apply (recorded 2026-12-15, aidd-workflow's discovery question).
+1. **Name and scope**: a person types `fabric-app` (renamed from `app` 2026-12-15, user: `app` could be read as a Power BI workspace or org app, and a `fab` prefix would repeat the product name). Following `data-agent`/`data_agent` and `pql-test`/`pql_test`, the internal key is `fabric_app`: the registry key, results folder (`fab-test-results/fabric_app/`), envelope `analyzer`, pytest marker, `rules.fabric_app` overlay, `FAB_TEST_FABRIC_APP_*` variables and `invoke_fabric_app.py` all use it (not the `pbir_inspector`/`pbir` split recorded as a known gap), mapped in `_CANONICAL_TO_REGISTRY_KEY`. `fabric_app`, `app` and `rayfin` are hidden aliases in `_SUBCOMMAND_ALIASES` (`--help`, `help`, error messages and docs name only `fabric-app`, per CLI convention C1.2). Telemetry `artifact_type` `AppBackend`, in `fabric_static_analysis`. In `fab-test local`; opt-in for `fab-test all` (not in the packaged `fab_test_all`), but registered at every touch point a11y's known gaps skip (`artifact_analyzers`, `_LOCAL_ANALYZERS`, the conftest marker maps, `release_source`). Source only: `fabric-app --workspace` exits 2 naming the reason; `all --workspace` with `fabric-app` selected reports it `skipped` with that reason in the summary and its envelope, never by leaving it out. No authoring verbs: a person authors nothing for `fabric-app` beyond `rules.fabric_app` in `fab-test.yml`, which `fab-test init` writes, so `aidd-command-grammar`'s `<analyzer> <noun> init|lint` doesn't apply (recorded 2026-12-15, aidd-workflow's discovery question).
 2. **Discovery**: a project root is the parent of a `rayfin/rayfin.yml` that has a `package.json` beside it. Never scanned: `node_modules`, `dist`, `.output`, `coverage`, `.agents`, `rayfin/.temp`, `.fab-test-*`. `--artifact NAME` matches the root folder's name. Results go under `results_stem(project)` (`_results_stem.py`), so two projects with the same folder name get separate folders. In npm workspaces, each package with its own `eslint.config.*` or `biome.json` is linted from its own directory; versioning and supply chain read the root.
-3. **Checks and selection**: `--check` takes a comma list and replaces the default set. This epic's default is `rules,types,lint,secrets`; `baseline`, `audit` and `churn` arrive with their epics. `--check` and `--base-ref` belong to `app` alone: every other analyzer, `all` and `local` refuse them with exit 2 naming `fab-test app`, never argparse's "unrecognized arguments" (vision.md, output modes); `all` and `local` run the default set. The set resolves `--check` → `FAB_TEST_APP_CHECK` → `app.check` in `fab-test.yml` → the default, as every input default does (command grammar). An unknown name exits 2 listing the valid ones, with `did you mean` for a near miss (C1.3). One envelope per project; each finding carries a `check` field and a `rule` id; catalog rules get one `test_results` row each (pass/fail/skip), as `rdl` does, and tool checks get rows for what the tool says it checked.
-4. **Project toolchain**: tsc and the project's linter run from the project's `node_modules` with its config (AIDD: obey the project's lint rules) — ESLint when `eslint.config.*` exists, Biome when `biome.json` exists, both when both do. fab-test never runs `npm install`, a build, or a `package.json` script, **but it does run project code**: the `typescript`, `eslint` and `@biomejs/biome` binaries come from the project's `node_modules`, `eslint.config.*` is JavaScript, and ESLint imports the plugins it names. A run is as trusting as `npm run lint`. On an untrusted pull request, run `app` only in a job with no secrets and a read-only token (`pull_request`, never `pull_request_target`); the shipped CI snippets do, and `docs/APP-RULES.md` says why (review 2026-12-15). The pure-Python rules and gitleaks never execute project code.
+3. **Checks and selection**: `--check` takes a comma list and replaces the default set. This epic's default is `rules,types,lint,secrets`; `baseline`, `audit` and `churn` arrive with their epics. `--check` and `--base-ref` belong to `fabric-app` alone: every other analyzer, `all` and `local` refuse them with exit 2 naming `fab-test fabric-app`, never argparse's "unrecognized arguments" (vision.md, output modes); `all` and `local` run the default set. The set resolves `--check` → `FAB_TEST_FABRIC_APP_CHECK` → `fabric_app.check` in `fab-test.yml` → the default, as every input default does (command grammar). An unknown name exits 2 listing the valid ones, with `did you mean` for a near miss (C1.3). One envelope per project; each finding carries a `check` field and a `rule` id; catalog rules get one `test_results` row each (pass/fail/skip), as `rdl` does, and tool checks get rows for what the tool says it checked.
+4. **Project toolchain**: tsc and the project's linter run from the project's `node_modules` with its config (AIDD: obey the project's lint rules) — ESLint when `eslint.config.*` exists, Biome when `biome.json` exists, both when both do. fab-test never runs `npm install`, a build, or a `package.json` script, **but it does run project code**: the `typescript`, `eslint` and `@biomejs/biome` binaries come from the project's `node_modules`, `eslint.config.*` is JavaScript, and ESLint imports the plugins it names. A run is as trusting as `npm run lint`. On an untrusted pull request, run `fabric-app` only in a job with no secrets and a read-only token (`pull_request`, never `pull_request_target`); the shipped CI snippets do, and `docs/FABRIC-APP-RULES.md` says why (review 2026-12-15). The pure-Python rules and gitleaks never execute project code.
 5. *Moved to [Fabric App Baseline Lint](fabric-app-baseline-lint-epic.md).*
 6. **Budgets** (AIDD module budgets, identical to fab-test's own and pq-lint's): source file > 400 lines warning, > 800 error, lines counted as `aidd churn` counts them; function complexity > 9 warning, computed as `aidd churn` computes Cx (max per-function cyclomatic complexity via `tsmetrics-core`) by a pinned helper with a parity test. No allowlist: tests (`*.test.*`, `*.spec.*`, `__tests__/`), `.d.ts`, `*.gen.ts` and files with a `// @generated` banner are excluded by rule. Bundle size is out of scope.
 7. **Secret scanning**: gitleaks, pinned release verified by sha256 and cached like Tabular Editor, run in `dir` mode from the project root (never git history, so it is deterministic, and fingerprints stay stable for `.gitleaksignore`), with its built-in rules and a fab-test config that allowlists Rayfin `pk-` publishable keys and excludes dependencies, build output and lockfiles; `--redact` on every run. Each finding is rule SEC-03, with the gitleaks rule (`github-pat`) in its own `tool_rule` key: a rule id is stable, never per instance (analyzer contract).
 8. **Supply chain from the lockfile only**: npm `package-lock.json` v2/v3 is fully supported; `pnpm-lock.yaml` gets DEP-01, DEP-02 and DEP-05; other lockfiles get DEP-01 only, with a `skip` row naming the gap.
 9. *Moved to [Fabric App Time-Dependent Checks](fabric-app-time-dependent-checks-epic.md).*
-10. **Configuration**: `rules.app` in `fab-test.yml` with `settings`, `disable` (`{RULE-ID: reason}`) and `severity`, validated like `rules.rdl` (typed, ranged, never coerced; `extend` refused); `init` writes the block from the catalog. Tool findings follow their owner: `eslint:`/`biome:` are tuned in the project's own lint config (AIDD: obey the project's rules), so `rules.app` naming one exits 2 naming that file; `tsc:` is never overridable; SEC-03 findings are silenced per finding only by the project's `.gitleaksignore`. `baseline:` and `audit:` overrides arrive with their epics.
+10. **Configuration**: `rules.fabric_app` in `fab-test.yml` with `settings`, `disable` (`{RULE-ID: reason}`) and `severity`, validated like `rules.rdl` (typed, ranged, never coerced; `extend` refused); `init` writes the block from the catalog. Tool findings follow their owner: `eslint:`/`biome:` are tuned in the project's own lint config (AIDD: obey the project's rules), so `rules.fabric_app` naming one exits 2 naming that file; `tsc:` is never overridable; SEC-03 findings are silenced per finding only by the project's `.gitleaksignore`. `baseline:` and `audit:` overrides arrive with their epics.
 11. *Moved to [Fabric App DAX Review](fabric-app-dax-review-epic.md).*
 12. **A check that can't run says so** (Service Mode Parity decision 1; review 2026-12-15): when a selected check can't run here — no `node_modules` for `types` or `lint`, no Node for BUD-03, no gitleaks build for the platform — the run adds an `APP.unapplied` finding naming the check, why, and the fix (`npm ci`, install Node, …): a warning locally, an error under CI, by the same CI test the slicer contract's `unapplied_finding` uses (`_pbir_rule_sources.py`), moved to a shared module rather than copied. Its rows show `skip` with the same reason. Not findings: a skip the caller chose (`--check` without the check, VER-03 without `--base-ref`, a `disable` with a reason), the project's own choice (no linter configured), and a gap in fab-test's own support (DEP rules on pnpm), which is a `skip` row plus one `info` finding, since the caller can't fix it.
 
-Rule catalog (`metadata/rules/app-rules.json`; 33 rules; default severity; all pure Python unless noted). The DAX Review epic adds DAX-01 to DAX-16.
+Rule catalog (`metadata/rules/fabric-app-rules.json`; 33 rules; default severity; all pure Python unless noted). The DAX Review epic adds DAX-01 to DAX-16.
 
 | ID | Rule | Sev | Reads |
 |---|---|---|---|
@@ -93,42 +93,42 @@ Proof gate before any wrapper: scaffold fixtures with `npm create @microsoft/ray
 
 ## Analyzer registration and discovery
 
-Register `app` through every touch point in the analyzer-contract checklist and discover Rayfin projects.
+Register `fabric-app` through every touch point in the analyzer-contract checklist and discover Rayfin projects.
 
 **Requirements**:
-- Given `ANALYZER_REGISTRY`, should register `app` so `tests/test_target.py` and `tests/test_target_scopes.py` pass: a project is found by its marker, not an item-folder suffix, so choose test first between a marker glob that type routing understands and a repository-scoped entry like `dependencies` (`_REPOSITORY_SCOPED_ANALYZERS`), and record the choice here
+- Given `ANALYZER_REGISTRY`, should register `fabric-app` so `tests/test_target.py` and `tests/test_target_scopes.py` pass: a project is found by its marker, not an item-folder suffix, so choose test first between a marker glob that type routing understands and a repository-scoped entry like `dependencies` (`_REPOSITORY_SCOPED_ANALYZERS`), and record the choice here
 - Given a repository with two Rayfin projects, a `node_modules` holding a third `rayfin/rayfin.yml`, and a `rayfin.yml` with no `package.json` beside it, should discover exactly the two
 - Given a universal-app, should resolve the root for config, versioning and supply chain, and each workspace package with a linter config for lint
-- Given `fab-test list`, `explain app`, `local` and the summary, should show each project by folder name with type `AppBackend`
+- Given `fab-test list`, `explain fabric-app`, `local` and the summary, should show each project by folder name with type `AppBackend`
 - Given `--artifact NAME`, should match the project folder name as other analyzers match stems
 - Given two projects named `web` in different folders, should write two results folders via `results_stem`, and the summary, run index, manifest, `explain`, telemetry's `artifact_name` and PR comment headings should each name the folder its envelope is in (vision.md, Blast Radius)
 - Given a lockfile, should record the resolved `@microsoft/rayfin-*` version as `rayfin_version` (`1.36.2` for `rayfin-blank-app`, `1.34.0` for `rayfin-static-app`); given mixed versions, the highest, with VER-02 naming the spread; given no lockfile, `null`
-- Given `app --workspace X`, should exit 2 naming that `app` checks source only; given `all --workspace X` with `app` selected, should report `app` as `skipped` with that reason in the summary and its envelope, without failing the run
+- Given `fabric-app --workspace X`, should exit 2 naming that `fabric-app` checks source only; given `all --workspace X` with `fabric-app` selected, should report `fabric-app` as `skipped` with that reason in the summary and its envelope, without failing the run
 - Given `--check rules,lint`, should run exactly those; given `--check rule`, should exit 2 listing the valid names with `did you mean 'rules'`
-- Given `FAB_TEST_APP_CHECK=rules`, or `app.check: [rules]` in `fab-test.yml`, should run only `rules`; given `--check types` as well, the flag wins; given `app.check: rules` (a string) or an unknown name, should exit 2 before any analyzer starts
-- Given `bpa --check rules`, `all --check rules` or `local --base-ref main`, should exit 2 naming `fab-test app`, never argparse's "unrecognized arguments"
-- Given `fab-test rayfin`, should run the same code as `fab-test app`; `--help`, `help`, `list` and error messages should name only `app`
-- Given `pytest.ini` and conftest's `_ANALYZER_MARKERS`/`_MARKER_SUFFIX`, should add an `app` marker to both
-- Given a default `app` run with the toolchain cached, should neither open a network connection nor run `git log`, proven by a test whose detector catches a planted `urlopen` and a planted `git log` (positive control)
-- Given `build.yml`, should set up Node and run `tests/test_app_cli.py`, which runs the installed CLI on the `rayfin-*` fixtures and compares each verdict with its `FIXTURE.md`; `app` never calls Fabric, so this is its real-CLI test under Live Integration Per Command decision 4 (proposed there: confirm with the user before closing this epic)
-- Given the registration, should pass `tests/test_analyzer_contract_parity.py` with no new known gap, keep `fab_test_parser.py` at or below its 1088-line ceiling by adding the subparser in `_app_parser.py`, and keep every new module under 400 lines
+- Given `FAB_TEST_FABRIC_APP_CHECK=rules`, or `fabric_app.check: [rules]` in `fab-test.yml`, should run only `rules`; given `--check types` as well, the flag wins; given `fabric_app.check: rules` (a string) or an unknown name, should exit 2 before any analyzer starts
+- Given `bpa --check rules`, `all --check rules` or `local --base-ref main`, should exit 2 naming `fab-test fabric-app`, never argparse's "unrecognized arguments"
+- Given `fab-test fabric_app`, `fab-test app` or `fab-test rayfin`, should run the same code as `fab-test fabric-app`; `--help`, `help`, `list` and error messages should name only `fabric-app`, and results should go under `fab-test-results/fabric_app/`
+- Given `pytest.ini` and conftest's `_ANALYZER_MARKERS`/`_MARKER_SUFFIX`, should add a `fabric_app` marker to both
+- Given a default `fabric-app` run with the toolchain cached, should neither open a network connection nor run `git log`, proven by a test whose detector catches a planted `urlopen` and a planted `git log` (positive control)
+- Given `build.yml`, should set up Node and run `tests/test_fabric_app_cli.py`, which runs the installed CLI on the `rayfin-*` fixtures and compares each verdict with its `FIXTURE.md`; `fabric-app` never calls Fabric, so this is its real-CLI test under Live Integration Per Command decision 4 (proposed there: confirm with the user before closing this epic)
+- Given the registration, should pass `tests/test_analyzer_contract_parity.py` with no new known gap, keep `fab_test_parser.py` at or below its 1088-line ceiling by adding the subparser in `_fabric_app_parser.py`, and keep every new module under 400 lines
 
 ---
 
 ## Rule catalog and engine
 
-`metadata/rules/app-rules.json`, its loader, the `rules.app` overlay and the `test_results` rows, with no checks yet.
+`metadata/rules/fabric-app-rules.json`, its loader, the `rules.fabric_app` overlay and the `test_results` rows, with no checks yet.
 
 **Requirements**:
 - Given the catalog, should validate the same way `rdl-rules.json` does (ids, severities, `status`, `source_urls`, typed and ranged `settings`), and fail at load on a duplicate id
-- Given `rules.app.disable: {CFG-03: "public kiosk app"}`, should show CFG-03 as `skip` with the escaped reason
-- Given `rules.app.settings.BUD-02.max_lines` of `"800"` (a string), `0` or `800.0`, should exit 2 before any analyzer starts, quoting the bad value safely; given `1`, should accept it (the range's lower bound)
-- Given `rules.app.extend`, should be refused as `rules.rdl.extend` is
-- Given `rules.app.severity: {VER-04: error}` and a `package.json` with no `engines.node`, should fail the run with exit 1; given `{BUD-03: info}`, should report BUD-03 findings as `info` and exit 0
+- Given `rules.fabric_app.disable: {CFG-03: "public kiosk app"}`, should show CFG-03 as `skip` with the escaped reason
+- Given `rules.fabric_app.settings.BUD-02.max_lines` of `"800"` (a string), `0` or `800.0`, should exit 2 before any analyzer starts, quoting the bad value safely; given `1`, should accept it (the range's lower bound)
+- Given `rules.fabric_app.extend`, should be refused as `rules.rdl.extend` is
+- Given `rules.fabric_app.severity: {VER-04: error}` and a `package.json` with no `engines.node`, should fail the run with exit 1; given `{BUD-03: info}`, should report BUD-03 findings as `info` and exit 0
 - Given `severity: {VER-04: fatal}` or an ID that isn't in the catalog, should exit 2 before any check runs, naming the label or ID and the valid ones
 - Given `severity` or `disable` naming `eslint:no-console` or `biome:lint/style/useTemplate`, should exit 2 naming the project's lint config file as the place to change it
 - Given any override naming a `tsc:` code, should exit 2: type errors are not tunable
-- Given `fab-test init`, should write a `rules.app` block that is valid as written and changes nothing; `config --show` should list overlay deltas
+- Given `fab-test init`, should write a `rules.fabric_app` block that is valid as written and changes nothing; `config --show` should list overlay deltas
 - Given a rule marked `planned`, should never run and never show a row
 
 ---
@@ -196,7 +196,7 @@ DEP-01 to DEP-07 from `package.json` and the lockfile, per decision 8.
 **Requirements**:
 - Given no lockfile, should fire DEP-01 and show DEP-02 to DEP-07 as `skip`
 - Given `package.json` with `react: ^19.2.7` and the lockfile root with `^19.2.0`, should fire DEP-02 naming both specs
-- Given a package resolved from `http://` or an unlisted registry, should fire DEP-03; given `rules.app.settings.DEP-03.registries` naming that registry, should pass
+- Given a package resolved from `http://` or an unlisted registry, should fire DEP-03; given `rules.fabric_app.settings.DEP-03.registries` naming that registry, should pass
 - Given a registry package with no `integrity`, should fire DEP-04
 - Given `"lib": "github:org/lib"`, `"x": "*"` or `"y": "latest"`, should fire DEP-05; given `workspace:*` or `file:./packages/shared`, should pass
 - Given a dependency with `hasInstallScript: true` not on the allow-list, should fire DEP-06 naming the package and its path in the tree
@@ -214,9 +214,9 @@ BUD-01 to BUD-03 per decision 6.
 - Given an 801-line `*.test.tsx`, `.d.ts`, `routeTree.gen.ts` or `// @generated` file, should not fire; given the same 801 lines in a plain `.ts`, should fire BUD-02 (control)
 - Given functions with complexity 9 and 10, should fire BUD-03 only for the 10, naming the file, the function's line and its score
 - Given no Node, should add `APP.unapplied` for BUD-03 (decision 12) while BUD-01/02 still run
-- Given a BUD-03 finding in a `.tsx` component, should say once per run, in the default output, that a React component is one function to `tsmetrics-core`, so each JSX conditional counts, linking `docs/APP-RULES.md`
+- Given a BUD-03 finding in a `.tsx` component, should say once per run, in the default output, that a React component is one function to `tsmetrics-core`, so each JSX conditional counts, linking `docs/FABRIC-APP-RULES.md`
 - Given the same commit on Windows and Linux, should report identical counts (CRLF and LF count alike)
-- Given `rules.app.settings` raising the hard budget, should apply it, and `config --show` should list it as a delta from AIDD's default
+- Given `rules.fabric_app.settings` raising the hard budget, should apply it, and `config --show` should list it as a delta from AIDD's default
 
 ---
 
@@ -225,13 +225,13 @@ BUD-01 to BUD-03 per decision 6.
 fab-test's own pinned Node helper (`tsmetrics-core` for BUD-03; the DAX Review epic reuses it for the TypeScript compiler API) and the gitleaks binary, bootstrapped and cached like pbir-a11y and Tabular Editor. The Baseline Lint epic adds ESLint and its plugins to the same lockfile.
 
 **Requirements**:
-- Given a first run, should install the helper with `npm ci` from a lockfile shipped inside the fab-test package, into `.fab-test-tools/app-toolchain/<version>/`, and remove the partial directory on any failure
+- Given a first run, should install the helper with `npm ci` from a lockfile shipped inside the fab-test package, into `.fab-test-tools/fabric-app-toolchain/<version>/`, and remove the partial directory on any failure
 - Given the gitleaks release, should verify its sha256 per platform from `analyzers.json`, and refuse to run a mismatch, naming the file and both hashes
 - Given `analyzers.json`, should give gitleaks and the helper `tool_install.release_source`, so `tools/check_tool_updates.py` sees them rather than silently skipping them
 - Given the gitleaks download, should not extend `_analyzer_tool_bootstrap.py`'s known polite-http gaps (`_download`: one attempt, `URLError` uncaught): either adopt `_http_policy.py` for it, or fix `_download` for every bootstrapped analyzer, remove its `aidd-polite-http` known-gaps entry, and run each of their bootstraps afterwards (vision.md, Blast Radius)
 - Given `npm ci` for the helper, should leave retries to npm (one retry layer) and report a failure as one sentence naming the registry host, npm's error code and the fix (proxy, `npm config get registry`), never npm's JSON or the command line; a token from `.npmrc` never reaches a message or log
 - Given a stubbed transport, should have one test per failure class each download can meet (DNS, TLS verification, reset, 5xx, 404, a sha256 mismatch), asserting the request count and the message
-- Given `doctor --analyzer app`, should report Node (version floor), npm, the toolchain cache, gitleaks, and per discovered project whether `node_modules` exists, using ✅/⚠/❌ as doctor does, and never download
+- Given `doctor --analyzer fabric-app`, should report Node (version floor), npm, the toolchain cache, gitleaks, and per discovered project whether `node_modules` exists, using ✅/⚠/❌ as doctor does, and never download
 - Given win32-arm64, should resolve gitleaks' arm64 build or report ⚠ naming the check it disables, not ❌ for the whole analyzer
 - Given `THIRD-PARTY.md`, should list gitleaks and the helper's packages with their licenses, guarded by `tests/test_third_party_notices.py`
 
@@ -292,13 +292,13 @@ Decision 12, shared by every check above.
 
 ## Report, summary and telemetry
 
-The `app` envelope through every output surface.
+The `fabric-app` envelope through every output surface.
 
 **Requirements**:
 - Given a run, should call `attach_report` before `write_envelope`, with one row per catalog rule, rows for what each tool checked, and a findings table grouped by `check`
-- Given a passing and a failing fixture, should run `app` through the installed console script under `-q`, the default, `-v`, `--format json`, `--report` and `--open-report` (vision.md, output modes): `-q` prints fab-test's one result line per project and the wrapper adds nothing; the default adds each finding and the next step; `-v` adds per-check detail (tool versions, files counted); `--format json` keeps stdout one document carrying `version`, with logs on stderr; the HTML report shows what the terminal shows
+- Given a passing and a failing fixture, should run `fabric-app` through the installed console script under `-q`, the default, `-v`, `--format json`, `--report` and `--open-report` (vision.md, output modes): `-q` prints fab-test's one result line per project and the wrapper adds nothing; the default adds each finding and the next step; `-v` adds per-check detail (tool versions, files counted); `--format json` keeps stdout one document carrying `version`, with logs on stderr; the HTML report shows what the terminal shows
 - Given a run, should show `rayfin_version` in the envelope, the summary row and the report header, so a finding that appears after an upgrade is traceable to the Rayfin generation checked
-- Given telemetry enabled, should ship `artifact_type: AppBackend`, `analyzer: app`, `rayfin_version` and per-check counts, and never a secret, a file's content, or a redacted value
+- Given telemetry enabled, should ship `artifact_type: AppBackend`, `analyzer: fabric_app`, `rayfin_version` and per-check counts, and never a secret, a file's content, or a redacted value
 - Given a secret planted in a fixture (CFG-05 and SEC-03), should find it in none of stdout, stderr, the envelope, the report, the run manifest or the telemetry payload, by a search that finds it in the fixture file itself (control)
 
 ---
@@ -308,13 +308,13 @@ The `app` envelope through every output surface.
 All three callers, per vision.md's Definition of Done, plus a page on why the checks matter and what they cannot do.
 
 **Requirements**:
-- Given `docs/APP-RULES.md`, should open with "Why these checks matter": a Fabric App runs inside Fabric under the signed-in user's identity, so a leaked secret, an XSS sink or a compromised dependency acts with that user's access to workspace data; each check family gets one paragraph naming the concrete failure it prevents (for example, Vite inlines every `VITE_*` variable into every user's browser)
+- Given `docs/FABRIC-APP-RULES.md`, should open with "Why these checks matter": a Fabric App runs inside Fabric under the signed-in user's identity, so a leaked secret, an XSS sink or a compromised dependency acts with that user's access to workspace data; each check family gets one paragraph naming the concrete failure it prevents (for example, Vite inlines every `VITE_*` variable into every user's browser)
 - Given the same page, should state plainly that a passing run is a floor, not a verdict: static checks cannot judge business logic, authorization design, data exposure through the data API's row-level security, test coverage, UX or performance, and an app can pass every rule and still be wrong
 - Given the same page, should name the practices still required alongside the gate, in AIDD's terms: tests written first, small reviewable modules, code review by a person (including of AI-generated code, which writes plausible code that passes lint), threat modeling for auth and data paths, and dependency upgrades on a schedule
 - Given the same page, should explain why a rule is never silenced by an allowlist (AIDD's "fix the file"), and that `disable` exists for a documented reason recorded in `fab-test.yml`, visible in every report
-- Given the same page, should say what project code `app` runs (decision 4) and why a pull-request job runs it with no secrets and a read-only token; and what `APP.unapplied` means and why it fails CI (decision 12)
-- Given the README and the fab-test skill, should carry a short version of both messages (why it matters, and that it doesn't replace good practice) linking to `docs/APP-RULES.md`, so an agent reading the skill treats a pass as necessary, not sufficient
-- Given the shipped analyzer, should add `docs/APP-RULES.md` (every rule, its fix, its Rayfin or AIDD source link), and update README, QUICK-VALIDATION, the fab-test skill in SudoLang and its byte-identical packaged copy, `fab-test.schema.json`, THIRD-PARTY.md and the CHANGELOG; `fab-test skill --show` should report an installed harness copy as `outdated` before and `current` after reinstalling
+- Given the same page, should say what project code `fabric-app` runs (decision 4) and why a pull-request job runs it with no secrets and a read-only token; and what `APP.unapplied` means and why it fails CI (decision 12)
+- Given the README and the fab-test skill, should carry a short version of both messages (why it matters, and that it doesn't replace good practice) linking to `docs/FABRIC-APP-RULES.md`, so an agent reading the skill treats a pass as necessary, not sufficient
+- Given the shipped analyzer, should add `docs/FABRIC-APP-RULES.md` (every rule, its fix, its Rayfin or AIDD source link), and update README, QUICK-VALIDATION, the fab-test skill in SudoLang and its byte-identical packaged copy, `fab-test.schema.json`, THIRD-PARTY.md and the CHANGELOG; `fab-test skill --show` should report an installed harness copy as `outdated` before and `current` after reinstalling
 - Given the pipeline caller, should ship GitHub Actions and Azure DevOps snippets for a PR job running the default checks after `npm ci`, on `pull_request` with `permissions: contents: read` and no secrets
 - Given the version, should bump to the next `1.10.0bN` beta and re-stamp the skill's frontmatter, per vision.md's Versioning section
 
@@ -326,5 +326,5 @@ Always last; nothing follows it.
 
 **Requirements**:
 - Given the finished epic, should pass `ruff check .` over the whole repo, the complexity and module-budget ratchets (with `ruff` installed), `tests/test_quality_ratchets.py`, `tests/test_analyzer_contract_parity.py`, the coverage floor on the full suite (`-n auto -m "not playwright" --cov`, then `-m playwright --cov --cov-append --cov-fail-under=80`), and the CI-environment run with `GITHUB_ACTIONS=true CI=true` (vision.md, Definition of Done)
-- Given a runner with Node and gitleaks, should run the `app` tests once with `FAB_TEST_REQUIRE_TOOLS=1`, so none skips for a tool the runner has
-- Given the fixtures, should run `fab-test app` through the installed CLI on each `rayfin-*` fixture and on a failing copy generated as the rule tasks' tests generate them, then `local`, `all` with `app` opted in, and `all --workspace`, comparing each verdict with the Expected findings in its `FIXTURE.md`
+- Given a runner with Node and gitleaks, should run the `fabric-app` tests once with `FAB_TEST_REQUIRE_TOOLS=1`, so none skips for a tool the runner has
+- Given the fixtures, should run `fab-test fabric-app` through the installed CLI on each `rayfin-*` fixture and on a failing copy generated as the rule tasks' tests generate them, then `local`, `all` with `fabric-app` opted in, and `all --workspace`, comparing each verdict with the Expected findings in its `FIXTURE.md`

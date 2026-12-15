@@ -1,7 +1,7 @@
 # Fabric App DAX Review Epic
 
 **Status**: 📋 PLANNED — split from [Fabric App Static Analysis](fabric-app-static-analysis-epic.md) 2026-12-15; starts after it ships. Decisions 1–3 were recorded there on 2026-10-12 (as its decision 11) and carry over.
-**Goal**: `fab-test app` reviews every DAX query a Fabric App sends to a semantic model, so business logic lives in model measures and a query can't be injected.
+**Goal**: `fab-test fabric-app` reviews every DAX query a Fabric App sends to a semantic model, so business logic lives in model measures and a query can't be injected.
 **Version Bump**: the next public beta, per vision.md's beta rule.
 
 ## Overview
@@ -38,12 +38,12 @@ Decisions (carried over):
 
 ## DAX catalog entries
 
-DAX-01 to DAX-16 in `metadata/rules/app-rules.json`, through the core epic's overlay.
+DAX-01 to DAX-16 in `metadata/rules/fabric-app-rules.json`, through the core epic's overlay.
 
 **Requirements**:
 - Given the catalog, should add the sixteen rules with `source_urls` to Rayfin's `query-design` skill where they come from, validated as the core rules are
-- Given `rules.app.severity: {DAX-02: error}` and a query that trips DAX-02, should fail the run with exit 1; given the same override and a query that doesn't, should exit 0
-- Given `rules.app.settings.DAX-06.max_calls` of `"15"` or `0`, should exit 2 before any analyzer starts
+- Given `rules.fabric_app.severity: {DAX-02: error}` and a query that trips DAX-02, should fail the run with exit 1; given the same override and a query that doesn't, should exit 0
+- Given `rules.fabric_app.settings.DAX-06.max_calls` of `"15"` or `0`, should exit 2 before any analyzer starts
 
 ---
 
@@ -73,8 +73,8 @@ DAX-01 to DAX-06: a query should pick grain, filter and reference measures, not 
 - Given `CALCULATE([Total Sales], ALL('Region'))`, should fire DAX-03; given Rayfin's highlight query `CALCULATETABLE(SUMMARIZECOLUMNS(…), TREATAS({"West"}, 'Region'[Name]))`, should pass
 - Given `"YoY %", DIVIDE([Sales] - [Sales LY], [Sales LY])`, should fire DAX-04 once for the column
 - Given `CALCULATE([Sales], SAMEPERIODLASTYEAR('Date'[Date]))`, should fire DAX-05 and not also DAX-03
-- Given queries with 15 and 16 function calls, nesting depth 6 and 7, and 3 and 4 `VAR`s, should fire DAX-06 only for the second of each pair, with the counts and thresholds; given `rules.app.settings.DAX-06`, should apply the new thresholds
-- Given a `// fab-test: allow DAX-02 reason` comment on the line before a query that trips DAX-02, should still fire DAX-02: suppression is `rules.app.disable` with a reason, as for every rule
+- Given queries with 15 and 16 function calls, nesting depth 6 and 7, and 3 and 4 `VAR`s, should fire DAX-06 only for the second of each pair, with the counts and thresholds; given `rules.fabric_app.settings.DAX-06`, should apply the new thresholds
+- Given a `// fab-test: allow DAX-02 reason` comment on the line before a query that trips DAX-02, should still fire DAX-02: suppression is `rules.fabric_app.disable` with a reason, as for every rule
 
 ---
 
@@ -98,7 +98,7 @@ DAX-07 to DAX-14 from Rayfin's `query-design` skill, and DAX-15/16 over the code
 All three callers, per vision.md's Definition of Done.
 
 **Requirements**:
-- Given `docs/APP-RULES.md`, should add a DAX section explaining the principle with a before/after for each rule: logic in a model measure is defined once, shared with every Power BI report on the model, reviewed by `fab-test bpa` and tested by `fab-test pql-test`, while logic in an app query is a second, untested copy that drifts
+- Given `docs/FABRIC-APP-RULES.md`, should add a DAX section explaining the principle with a before/after for each rule: logic in a model measure is defined once, shared with every Power BI report on the model, reviewed by `fab-test bpa` and tested by `fab-test pql-test`, while logic in an app query is a second, untested copy that drifts
 - Given the same section, should explain why DAX-15 matters even under RLS: RLS limits what a user can see, not what an injected query does to the app's intended filters or to capacity
 - Given the README, QUICK-VALIDATION, the fab-test skill in SudoLang and its byte-identical packaged copy, `fab-test.schema.json` (the DAX settings) and the CHANGELOG, should list the DAX rules; `fab-test skill --show` should report an installed copy `current` after reinstalling
 - Given the version, should bump to the next beta and re-stamp the skill's frontmatter
@@ -111,4 +111,4 @@ Always last; nothing follows it.
 
 **Requirements**:
 - Given the finished epic, should pass `ruff check .` over the whole repo, the complexity and module-budget ratchets, `tests/test_quality_ratchets.py`, `tests/test_analyzer_contract_parity.py`, the coverage floor on the full suite, and the CI-environment run with `GITHUB_ACTIONS=true CI=true` (vision.md, Definition of Done)
-- Given the `rayfin-*` fixtures, should run `fab-test app` through the installed CLI and match each `FIXTURE.md`, updated with any DAX findings the templates trip
+- Given the `rayfin-*` fixtures, should run `fab-test fabric-app` through the installed CLI and match each `FIXTURE.md`, updated with any DAX findings the templates trip
