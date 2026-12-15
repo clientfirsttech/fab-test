@@ -30,9 +30,12 @@ DAB rules (to confirm against the probe's `dab-config.json`; names provisional):
 
 ## Live probe
 
-Deploy each `rayfin-*` fixture to a test workspace with `rayfin up`, export it, and record what comes back, before any code. This is the step that needs a Rayfin app in the workspace.
+Deploy each `rayfin-*` fixture to a test workspace with `rayfin up`, export it, and record what comes back, before any code. This is the step that needs a Rayfin app in the workspace. The test workspace already holds `fabric-app-1`, an app built from a Power BI Desktop report, not a Rayfin project (user, 2026-12-15): the probe uses it as the near miss that service mode must never pick up.
 
 **Requirements**:
+- Given the test workspace, should list its items with their REST `type` and record the types of `fabric-app-1` and of each deployed Rayfin app, so service mode exports by type (`AppBackend` only), never by "app" in a name or portal label
+- Given `fabric-app-1`, should record whether `getDefinition` works on it and what it returns, and `fabric-app --workspace` must not export or check it; a test with a stubbed item list holding both kinds should select only the `AppBackend` one
+- Given `fabric-app-1` targeted by name (`WS.Workspace/fabric-app-1`), should exit 2 naming its type and saying it isn't a Rayfin Fabric App, never report a pass for an item it didn't check
 - Given each fixture deployed with `rayfin up` (`RAYFIN_TELEMETRY_OPTOUT=1`), should call `getDefinition` on the `AppBackend` item and record every part's path and size in this epic, confirming or correcting the core epic's list
 - Given the exported `rayfin.yml`, should record whether it equals the source file, and which CFG rules give the same verdict on both
 - Given `dab-config.json`, should record its roles and permissions for the template's entities, and whether the source project has it or builds it (which decides decision 1 for DAB rules)
