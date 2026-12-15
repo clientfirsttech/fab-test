@@ -1,6 +1,6 @@
 # Fabric App Baseline Lint Epic
 
-**Status**: 📋 PLANNED — split from [Fabric App Static Analysis](fabric-app-static-analysis-epic.md) 2026-12-15 (its decision 5); starts after it ships. Decision 2 is open.
+**Status**: 📋 PLANNED — split from [Fabric App Static Analysis](fabric-app-static-analysis-epic.md) 2026-12-15 (its decision 5); starts after it ships. All decisions recorded 2026-12-15.
 **Goal**: `fab-test app` adds fab-test's own pinned ESLint pass for accessibility, React correctness and XSS, unsafe DOM and security, so every Fabric App gets those checks whether or not its own linter has them.
 **Version Bump**: the next public beta, per vision.md's beta rule.
 
@@ -11,7 +11,7 @@ Rayfin's template enables 83 ESLint rules, 16 of them `react-hooks`, and none fo
 Decisions:
 
 1. **Baseline lint** (carried over, decided 2026-10-12): one ESLint pass from fab-test's cached toolchain, independent of the project's linter, with `jsx-a11y` recommended, `@eslint-react` recommended and `react/no-danger`/`jsx-no-script-url`/`jsx-no-target-blank` equivalents (only when `react` is a dependency), `no-unsanitized`, `eslint-plugin-security` recommended, and core `no-eval`/`no-implied-eval`/`no-new-func`. A rule family the project already enables (ESLint `--print-config`, or Biome `recommended` for its `a11y` and React rules) is left out to avoid duplicate findings. Angular and static projects get the security families only.
-2. **Open (review 2026-12-15): does the baseline load the project's config?** Detecting enabled families with `--print-config` and honoring the project's `ignores` both execute `eslint.config.*`. (a) Load it: the core epic's `lint` check already ran the same file in the same job (core decision 4), so no new trust is extended. (b) Read only `.eslintignore` and `biome.json` statically, and accept duplicate findings for ESLint projects. Proposed: (a).
+2. **The baseline loads the project's ESLint config** (decided 2026-12-15, user): `--print-config` detects the families the project already enables, and the project's `ignores` are honored. Both execute `eslint.config.*`, but the core epic's `lint` check already runs the same file in the same job (core decision 4), so no new trust is extended. Rejected: reading only `.eslintignore` and `biome.json` statically, which would duplicate findings for every ESLint project.
 3. **Overrides**: `baseline:` rules are fab-test's own, so `rules.app.severity` and `disable` take a rule (`baseline:jsx-a11y/alt-text`) or a family (`baseline:security/*`).
 4. **Default set**: `baseline` joins the default (`rules,types,lint,baseline,secrets`). A run that passed on the core epic's version can gain findings; the CHANGELOG says so, and every baseline rule ships as a warning unless the upstream plugin's recommended config marks it an error.
 
@@ -40,7 +40,7 @@ fab-test's pinned ESLint pass per decision 1.
 - Given a Biome project with `recommended: true`, should skip the a11y and React families and still run the security families
 - Given `dangerouslySetInnerHTML`, `href="javascript:…"`, `target="_blank"` without `rel`, or a component declared inside another component, should fire the matching React rule only when `react` is a dependency; given the same source without `react` in `package.json`, should not (control)
 - Given `el.innerHTML = userInput`, `eval(x)` or `new Function(x)`, should fire `no-unsanitized` or the core rule in every project, React or not
-- Given a project with its own `.eslintignore` or `ignores`, should honor the same ignores so generated and vendored files stay out, per decision 2's outcome
+- Given a project with its own `.eslintignore` or `ignores`, should honor the same ignores so generated and vendored files stay out (decision 2)
 - Given the files ESLint reports it linted, should write one `test_results` row per rule family run, and none after a tool error
 - Given no Node, should add `APP.unapplied` for `baseline` (core decision 12)
 

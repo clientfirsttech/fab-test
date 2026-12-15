@@ -1,6 +1,6 @@
 # Fabric App Time-Dependent Checks Epic
 
-**Status**: 📋 PLANNED — split from [Fabric App Static Analysis](fabric-app-static-analysis-epic.md) 2026-12-15 (its decision 9, and its Rayfin drift check task); starts after it ships. Decision 3 is open.
+**Status**: 📋 PLANNED — split from [Fabric App Static Analysis](fabric-app-static-analysis-epic.md) 2026-12-15 (its decision 9, and its Rayfin drift check task); starts after it ships. All decisions recorded 2026-12-15.
 **Goal**: `fab-test app --check audit` and `--check churn` give a Fabric App AIDD's `npmAuditBeforeLog` gate and `aidd churn` hotspots, marked as verdicts that change with the date; a weekly drift check catches a Rayfin release that silently changes what the rules report.
 **Version Bump**: the next public beta, per vision.md's beta rule.
 
@@ -12,7 +12,7 @@ Decisions:
 
 1. **Audit** (carried over): `--check audit` runs `npm audit --json` and fails on any vulnerability (AIDD's `npmAuditBeforeLog`; threshold in `rules.app.settings.audit.level`). Each finding is rule `audit:vulnerability` with the advisory id (`GHSA-…`) in its own `advisory` key: a rule id is stable, never per instance (analyzer contract; review 2026-12-15).
 2. **Churn** (carried over): `--check churn` runs `aidd churn --json` from fab-test's pinned toolchain and reports hotspots over the review thresholds as `churn:hotspot` warnings. Both checks stamp `time_dependent: true` on the envelope, and the summary says so.
-3. **Open (review 2026-12-15): how a caller adds a check to the default set.** `--check default,audit` puts a keyword inside a list of names. Options: (a) keep it; (b) `--check +audit`, a `+` meaning "the default set plus"; (c) a list of names only, so the caller writes the default set out. Proposed: (a), documented with one example, since it needs no new syntax and an agent reads it as written.
+3. **`default` is a name in the `--check` list** (decided 2026-12-15, user): `--check default,audit` runs the default set plus `audit`, documented with one example. It needs no new syntax, and an agent reads it as written. Rejected: `--check +audit` (new syntax) and names only (the caller would copy the default set, and miss checks added later).
 4. **When the registry can't be reached**, `--check audit` writes an error envelope and exits 1, naming the host and the fix: a tool failure, not a usage error (exit 2 is usage; CLI convention C4, analyzer contract; review 2026-12-15).
 5. **One retry layer**: npm retries its own registry requests, so fab-test doesn't wrap `npm audit` in a retry; it maps npm's error code to one sentence (`aidd-polite-http`).
 
@@ -30,7 +30,7 @@ Decisions:
 - Given files at and over `aidd churn`'s review thresholds (Cx 9 and 10, LoC 400 and 401, density 35% and 34%), should produce a `churn:hotspot` warning only over them, with its score and the dominant signal
 - Given the core epic's no-network, no-history test, should extend its control: the same detector catches `--check audit` contacting the registry and `--check churn` reading git history
 - Given either check, should stamp `time_dependent: true` on the envelope, and the summary should mark the verdict as date-dependent; given neither, the key should be absent or `false`
-- Given decision 3's outcome, should accept the chosen form and exit 2 with `did you mean` on a near miss
+- Given `--check default,audit`, should run the default set plus `audit`; given `--check defualt,audit`, should exit 2 with `did you mean 'default'`
 
 ---
 
@@ -55,7 +55,7 @@ All three callers, per vision.md's Definition of Done, plus the maintainer.
 
 **Requirements**:
 - Given `docs/APP-RULES.md`, should explain why `audit` and `churn` are opt-in and what `time_dependent` means for a verdict
-- Given the pipeline caller, should ship GitHub Actions and Azure DevOps snippets for a nightly job running `--check audit,churn` (or decision 3's form) with `fetch-depth: 0`, read-only permissions and no secrets
+- Given the pipeline caller, should ship GitHub Actions and Azure DevOps snippets for a nightly job running `--check default,audit,churn` with `fetch-depth: 0`, read-only permissions and no secrets
 - Given the maintainer caller, should document the drift check in `docs/RELEASE.md`: when it runs, how to read its diff, and when to `--write`
 - Given the README, QUICK-VALIDATION, the fab-test skill in SudoLang and its byte-identical packaged copy, `fab-test.schema.json` (`settings.audit.level`) and the CHANGELOG, should be updated; `fab-test skill --show` should report an installed copy `current` after reinstalling
 - Given the version, should bump to the next beta and re-stamp the skill's frontmatter
