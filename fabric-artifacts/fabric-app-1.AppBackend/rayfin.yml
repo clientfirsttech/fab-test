@@ -1,0 +1,35 @@
+services:
+  auth:
+    expiryInMinutes: 60
+    fabric:
+      enabled: true
+      externalEntraExchange: false
+    allowedRedirectUris:
+    - http://localhost:5173
+    - http://127.0.0.1:5173
+    - https://tame-birch-265f9fa33a-eastus2.webapp.fabricapps.net
+    - https://warm-ember-4cba58289e-eastus2.webapp.fabricapps.net
+    enabled: true
+  data:
+    dialect: ''
+    allowIntrospection: false
+    enabled: false
+  storage:
+    enabled: false
+  staticHosting:
+    indexDocument: index.html
+    anonymousAccess: false
+    enabled: true
+  functions:
+    enabled: false
+connectors:
+  samplemodel-pqlassert:
+    connector: fabric-semanticmodel
+    version: 1
+    operations:
+    - name: executeQuery
+    auth:
+      type: delegated
+    config:
+      workspaceId: 2aea22b0-2e68-485a-8902-e8e5da32e3ef
+      itemId: 15b32997-f24c-4a7f-a1a2-d5f2f9bfb990
