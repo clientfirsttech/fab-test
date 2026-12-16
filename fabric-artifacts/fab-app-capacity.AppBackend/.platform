@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "AppBackend",
+    "displayName": "fab-app-capacity"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "36ca098a-dfb4-8564-4f1f-a8c2d1bc9106"
+  }
+}
