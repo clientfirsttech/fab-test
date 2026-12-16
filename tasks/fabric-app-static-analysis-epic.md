@@ -1,26 +1,49 @@
 # Fabric App Static Analysis Epic
 
-**Status**: 🔄 IN PROGRESS — fixtures and tool proof done for Rayfin 1.x (2026-10-11); decisions recorded (2026-10-12); AIDD-reviewed against `main`'s skills and split into this core epic plus four follow-ups (2026-12-15); a real deployed app (`fabric-app-1`, Rayfin 2.1.0) showed `AppBackend` is in Git integration and that Rayfin 2.x changed `rayfin.yml`, so a 2.x fixture comes before the CFG rules (2026-12-15). Registration can start: Core Module Split landed 2026-11-05.
+**Status**: 🔄 IN PROGRESS — fixtures and tool proof done for Rayfin 1.x (2026-10-11); decisions recorded (2026-10-12); AIDD-reviewed against `main`'s skills and split into this core epic plus four follow-ups (2026-12-15); a real deployed app (`fabric-app-1`, Rayfin 2.1.0) showed `AppBackend` is in Git integration and that the deployed `rayfin.yml` differs from the source one, so a 2.x fixture comes before the CFG rules (2026-12-15); proposals A–E reviewed against Rayfin 2.1.0 and a second real app, adding CON-01 to CON-09 and VER-05 and correcting CFG-03, CFG-06, AUTH-01, AUTH-05 and VER-02 (2026-12-15). Registration can start: Core Module Split landed 2026-11-05.
 **Goal**: `fab-test fabric-app` gives a Fabric App (Rayfin project) a local, deterministic quality and security gate on AIDD's conventions — Rayfin configuration and source rules, secrets, supply chain, versioning, TypeScript, the project's own linter, and file and complexity budgets.
 **Version Bump**: the next public beta in the `1.10.0bN` series (`main` is at `1.10.0b9`), per vision.md's beta rule; MINOR once the beta series ends.
 **Follow-ups**, each after this epic ships: [Fabric App DAX Review](fabric-app-dax-review-epic.md), [Fabric App Baseline Lint](fabric-app-baseline-lint-epic.md), [Fabric App Time-Dependent Checks](fabric-app-time-dependent-checks-epic.md) (`audit`, `churn` and the Rayfin drift check), [Fabric App Service Mode](fabric-app-service-mode-epic.md) (`--workspace` on a deployed app).
 
 ## Overview
 
-Fabric Apps (REST type `AppBackend`, portal "App (preview)") have no Fabric-side validation, and each repository hand-rolls lint, budget, audit and versioning scripts that drift: clientfirsttech/pq-lint has `check-file-budget.ts` (800 lines, no allowlist), `npx aidd churn` and an `npmAuditBeforeLog` gate; pqer-website has only Biome's recommended rules; Rayfin's own template ships ESLint with `react-hooks` but no accessibility, XSS, security, secret or supply-chain checks. Rayfin has no `check`/`validate` command (`rayfin up --dry-run` resolves the workspace, so it is not offline), yet its agent rules are statically checkable. **Correction (2026-12-15):** `AppBackend` *is* in Fabric Git integration. The `fab-test-working-area` workspace commits `fabric-artifacts/fabric-app-1.AppBackend/` to the `working-area` branch with `.platform` (a real `logicalId`), `.fabric-app-metadata.json` (Rayfin `packageVersions`), `rayfin.yml` and `frontend/static-app.zip`. That folder is the deployed definition, built output, not source; there's no `dab-config.json` while `data.enabled` is false. So a repository can hold two shapes of the same app: the **source project**, found by `rayfin/rayfin.yml`, which this epic checks, and the **item folder** `*.AppBackend`, found by its suffix like every other Fabric item, which the [Service Mode](fabric-app-service-mode-epic.md) epic checks the same way it checks a `--workspace` export (decision 2). Every default check reads only the commit, the lockfile and `node_modules`: same input, same verdict. Journey: [plan/story-map/fabric-app-static-analysis.yaml](../plan/story-map/fabric-app-static-analysis.yaml).
+Fabric Apps (REST type `AppBackend`, portal "App (preview)") have no Fabric-side validation, and each repository hand-rolls lint, budget, audit and versioning scripts that drift: clientfirsttech/pq-lint has `check-file-budget.ts` (800 lines, no allowlist), `npx aidd churn` and an `npmAuditBeforeLog` gate; pqer-website has only Biome's recommended rules; Rayfin's own template ships ESLint with `react-hooks` but no accessibility, XSS, security, secret or supply-chain checks. Rayfin has no `check`/`validate` command (`rayfin up --dry-run` resolves the workspace, so it is not offline), yet its agent rules are statically checkable. **Correction (2026-12-15):** `AppBackend` *is* in Fabric Git integration. The `fab-test-working-area` workspace commits `fabric-artifacts/rayfin/fabric-app-1.AppBackend/` to the `working-area` branch with `.platform` (a real `logicalId`), `.fabric-app-metadata.json` (Rayfin `packageVersions`), `rayfin.yml` and `frontend/static-app.zip`. That folder is the deployed definition, built output, not source; there's no `dab-config.json` while `data.enabled` is false. So a repository can hold two shapes of the same app: the **source project**, found by `rayfin/rayfin.yml`, which this epic checks, and the **item folder** `*.AppBackend`, found by its suffix like every other Fabric item. The two hold different `rayfin.yml` files: Microsoft's docs say the exported one "represents runtime configuration, not a copy" of the source. The item folder is what the [Service Mode](fabric-app-service-mode-epic.md) epic checks the same way it checks a `--workspace` export (decision 2). Every default check reads only the commit, the lockfile and `node_modules`: same input, same verdict. Journey: [plan/story-map/fabric-app-static-analysis.yaml](../plan/story-map/fabric-app-static-analysis.yaml).
 
 Since Core Module Split (archived 2026-11-05), `fab_test_registry.py` (281 lines), `fab_test_execution.py` (657) and `_command_builders.py` (466) have room for the registration. `fab_test_parser.py` sits at its 1088-line exemption ceiling, whose note says the next addition extracts its subparser builder, so `fabric-app`'s lives in a new `_fabric_app_parser.py`, as `skill`'s lives in `_skill_parser.py`. Everything new lives in new modules (`invoke_fabric_app.py`, `_fabric_app_parser.py`, `_fabric_app_rules.py`, `_fabric_app_checks_*.py`, `_fabric_app_toolchain.py`), each under the 400-line soft budget, and bootstrap logic sits beside `_npm_toolchain.py` (114), not in `_analyzer_tool_bootstrap.py` (625).
 
-**Split (2026-12-15).** The plan had grown to 22 tasks and 52 rules. Per vision.md's simplicity constraint, this epic ships the gate a Fabric App needs first; the DAX review (DAX-01 to DAX-16), fab-test's pinned baseline lint, and the time-dependent checks with the Rayfin drift check follow as their own epics, reusing this one's catalog, overlay, toolchain and report. Decisions keep their numbers; 5, 9 and 11 moved with their checks.
+**Split (2026-12-15).** The plan had grown to 22 tasks and 52 rules. Per vision.md's simplicity constraint, this epic ships the gate a Fabric App needs first; the DAX review (DAX-01 to DAX-18), fab-test's pinned baseline lint, and the time-dependent checks with the Rayfin drift check follow as their own epics, reusing this one's catalog, overlay, toolchain and report. Decisions keep their numbers; 5, 9 and 11 moved with their checks.
 
 **AIDD review (2026-12-15)**, against `aidd-analyzer-contract`, `aidd-command-grammar`, `cli-command-review`, `aidd-polite-http`, `fab-test-pytest` and Service Mode Parity: decision 4 now states which project code runs; a check that can't run is a finding (decision 12); `--check` and `--base-ref` follow the command grammar (decision 3); registration, toolchain, report and gate requirements are folded into the tasks below.
+
+**Proposal review (2026-12-15)**, each claim checked against Rayfin 2.1.0's packages and docs, Microsoft Learn, and two real apps (`fab_app_capacity` source and deployed, `fabric-app-1` deployed). No existing rule's severity changed.
+
+| Proposal | Verdict | Why |
+|---|---|---|
+| CFG-03 by source or item | accepted | `rayfin up` reads `assetAccess` and writes `anonymousAccess` for the service; it was never a 1.x/2.x difference |
+| Parse both connector shapes | accepted | one reader, one record |
+| AUTH-05 allows `resolveRayfinConfig()` | accepted | the 2.1.0 template passes `VITE_FABRIC_*` to it, and it's what survives promotion |
+| DAX-14 exempts `EVALUATE ROW(…)` | accepted | one row has no order ([DAX Review](fabric-app-dax-review-epic.md)) |
+| CON-01, CON-05 | accepted | Rayfin rejects the same input, but only at deploy time |
+| CON-02 | changed | Rayfin accepts a missing `operations`; the SQL-write warning became CON-09, since a rule has one severity |
+| CON-03 | changed | some types take no IDs, so required fields come from the type |
+| CON-04 | changed | only types with a runtime need one, and `import.meta.glob` wiring is valid |
+| CON-06 | changed | compares locked versions; VER-02 owns the specs |
+| CON-07 | changed: warning, with an exemption | Rayfin tells apps to put the model's ID in `semanticModelId`, so an error would fail its own pattern |
+| CON-08 | changed | a literal-only rule would have missed both real apps, which pass a constant |
+| CFG-09 | `planned` | waits for the Service Mode probe |
+| DAX-17, DAX-18 | DAX-17 `planned`, needs a decision; DAX-18 accepted | [DAX Review](fabric-app-dax-review-epic.md) |
+| VER-05 | accepted | the 2.1.0 template's own range includes Node versions its CLI excludes |
+| Uppercase drive letter | accepted as a requirement | tsc, ESLint and Biome gave the same findings either way; only paths differ (Type check, Project lint) |
+| Release checks | accepted as a checklist | not offline; [Service Mode](fabric-app-service-mode-epic.md) documentation |
+
+Found by the same review: CFG-06 rejected `postgresql`, which Rayfin supports; AUTH-01 would have fired on the 2.1.0 template's own `vite.config.ts` and tests; VER-02 read only the root `package.json`, where the 2.1.0 template keeps almost none of its Rayfin packages; AUTH rules need a TypeScript parser, so they come after the Node helper task and need Node. Build order: the connector reader with **CON-01** first, then **CON-04** and **CON-08**, because a wrong auth mode fails the deployment, and the other two deploy cleanly and leave a page with no data.
 
 Decisions to approve:
 
 1. **Name and scope**: a person types `fabric-app` (renamed from `app` 2026-12-15, user: `app` could be read as a Power BI workspace or org app, and a `fab` prefix would repeat the product name). Following `data-agent`/`data_agent` and `pql-test`/`pql_test`, the internal key is `fabric_app`: the registry key, results folder (`fab-test-results/fabric_app/`), envelope `analyzer`, pytest marker, `rules.fabric_app` overlay, `FAB_TEST_FABRIC_APP_*` variables and `invoke_fabric_app.py` all use it (not the `pbir_inspector`/`pbir` split recorded as a known gap), mapped in `_CANONICAL_TO_REGISTRY_KEY`. `fabric_app`, `app` and `rayfin` are hidden aliases in `_SUBCOMMAND_ALIASES` (`--help`, `help`, error messages and docs name only `fabric-app`, per CLI convention C1.2). Telemetry `artifact_type` `AppBackend`, in `fabric_static_analysis`. In `fab-test local`; opt-in for `fab-test all` (not in the packaged `fab_test_all`), but registered at every touch point a11y's known gaps skip (`artifact_analyzers`, `_LOCAL_ANALYZERS`, the conftest marker maps, `release_source`). Source only in this epic: `fabric-app --workspace` exits 2 naming the reason and the [Fabric App Service Mode](fabric-app-service-mode-epic.md) epic that adds it; `all --workspace` with `fabric-app` selected adds an `APP.unapplied` finding to `fabric-app`'s envelope and summary row (a warning locally, an error under CI, decision 12), never a bare skip and never leaving it out (Service Mode Parity decision 1; changed 2026-12-15, user). The Service Mode epic replaces both refusals with a deployed-app run. No authoring verbs: a person authors nothing for `fabric-app` beyond `rules.fabric_app` in `fab-test.yml`, which `fab-test init` writes, so `aidd-command-grammar`'s `<analyzer> <noun> init|lint` doesn't apply (recorded 2026-12-15, aidd-workflow's discovery question).
-2. **Discovery**: a project root is the parent of a `rayfin/rayfin.yml` that has a `package.json` beside it. A `*.AppBackend` item folder (Git integration) is not a source project: this epic lists it as `AppBackend` and adds `APP.unapplied` naming the Service Mode epic until that epic checks it; it is never mistaken for source. Never scanned: `node_modules`, `dist`, `.output`, `coverage`, `.agents`, `rayfin/.temp`, `.fab-test-*`. `--artifact NAME` matches the root folder's name. Results go under `results_stem(project)` (`_results_stem.py`), so two projects with the same folder name get separate folders. In npm workspaces, each package with its own `eslint.config.*` or `biome.json` is linted from its own directory; versioning and supply chain read the root.
+2. **Discovery**: a project root is the parent of a `rayfin/rayfin.yml` that has a `package.json` beside it. A `*.AppBackend` item folder (Git integration) is not a source project: this epic lists it as `AppBackend` and adds `APP.unapplied` naming the Service Mode epic until that epic checks it; it is never mistaken for source. Never scanned: `node_modules`, `dist`, `.output`, `coverage`, `.agents`, `rayfin/.temp`, `.fab-test-*`. `--artifact NAME` matches the root folder's name. Results go under `results_stem(project)` (`_results_stem.py`), so two projects with the same folder name get separate folders. In npm workspaces, each package with its own `eslint.config.*` or `biome.json` is linted from its own directory; VER-02 and CON-06 read every workspace's `package.json`, and the other version and supply-chain rules read the root and its lockfile.
 3. **Checks and selection**: `--check` takes a comma list and replaces the default set. This epic's default is `rules,types,lint,secrets`; `baseline`, `audit` and `churn` arrive with their epics. `--check` and `--base-ref` belong to `fabric-app` alone: every other analyzer, `all` and `local` refuse them with exit 2 naming `fab-test fabric-app`, never argparse's "unrecognized arguments" (vision.md, output modes); `all` and `local` run the default set. The set resolves `--check` → `FAB_TEST_FABRIC_APP_CHECK` → `fabric_app.check` in `fab-test.yml` → the default, as every input default does (command grammar). An unknown name exits 2 listing the valid ones, with `did you mean` for a near miss (C1.3). One envelope per project; each finding carries a `check` field and a `rule` id; catalog rules get one `test_results` row each (pass/fail/skip), as `rdl` does, and tool checks get rows for what the tool says it checked.
-4. **Project toolchain**: tsc and the project's linter run from the project's `node_modules` with its config (AIDD: obey the project's lint rules) — ESLint when `eslint.config.*` exists, Biome when `biome.json` exists, both when both do. fab-test never runs `npm install`, a build, or a `package.json` script, **but it does run project code**: the `typescript`, `eslint` and `@biomejs/biome` binaries come from the project's `node_modules`, `eslint.config.*` is JavaScript, and ESLint imports the plugins it names. A run is as trusting as `npm run lint`. On an untrusted pull request, run `fabric-app` only in a job with no secrets and a read-only token (`pull_request`, never `pull_request_target`); the shipped CI snippets do, and `docs/FABRIC-APP-RULES.md` says why (review 2026-12-15). The pure-Python rules and gitleaks never execute project code.
+4. **Project toolchain**: tsc and the project's linter run from the project's `node_modules` with its config (AIDD: obey the project's lint rules) — ESLint when `eslint.config.*` exists, Biome when `biome.json` exists, both when both do. fab-test never runs `npm install`, a build, or a `package.json` script, **but it does run project code**: the `typescript`, `eslint` and `@biomejs/biome` binaries come from the project's `node_modules`, `eslint.config.*` is JavaScript, and ESLint imports the plugins it names. A run is as trusting as `npm run lint`. On an untrusted pull request, run `fabric-app` only in a job with no secrets and a read-only token (`pull_request`, never `pull_request_target`); the shipped CI snippets do, and `docs/FABRIC-APP-RULES.md` says why (review 2026-12-15). The pure-Python rules, gitleaks and the pinned Node helper never execute project code: the helper parses source, it doesn't import it.
 5. *Moved to [Fabric App Baseline Lint](fabric-app-baseline-lint-epic.md).*
 6. **Budgets** (AIDD module budgets, identical to fab-test's own and pq-lint's): source file > 400 lines warning, > 800 error, lines counted as `aidd churn` counts them; function complexity > 9 warning, computed as `aidd churn` computes Cx (max per-function cyclomatic complexity via `tsmetrics-core`) by a pinned helper with a parity test. No allowlist: tests (`*.test.*`, `*.spec.*`, `__tests__/`), `.d.ts`, `*.gen.ts` and files with a `// @generated` banner are excluded by rule. Bundle size is out of scope.
 7. **Secret scanning**: gitleaks, pinned release verified by sha256 and cached like Tabular Editor, run in `dir` mode from the project root (never git history, so it is deterministic, and fingerprints stay stable for `.gitleaksignore`), with its built-in rules and a fab-test config that allowlists Rayfin `pk-` publishable keys and excludes dependencies, build output and lockfiles; `--redact` on every run. Each finding is rule SEC-03, with the gitleaks rule (`github-pat`) in its own `tool_rule` key: a rule id is stable, never per instance (analyzer contract).
@@ -28,27 +51,37 @@ Decisions to approve:
 9. *Moved to [Fabric App Time-Dependent Checks](fabric-app-time-dependent-checks-epic.md).*
 10. **Configuration**: `rules.fabric_app` in `fab-test.yml` with `settings`, `disable` (`{RULE-ID: reason}`) and `severity`, validated like `rules.rdl` (typed, ranged, never coerced; `extend` refused); `init` writes the block from the catalog. Tool findings follow their owner: `eslint:`/`biome:` are tuned in the project's own lint config (AIDD: obey the project's rules), so `rules.fabric_app` naming one exits 2 naming that file; `tsc:` is never overridable; SEC-03 findings are silenced per finding only by the project's `.gitleaksignore`. `baseline:` and `audit:` overrides arrive with their epics.
 11. *Moved to [Fabric App DAX Review](fabric-app-dax-review-epic.md).*
-12. **A check that can't run says so** (Service Mode Parity decision 1; review 2026-12-15): when a selected check can't run here — no `node_modules` for `types` or `lint`, no Node for BUD-03, no gitleaks build for the platform — the run adds an `APP.unapplied` finding naming the check, why, and the fix (`npm ci`, install Node, …): a warning locally, an error under CI, by the same CI test the slicer contract's `unapplied_finding` uses (`_pbir_rule_sources.py`), moved to a shared module rather than copied. Its rows show `skip` with the same reason. Not findings: a skip the caller chose (`--check` without the check, VER-03 without `--base-ref`, a `disable` with a reason), the project's own choice (no linter configured), and a gap in fab-test's own support (DEP rules on pnpm), which is a `skip` row plus one `info` finding, since the caller can't fix it.
+12. **A check that can't run says so** (Service Mode Parity decision 1; review 2026-12-15): when a selected check can't run here — no `node_modules` for `types` or `lint`, no Node for BUD-03, the AUTH rules and CON-04/07/08, no gitleaks build for the platform — the run adds an `APP.unapplied` finding naming the check, why, and the fix (`npm ci`, install Node, …): a warning locally, an error under CI, by the same CI test the slicer contract's `unapplied_finding` uses (`_pbir_rule_sources.py`), moved to a shared module rather than copied. Its rows show `skip` with the same reason. Not findings: a skip the caller chose (`--check` without the check, VER-03 without `--base-ref`, a `disable` with a reason), the project's own choice (no linter configured), and a gap in fab-test's own support (DEP rules on pnpm), which is a `skip` row plus one `info` finding, since the caller can't fix it.
 13. **Discovery lives in the shared search** (decided 2026-12-15, user): `discover_artifacts` gains a third rule beside "a folder whose name ends in a Fabric type" and "a file with a suffix": "a folder that contains a marker file". The run, `list`, `explain`, `local` and the summary all call `discover_artifacts`, so they find the same projects with no `fabric-app` branch of their own, as `pbir` and `bpa` do. Rejected: a search of its own like `data-agent`'s, or a special case in `_discover_for` like playwright's `.rdl` lookup, which `list` and `explain` don't see (standalone task in plan.md, 2026-12-15). Four behaviours still need code, because a Rayfin folder has no type suffix: matching a typed target (`my-app.AppBackend`), matching a dotted folder name by its whole name, `applicable_analyzers` for a path, and `--workspace` (refused, decision 1). The registration task lists each as a requirement, so none is assumed to come for free.
 
-Rule catalog (`metadata/rules/fabric-app-rules.json`; 33 rules; default severity; all pure Python unless noted). The DAX Review epic adds DAX-01 to DAX-16.
+Rule catalog (`metadata/rules/fabric-app-rules.json`; 43 rules, plus CFG-09 `planned`; default severity; pure Python unless marked helper). The DAX Review epic adds DAX-01 to DAX-18.
 
 | ID | Rule | Sev | Reads |
 |---|---|---|---|
 | CFG-01 | Password auth is disabled (`services.auth.password.enabled` not true) — deployed apps use Fabric SSO only; a warning, since Rayfin's own `todoapp` and `static-blankapp` templates enable it (decided 2026-10-12) | warning | rayfin.yml |
 | CFG-02 | When auth is enabled, Fabric SSO is enabled (`services.auth.fabric.enabled`) | error | rayfin.yml |
-| CFG-03 | Static asset access is set explicitly (`staticHosting.assetAccess` in Rayfin 1.x; `staticHosting.anonymousAccess`, a boolean, in 2.x); public access is a warning naming that APIs stay protected | warning | rayfin.yml |
+| CFG-03 | When static hosting is on, asset access is set explicitly and isn't public: `staticHosting.assetAccess` (`protected` or `public`) in a source project, `staticHosting.anonymousAccess` (a boolean) in a deployed item; the message says APIs stay protected | warning | rayfin.yml |
 | CFG-04 | `allowedRedirectUris` has no wildcard and no `http://` other than loopback (`localhost`, `127.0.0.1`, `[::1]`) | error | rayfin.yml |
 | CFG-05 | No literal secret value: `smtp.password` and any key named like password/secret/token/key must be `${VAR}` | error | rayfin.yml |
-| CFG-06 | `auth` and `data` declared explicitly; `data.enabled` requires `dialect: mssql` | error | rayfin.yml |
+| CFG-06 | `auth` and `data` declared explicitly; `data.enabled` requires `dialect: mssql` or `postgresql` | error | rayfin.yml |
 | CFG-07 | Functions use `auth.type: application` | error | rayfin.yml |
 | CFG-08 | No deprecated keys (`services.connectors.enabled`, `frontend`, `publishable_key`) | warning | rayfin.yml |
-| AUTH-01 | `@microsoft/rayfin-local-dev` only as a dynamic import inside `import.meta.env.DEV` | error | source |
-| AUTH-02 | An app using Rayfin auth renders `AuthGate` | warning | source |
-| AUTH-03 | `ensureSignedInWithFabric()` only inside an event handler | warning | source |
-| AUTH-04 | No superseded APIs: `onAuthStateChange`, `findByPk`, `getToken`/`getSecret` in functions | warning | source |
-| AUTH-05 | Client built with `resolveRayfinConfig()`, not `new RayfinClient` from `VITE_RAYFIN_*`; no `VITE_FABRIC_*` reads | warning | source |
-| AUTH-06 | No raw `fetch` to a `/graphql` endpoint; data goes through the Rayfin client | warning | source |
+| CFG-09 | *`planned`.* A connector's `workspaceId` and `itemId` come from the environment (`${VAR}`), so test and production don't query the development model | warning or info, set by the probe | rayfin.yml (source only) |
+| CON-01 | A connector's `auth.type` is set and allowed for its type | error | rayfin.yml |
+| CON-02 | Listed operations are `{name}` objects, unique, and allowed for the type | error | rayfin.yml |
+| CON-03 | A connector has a valid `name` and the fields its type requires, well formed: `workspaceId` and `itemId` are a GUID or `${VAR}`, `version` is a quoted whole number | error | rayfin.yml |
+| CON-04 | Each connector is wired into the client: its `rayfin/connectors/<name>/schema.ts`, its keys in `AppConnectorsSchema` and `connectorConfigs`, and in `connectorRuntimes` for a type with a runtime | error | source (helper) |
+| CON-05 | No two connectors have the same name, ignoring case | error | rayfin.yml |
+| CON-06 | Each connector's packages are declared and locked to the same version as `@microsoft/rayfin-cli` | error | package.json, lockfile |
+| CON-07 | A connector's `itemId` isn't repeated in client source, except as `semanticModelId` | warning | source (helper) |
+| CON-08 | A connection name the code queries is declared in `rayfin.yml` | error | source (helper) |
+| CON-09 | A SQL connector grants no write (`create`, `update`, `delete`), and lists its operations | warning | rayfin.yml |
+| AUTH-01 | `@microsoft/rayfin-local-dev` reaches app code only as a dynamic import inside `import.meta.env.DEV`; tests, and `/vite` in a Vite config, may import it statically | error | source (helper) |
+| AUTH-02 | An app using Rayfin auth renders `AuthGate` | warning | source (helper) |
+| AUTH-03 | `ensureSignedInWithFabric()` only inside an event handler | warning | source (helper) |
+| AUTH-04 | No superseded APIs: `onAuthStateChange`, `findByPk`, `getToken`/`getSecret` in functions | warning | source (helper) |
+| AUTH-05 | The client's settings come from `resolveRayfinConfig()`: no `new RayfinClient` or `RayfinClient.create` from raw `VITE_RAYFIN_*`, and no `VITE_FABRIC_*` read except as an argument to `resolveRayfinConfig()` | warning | source (helper) |
+| AUTH-06 | No raw `fetch` to a `/graphql` endpoint; data goes through the Rayfin client | warning | source (helper) |
 | SEC-01 | No secret-bearing file tracked by git: `rayfin/.env`, `rayfin/.env.secrets`, `.env.local`, `local.settings.json`, `rayfin/.deployments.json` | error | git index |
 | SEC-02 | No `VITE_*` variable named like a secret (`SECRET`, `PASSWORD`, `TOKEN`, `PRIVATE`, `API_KEY`) in client source or committed `.env*`; `PUBLISHABLE` and `pk-*` allowed | error | source |
 | SEC-03 | Secret-scanner finding (gitleaks, decision 7) | error | files (gitleaks) |
@@ -60,9 +93,10 @@ Rule catalog (`metadata/rules/fabric-app-rules.json`; 33 rules; default severity
 | DEP-06 | Packages with install scripts are on the allow-list (setting; default: what Rayfin's own toolchain needs — `esbuild`, `@swc/core`, `fsevents`, `keytar`, `protobufjs`, `@azure/msal-node-extensions`, `@azure/msal-node-runtime`, `@vscode/deviceid`) | warning | lockfile |
 | DEP-07 | Every package's license is on the allow-list (setting; MIT, ISC, Apache-2.0, BSD-2/3-Clause, 0BSD, BlueOak-1.0.0, CC0-1.0, Unlicense, Python-2.0, CC-BY-4.0) | warning | lockfile |
 | VER-01 | `package.json` `version` is valid semver | error | package.json |
-| VER-02 | `@microsoft/rayfin-*` share one exact version (Rayfin's rule; templates ship caret ranges) | warning | package.json |
+| VER-02 | `@microsoft/rayfin-*` share one exact version across the root and every workspace `package.json` (Rayfin's rule; templates ship caret ranges) | warning | package.json |
 | VER-03 | Version bumped against `--base-ref` when source changed; skipped without `--base-ref` | error | git |
 | VER-04 | `engines.node` is declared | warning | package.json |
+| VER-05 | `engines.node` allows no Node version that the locked `@microsoft/rayfin-cli` excludes | warning | package.json, lockfile |
 | TS-01 | `strict: true` in the app's tsconfig | error | tsconfig |
 | TS-02 | No `experimentalDecorators`/`emitDecoratorMetadata`; `lib` includes `ESNext.Decorators` when `@microsoft/rayfin-core` is used | error | tsconfig |
 | BUD-01 | Source file over the soft budget (400) | warning | source |
@@ -89,8 +123,8 @@ Proof gate before any wrapper: scaffold fixtures with `npm create @microsoft/ray
 - Given the npm lockfile, should confirm `integrity`, `resolved`, `license` and `hasInstallScript` are present where DEP-03/04/06/07 expect them — ✅ all four are lockfile v3, https-only `registry.npmjs.org`, with `integrity` and `license` on every registry package and root specs equal to `package.json`; workspace links have no `resolved`, so DEP-03/04 skip them; every template carries install-script packages through `@microsoft/rayfin-cli`
 - Given a rule, its failing case is written by the task that implements the rule, test first, as a small fixture or a generated copy of a template fixture (never committed secrets: SEC fixtures are generated at test time), so no `-Fail` fixtures are built ahead of their rules
 - Given a clean fixture, should trip only the findings listed in its `FIXTURE.md` — the unmodified template trips VER-02 (caret `^1.36.0-alpha` ranges) and VER-04 (no `engines.node`), both warnings, so a new Rayfin app passes with two warnings on day one
-- Given Rayfin 2.x (`fabric-app-1` was built with `@microsoft/rayfin-cli` 2.1.0; the fixtures are 1.34.0–1.36.2), should scaffold a 2.x fixture with the latest `create-rayfin`, record its `FIXTURE.md`, and re-derive every CFG and AUTH rule against both generations before writing them. Known so far from `fabric-app-1`'s `rayfin.yml`: `staticHosting.anonymousAccess` (boolean) where 1.x had `assetAccess`, connectors at top level under `connectors:`, `data.dialect: ''` while data is off, and `http://127.0.0.1:5173` as a redirect URI. A rule that reads a key only one generation has says which, and the other generation gets a `skip` row, not a false finding
-- Given `fabric-app-1`, should add a source-project fixture for a Rayfin app with a `fabric-semanticmodel` connector (`executeQuery`, delegated auth), the shape a report-backed app takes, so the DAX Review epic has a real target
+- Given Rayfin 2.x (`fabric-app-1` was built with `@microsoft/rayfin-cli` 2.1.0; the fixtures are 1.34.0–1.36.2), should scaffold a 2.x fixture with the latest `create-rayfin`, record its `FIXTURE.md`, and re-derive every CFG, CON and AUTH rule against both generations before writing them. Known so far from two 2.1.0 apps: a source `rayfin.yml` keeps `assetAccess`, and only the deployed copy has `anonymousAccess`; connectors are a list in source and a map in the deployed copy; `data.dialect` is `''` while data is off; redirect URIs include `http://127.0.0.1:5173` and the relative `/auth/callback`; clients are built with `RayfinClient.create`; Rayfin packages sit in the workspace packages, not the root; and the root declares `engines.node`. A rule that reads a key only one generation or one shape has says which, and the other gets a `skip` row, not a false finding
+- Given `fab_app_capacity` (the source project on `working-area`, Rayfin 2.1.0), should add a source-project fixture, `rayfin-semantic-app`, with a `fabric-semanticmodel` connector (`executeQuery`, delegated auth) added by `rayfin connector add`, its generated `lib/connectors.ts`, and `.dax` files passed through a constant connection name, so the Connector rules and the DAX Review epic have a real target; its IDs replaced by made-up GUIDs, and `rayfin/.env` and `rayfin/.deployments.json` never copied
 
 ---
 
@@ -147,39 +181,81 @@ CFG-01 to CFG-08 over `rayfin/rayfin.yml`, with line numbers.
 **Requirements**:
 - Given `services.auth.password.enabled: true`, should fire CFG-01 as a warning at that line, citing Rayfin's rule that deployed apps support Fabric SSO only; given `false`, should pass
 - Given `auth.enabled: true` with `fabric.enabled` false or missing, should fire CFG-02
-- Given `assetAccess` missing, should fire CFG-03; given `public`, should fire CFG-03 as a warning that names the API protection that remains
-- Given `allowedRedirectUris` with `https://*.example.com` and `http://app.example.com`, should fire CFG-04 once per entry, and not for `http://localhost:5173` or `http://127.0.0.1:5173`
-- Given Rayfin 2.x `anonymousAccess: false`, should pass CFG-03; given `true`, should warn; given neither key in either generation, should fire
+- Given a source project with static hosting on and `assetAccess` missing, or only `anonymousAccess` (the service's key, which `rayfin up` replaces), should fire CFG-03 naming `assetAccess: protected`; given `public` or any other value, should fire naming the API protection that remains; given `protected`, should pass
+- Given `allowedRedirectUris` with `https://*.example.com` and `http://app.example.com`, should fire CFG-04 once per entry, and not for `http://localhost:5173`, `http://127.0.0.1:5173` or the relative `/auth/callback`
+- Given a deployed item (Service Mode) with `anonymousAccess: false`, should pass CFG-03; given `true` or neither key, should warn; given either shape with `staticHosting.enabled` not `true`, should pass
 - Given `smtp.password: hunter2`, should fire CFG-05 without echoing the value anywhere (stdout, envelope, report, telemetry); given `${SMTP_PASSWORD}`, should pass
-- Given `data.enabled: true` without `dialect: mssql`, should fire CFG-06; given functions with no `auth.type: application`, should fire CFG-07
+- Given `data.enabled: true` with `dialect: ''` or `sqlite`, should fire CFG-06; given `mssql` or `postgresql`, or `dialect: ''` with data off, should pass; given functions with no `auth.type: application`, should fire CFG-07
 - Given unparseable YAML, should produce one CFG error naming the line, and run every non-CFG check anyway
+
+---
+
+## Node helper and gitleaks toolchain
+
+fab-test's own pinned Node helper (`tsmetrics-core` for BUD-03, and the TypeScript compiler API for the AUTH rules and CON-04/07/08; the DAX Review epic reuses it) and the gitleaks binary, bootstrapped and cached like pbir-a11y and Tabular Editor. The Baseline Lint epic adds ESLint and its plugins to the same lockfile.
+
+**Requirements**:
+- Given a first run, should install the helper with `npm ci` from a lockfile shipped inside the fab-test package, into `.fab-test-tools/fabric-app-toolchain/<version>/`, and remove the partial directory on any failure
+- Given the gitleaks release, should verify its sha256 per platform from `analyzers.json`, and refuse to run a mismatch, naming the file and both hashes
+- Given `analyzers.json`, should give gitleaks and the helper `tool_install.release_source`, so `tools/check_tool_updates.py` sees them rather than silently skipping them
+- Given the gitleaks download, should not extend `_analyzer_tool_bootstrap.py`'s known polite-http gaps (`_download`: one attempt, `URLError` uncaught): either adopt `_http_policy.py` for it, or fix `_download` for every bootstrapped analyzer, remove its `aidd-polite-http` known-gaps entry, and run each of their bootstraps afterwards (vision.md, Blast Radius)
+- Given `npm ci` for the helper, should leave retries to npm (one retry layer) and report a failure as one sentence naming the registry host, npm's error code and the fix (proxy, `npm config get registry`), never npm's JSON or the command line; a token from `.npmrc` never reaches a message or log
+- Given a stubbed transport, should have one test per failure class each download can meet (DNS, TLS verification, reset, 5xx, 404, a sha256 mismatch), asserting the request count and the message
+- Given `doctor --analyzer fabric-app`, should report Node (version floor), npm, the toolchain cache, gitleaks, and per discovered project whether `node_modules` exists, using ✅/⚠/❌ as doctor does, and never download
+- Given win32-arm64, should resolve gitleaks' arm64 build or report ⚠ naming the check it disables, not ❌ for the whole analyzer
+- Given `THIRD-PARTY.md`, should list gitleaks and the helper's packages with their licenses, guarded by `tests/test_third_party_notices.py`
+
+---
+
+## Connector rules
+
+CON-01 to CON-09 and CFG-09 over `connectors:` in `rayfin.yml`, and the generated `lib/connectors.ts` and `rayfin/connectors/`. Rayfin checks part of this, but only inside `rayfin up` and `rayfin dev`, both of which need a sign-in and a workspace; nothing checks it in a pull request. CON-01, 02, 03, 05, 06 and 09 are pure Python; CON-04, 07 and 08 read TypeScript through the pinned helper.
+
+**Requirements**:
+- Given a source `rayfin.yml` (a list with `name` and `type`) and a deployed item's (a map keyed by name, with `connector` for the type), should read both through one function into the same records, proven by one connector written both ways giving the same CON findings; given a map with the same key twice, should report it rather than keep the last one, as YAML loaders do
+- Given the connector table (type, allowed auth, allowed operations, whether IDs and `version` are required, packages, whether it needs a runtime), should ship it as data in `metadata/` with the Rayfin version it was read from, and take it from the CLI package's own catalog, not only `rayfin connector types`, which hides types that existing projects may still use (`eventhouse`, `fabric-dataagent` and the Microsoft 365 types)
+- Given a connector type the table doesn't have, should show the type-dependent rules as `skip` for it and add one `info` finding naming the type and the table's Rayfin version (decision 12: a gap in fab-test, not in the app), never a CON error
+- **CON-01**: Given `fabric-semanticmodel` with `auth.type: application`, or no `auth.type`, should fire naming the allowed values; given `delegated`, or `fabric-warehouse` with either value, should pass
+- **CON-02**: Given `operations: [executeQuery]` (strings, not `{name}` objects), the same operation twice, `read` on a semantic model, or the preview-era `all` on `fabriciqmcp`, should fire naming the operations the type allows; given no `operations` key, should not fire: Rayfin accepts it, and CON-09 covers it where it matters
+- **CON-03**: Given a semantic model with no `itemId`, `itemId: samplemodel`, an unquoted `version: 1` in a source project, a name with a space, or no `name`, should fire once per field; given a GUID, `${ITEM_ID}` or `${ITEM_ID:-<guid>}`, should pass; given `fabriciqmcp` with `config: {}`, should pass, since that type takes no IDs; given a deployed item's `version: 1` (a number), should pass
+- **CON-04**: Given a connector named `sales` in `rayfin.yml` whose `rayfin/connectors/sales/schema.ts` is missing, or that has no `sales` key in `AppConnectorsSchema` or `connectorConfigs`, should fire naming the missing place; given a semantic model with no `connectorRuntimes` key, should fire naming the symptom (the query never returns data); given a SQL or Microsoft 365 connector with no runtime, should pass
+- CON-04 near misses: given `import.meta.glob` over `rayfin/connectors/*`, should pass, since names are then found at build time; given wiring the helper can't resolve, should show CON-04 as `skip` naming the file, never an error; given a `rayfin/connectors/old/` folder with no connector, should not fire (`rayfin connector remove` keeps it on purpose); given the `// @generated by rayfin connector add` banner, should read the file anyway, since it's the file under test (control: the AUTH rules still skip it)
+- **CON-05**: Given `Sales` and `sales`, or `sales` twice, should fire once naming both lines; given `sales` and `sales-eu`, should pass
+- **CON-06**: Given a semantic model connector with `@microsoft/rayfin-connector-fabric-semanticmodel` (name from the table) declared in no workspace's `package.json`, should fire naming the install command; given it declared at `^2.1.0` and locked to 2.1.0 beside `rayfin-cli` 2.1.0, should pass, since specs are VER-02's; given it locked to 2.0.3, should fire; given no lockfile, should show `skip` (DEP-01 reports it)
+- **CON-07**: Given a connector's literal `itemId` in client source, should warn naming the file and the connector; given the same GUID as the value of `semanticModelId`, should pass, since Rayfin's interaction manager requires it there; given a `${VAR}` in `rayfin.yml`, or the connector's `workspaceId` in source, should never fire
+- **CON-08**: Given `useSemanticModelQuery({ connection: 'salse' })` with only `sales` declared, should fire with `did you mean 'sales'`; given `const CONNECTION = 'salse'` in the same file or imported from one in the project, and `querySemanticModel('salse', q)`, and a query factory returning `{ connection: CONNECTION }`, should fire on each, since real apps pass a constant, not a literal; given `'SALES'`, should pass (Rayfin looks names up without case); given a name from a prop or a function call, should not judge it
+- **CON-09**: Given `fabric-warehouse` with `create`, `update` or `delete`, or with no `operations`, should warn naming each write granted; given `read` only, or a semantic model, should pass
+- **CFG-09** stays `planned` (never runs, no row) until the Service Mode probe's two questions are answered. CON-03 asks whether a target is well formed; CFG-09 asks whether it's portable between environments, so a literal GUID passes CON-03 and only CFG-09 will name it. It reads source projects only: a deployed item always holds real IDs
+- Given `rayfin-semantic-app` (the connector fixture) unmodified, should fire no CON rule; given each failing case above generated from a copy of it, should fire exactly the named rule
 
 ---
 
 ## Rayfin source rules
 
-AUTH-01 to AUTH-06 over TypeScript and JavaScript source, using a parser rather than regex where scope matters.
+AUTH-01 to AUTH-06 over TypeScript and JavaScript source, parsed by the pinned Node helper, since each depends on scope, imports or JSX that a regex can't see. Tests (`*.test.*`, `*.spec.*`) and `.d.ts` files are never read, and a name inside a comment or string is never a use.
 
 **Requirements**:
-- Given a static `import … from '@microsoft/rayfin-local-dev'`, or a dynamic one outside an `import.meta.env.DEV` branch, should fire AUTH-01 with file and line; given the template's `if (import.meta.env.DEV) { await import(…) }`, should pass
-- Given an app importing Rayfin auth with no `<AuthGate` anywhere in its JSX, should fire AUTH-02
+- Given a static `import … from '@microsoft/rayfin-local-dev'`, or a dynamic one outside an `import.meta.env.DEV` branch, should fire AUTH-01 with file and line; given the template's `if (import.meta.env.DEV) { await import(…) }`, a static import in `auth.spec.ts`, or `@microsoft/rayfin-local-dev/vite` in `vite.config.ts`, should pass; given the `/vite` import in `src/main.tsx`, should fire
+- Given an app importing Rayfin auth with no `<AuthGate` anywhere in its JSX, should fire AUTH-02; given the hook-based gate Microsoft's docs show (`if (!isAuthenticated) return <button onClick={signIn}>`), should decide from the fixture whether the rule can recognise it, and if not, name that pattern in the message and docs as a reason to `disable`
 - Given `ensureSignedInWithFabric()` at module top level or inside `useEffect`, should fire AUTH-03; inside an `onClick` handler, should pass
 - Given `onAuthStateChange`, `findByPk`, or `getToken`/`getSecret` in a functions package, should fire AUTH-04 naming the replacement API
-- Given `new RayfinClient({ url: import.meta.env.VITE_RAYFIN_URL })` or a read of `VITE_FABRIC_WORKSPACE_ID`, should fire AUTH-05
+- Given `new RayfinClient({ url: import.meta.env.VITE_RAYFIN_URL })`, the same through `RayfinClient.create(…)`, or `const ws = import.meta.env.VITE_FABRIC_WORKSPACE_ID` used as an API argument, should fire AUTH-05 saying the value is fixed at build time and is wrong after promotion; given the 2.1.0 template's `resolveRayfinConfig({ … import.meta.env.VITE_FABRIC_WORKSPACE_ID … })`, the name in a comment, or its declaration in `vite-env.d.ts`, should pass
 - Given `fetch('/graphql', …)` or `fetch(\`${base}/graphql\`)`, should fire AUTH-06
 - Given a file with a `// @generated` banner that trips an AUTH rule, should skip it for every AUTH rule; given the same file without the banner, should fire (control)
+- Given no Node, should add one `APP.unapplied` naming the AUTH rules and CON-04/07/08, while the other rules still run
 
 ---
 
 ## Package and compiler rules
 
-VER-01 to VER-04 and TS-01 to TS-02.
+VER-01 to VER-05 and TS-01 to TS-02.
 
 **Requirements**:
 - Given `version: "1.2"` or no `version`, should fire VER-01; given `"1.2.0"`, should pass
-- Given `@microsoft/rayfin-client` at `^1.36.0` and `@microsoft/rayfin-core` at `1.36.2`, should fire VER-02 once naming every package and spec; given all at `1.36.2`, should pass
+- Given `@microsoft/rayfin-client` at `^1.36.0` and `@microsoft/rayfin-core` at `1.36.2`, should fire VER-02 once naming every package, spec and `package.json`; given all at `1.36.2`, should pass; given the 2.1.0 template's split (exact `2.1.0` connector packages and `^2.1.0` others, in `packages/frontend`), should fire although the root alone looks consistent. Evidence that this drifts by itself: adding the `analytics` pack rewrote exact `2.1.0` pins to `^2.1.0` (seen by the user 2026-12-15, not re-run; consistent with the pack script, which copies the range of a neighbouring package)
 - Given `--base-ref main`, a changed source file and an unchanged `version`, should fire VER-03; given no `--base-ref`, should show VER-03 as `skip` and never run git; given an unknown ref, should exit 2 naming it
-- Given no `engines.node`, should fire VER-04
+- Given no `engines.node`, should fire VER-04 and show VER-05 as `skip`
+- Given `engines.node: >=22.13.0` and a locked `rayfin-cli` 2.1.0 (`>=20.0.0 <21 || >=22 <23 || >=24 <25`), should fire VER-05 naming a version that only the app allows (23, 25 or later) and the range to use; given `>=22.13.0 <23 || >=24 <25`, should pass; given no lockfile, or a range fab-test can't parse, should show `skip`. Expected on every new 2.1.0 app, since the template ships the wider range, and only a warning: the CLI's `connector types` ran on Node 26 (2026-12-15), so "excluded" means unsupported, not broken
 - Given a tsconfig whose `extends` chain sets `strict: false`, or never sets it, should fire TS-01 at the file that decides it
 - Given `experimentalDecorators: true`, or `@microsoft/rayfin-core` with no `ESNext.Decorators` in `lib`, should fire TS-02
 
@@ -228,23 +304,6 @@ BUD-01 to BUD-03 per decision 6.
 
 ---
 
-## Node helper and gitleaks toolchain
-
-fab-test's own pinned Node helper (`tsmetrics-core` for BUD-03; the DAX Review epic reuses it for the TypeScript compiler API) and the gitleaks binary, bootstrapped and cached like pbir-a11y and Tabular Editor. The Baseline Lint epic adds ESLint and its plugins to the same lockfile.
-
-**Requirements**:
-- Given a first run, should install the helper with `npm ci` from a lockfile shipped inside the fab-test package, into `.fab-test-tools/fabric-app-toolchain/<version>/`, and remove the partial directory on any failure
-- Given the gitleaks release, should verify its sha256 per platform from `analyzers.json`, and refuse to run a mismatch, naming the file and both hashes
-- Given `analyzers.json`, should give gitleaks and the helper `tool_install.release_source`, so `tools/check_tool_updates.py` sees them rather than silently skipping them
-- Given the gitleaks download, should not extend `_analyzer_tool_bootstrap.py`'s known polite-http gaps (`_download`: one attempt, `URLError` uncaught): either adopt `_http_policy.py` for it, or fix `_download` for every bootstrapped analyzer, remove its `aidd-polite-http` known-gaps entry, and run each of their bootstraps afterwards (vision.md, Blast Radius)
-- Given `npm ci` for the helper, should leave retries to npm (one retry layer) and report a failure as one sentence naming the registry host, npm's error code and the fix (proxy, `npm config get registry`), never npm's JSON or the command line; a token from `.npmrc` never reaches a message or log
-- Given a stubbed transport, should have one test per failure class each download can meet (DNS, TLS verification, reset, 5xx, 404, a sha256 mismatch), asserting the request count and the message
-- Given `doctor --analyzer fabric-app`, should report Node (version floor), npm, the toolchain cache, gitleaks, and per discovered project whether `node_modules` exists, using ✅/⚠/❌ as doctor does, and never download
-- Given win32-arm64, should resolve gitleaks' arm64 build or report ⚠ naming the check it disables, not ❌ for the whole analyzer
-- Given `THIRD-PARTY.md`, should list gitleaks and the helper's packages with their licenses, guarded by `tests/test_third_party_notices.py`
-
----
-
 ## Type check
 
 Run the project's own `tsc -b` in a temporary copy of the project (its `node_modules` linked, not copied), since build mode rejects `--noEmit` on Rayfin's template (TS6310) and otherwise writes `.tsbuildinfo` into the project.
@@ -256,6 +315,7 @@ Run the project's own `tsc -b` in a temporary copy of the project (its `node_mod
 - Given a clean fixture, should leave the project byte-for-byte unchanged (no `.tsbuildinfo`, `dist` or emitted `.d.ts`), proven by hashing the tree before and after; and the same hash check should catch a planted write (control)
 - Given a project without project references, should run `tsc --noEmit -p` in place, since nothing is emitted there
 - Given a finding from the temporary copy, should report the path relative to the real project, never the temporary one
+- Given a project opened as `c:\app` or `C:\app` on Windows, should start the tool with an uppercase drive letter and give identical findings for both. Measured 2026-12-15: `tsc` gave the same result either way; Vitest is reported to fail on a lowercase drive, so this costs one line and prevents a class of surprises
 
 ---
 
@@ -270,6 +330,7 @@ Wrap the project's ESLint (`--format json`) and Biome (`--reporter=sarif`) per d
 - Given neither linter configured, should show `lint` as `skip` naming both config files (the project's choice, decision 12)
 - Given a linter configured but not in `node_modules`, should add `APP.unapplied` for `lint` naming `npm ci`
 - Given an ESLint config that throws on load, should produce one error finding quoting the tool's message, not a crash
+- Given a project opened as `c:\app` or `C:\app` on Windows, should start ESLint and Biome with an uppercase drive letter and compare returned paths without regard to case: both tools gave the same findings either way but echo the drive letter they were given (measured 2026-12-15), so a case-sensitive prefix strip would leave absolute paths in the report
 
 ---
 

@@ -42,6 +42,7 @@ Decisions:
 - Given each fixture's `FIXTURE.md` command, should scaffold the same template with the latest `create-rayfin` into a temporary folder (never into `fabric-artifacts/`), with `RAYFIN_TELEMETRY_OPTOUT=1`, then run `fab-test fabric-app` on it
 - Given the findings, should diff them by rule and file against the fixture's "Expected findings" table and print each added or vanished rule, plus the old and new Rayfin versions
 - Given no difference, should exit 0; given one, should exit 1 and name the two fixes: update the rule, or refresh the fixture with `--write`
+- Given the same Rayfin release, should compare its connector catalog with the core epic's connector table (types, auth, operations, required fields, packages) and report each difference, since a new type would otherwise only show as an `info` finding in users' runs
 - Given `--write`, should replace the committed fixture with the new scaffold (keeping `FIXTURE.md`, with its command, date and versions updated) so the change lands as one reviewable commit
 - Given a GitHub Actions workflow, should run the check weekly and on manual dispatch on Node 24, open no PR itself, and fail the run so a maintainer sees it
 - Given a Rayfin version that refuses the current Node (create-rayfin 1.36.2 supports 20/22/24 only), should report that as the drift, not crash
