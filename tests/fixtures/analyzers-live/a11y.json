@@ -36,6 +36,26 @@
    ],
    "status": "failed"
   },
+  "R and Python Visuals": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / pythonVisual 0aab07bb2d80031115cc"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 1 / scriptVisual 357357b4176c2d8354e4"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 1"
+    ]
+   ],
+   "status": "failed"
+  },
   "RLSTest-ThinReport": {
    "findings": [
     [
@@ -444,6 +464,26 @@
      "visualTitles",
      "warning",
      "Page 2 / card 144603c1297bb424d840"
+    ]
+   ],
+   "status": "failed"
+  },
+  "R and Python Visuals": {
+   "findings": [
+    [
+     "altText",
+     "error",
+     "Page 1 / pythonVisual 0aab07bb2d80031115cc"
+    ],
+    [
+     "altText",
+     "error",
+     "Page 1 / scriptVisual 357357b4176c2d8354e4"
+    ],
+    [
+     "pageTitles",
+     "warning",
+     "Page 1"
     ]
    ],
    "status": "failed"

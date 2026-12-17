@@ -1,0 +1,9 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definitionProperties/2.0.0/schema.json",
+  "version": "4.0",
+  "datasetReference": {
+    "byConnection": {
+      "connectionString": "Data Source=powerbi://api.powerbi.com/v1.0/myorg/fab-test-working-area;initial catalog=SampleModel-PQLAssert;access mode=readonly;integrated security=ClaimsToken;semanticmodelid=15b32997-f24c-4a7f-a1a2-d5f2f9bfb990"
+    }
+  }
+}

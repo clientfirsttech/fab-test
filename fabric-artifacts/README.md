@@ -40,6 +40,10 @@ Copied 2026-11-23 from the `visual-error-testing` repository (Azure DevOps), unc
 
 Each RDL connects to its dataset by ID (`Initial Catalog=sobe_wowvirtualserver-<dataset id>`), so the paginated reports came in a second sync (2026-11-24), rebound to the IDs the first sync gave `Working Visuals` (`559c5822-62f9-4a74-91a9-79bd3f50ace1`) and `RDLSource` (`d665ad6e-f348-460f-8b24-cfabafbff48d`). If either model is deleted and recreated, rebind them. The loose `PaginatedExample-*.rdl` files are different reports that unit tests read.
 
+## R and Python Visuals test bed
+
+`R and Python Visuals.Report` binds to `SampleModel-PQLAssert.SemanticModel` in `fab-test-working-area` and holds one Python visual and one R visual on one page, saved by Power BI Desktop 2026-12-16, for `NO_PYTHON_VISUALS` and `NO_R_VISUALS`. Keep both visuals: they are the defect under test. Each has one field, so its script, which expects two, isn't expected to draw.
+
 ## SampleModel-DefaultState test bed
 
 `SampleModel-DefaultState.Report` binds to `SampleModel-PQLAssert.SemanticModel` and holds one preselected example per slicer kind for the [PBIR Slicer Default State epic](../tasks/archive/2026-11-14-pbir-slicer-default-state.md). Each selection lives in `visual.objects.general[0].properties.filter` of the named `visual.json`. `Fiscal Calendar` (July fiscal years named by their end year) and the `Chart Measure` field parameter were added to the model for it; `Fiscal Calendar` is disconnected, so its slicers filter nothing.
