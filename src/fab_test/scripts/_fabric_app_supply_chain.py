@@ -1,4 +1,4 @@
-"""DEP-01 to DEP-07: the app's dependencies, from package.json and the lockfile (decision 8).
+"""DEP-01 to DEP-06: the app's dependencies, from package.json and the lockfile (decision 8).
 
 npm's ``package-lock.json`` (v2 and v3) gets every rule. ``pnpm-lock.yaml``
 gets DEP-01, 02 and 05; any other lockfile, DEP-01 and 05. A rule fab-test
@@ -9,7 +9,6 @@ since the gap is fab-test's, not the app's (decision 12).
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 from typing import Any, NamedTuple
 from urllib.parse import urlsplit
@@ -24,7 +23,7 @@ _SECTIONS = ("dependencies", "devDependencies", "optionalDependencies", "peerDep
 _PINNED_SECTIONS = _SECTIONS[:3]  # a peer range names what the app works with, so "*" is fine there
 _NPM_LOCKS = ("package-lock.json", "npm-shrinkwrap.json")
 _OTHER_LOCKS = ("yarn.lock", "bun.lock", "bun.lockb")
-_NPM_ONLY = ("DEP-03", "DEP-04", "DEP-06", "DEP-07")
+_NPM_ONLY = ("DEP-03", "DEP-04", "DEP-06")
 _LOCK_RULES = ("DEP-02", *_NPM_ONLY)
 _REMOTE = ("git:", "git+", "github:", "gitlab:", "bitbucket:", "gist:", "http:", "https:")
 _EXAMPLES = 3
@@ -204,67 +203,10 @@ def _scripts(lock: _Lock, allowed: list[str]) -> list[Hit]:
             for key, entry in lock.packages.items() if entry.get("hasInstallScript") and _name(key) not in allowed]
 
 
-def license_allowed(expression: str, allowed: set[str]) -> bool:
-    """Whether an SPDX expression can be satisfied by allowed licenses; False when it can't be read."""
-    tokens = re.findall(r"\(|\)|[^\s()]+", expression)
-    position = 0
-
-    def term() -> bool:
-        nonlocal position
-        token = tokens[position] if position < len(tokens) else ")"
-        position += 1
-        if token == "(":  # noqa: S105 -- an SPDX token, not a password
-            value = either()
-            if position >= len(tokens) or tokens[position] != ")":
-                raise ValueError("unbalanced")
-            position += 1
-            return value
-        if token.upper() in ("AND", "OR", "WITH", ")"):
-            raise ValueError(token)
-        if position < len(tokens) and tokens[position].upper() == "WITH":  # an exception only adds permissions
-            position += 2
-        return token.removesuffix("+") in allowed
-
-    def both() -> bool:
-        nonlocal position
-        value = term()
-        while position < len(tokens) and tokens[position].upper() == "AND":
-            position += 1
-            value = term() and value
-        return value
-
-    def either() -> bool:
-        nonlocal position
-        value = both()
-        while position < len(tokens) and tokens[position].upper() == "OR":
-            position += 1
-            value = both() or value
-        return value
-
-    try:
-        return either() and position == len(tokens)
-    except (ValueError, IndexError):
-        return False
-
-
-def _licenses(lock: _Lock, allowed: list[str]) -> list[Hit]:
-    bad: dict[str, list[str]] = {}
-    for key, entry in lock.packages.items():
-        if entry.get("link") or entry.get("inBundle"):  # npm records no license for a bundled package
-            continue
-        found = entry.get("license")
-        found = found.get("type") if isinstance(found, dict) else found
-        if not isinstance(found, str) or not license_allowed(found, set(allowed)):
-            bad.setdefault(quoted(found) if found else "no license", []).append(_name(key))
-    return [Hit("DEP-07", 1, f"{len(names)} package(s) use {license_} ({_examples(names)}), which isn't on the "
-                             "license allow-list; replace them, or allow the license once reviewed", lock.name)
-            for license_, names in bad.items()]
-
-
 def supply_chain_hits(root: Path, packages: Packages, settings: dict[str, dict[str, Any]]) -> Supply:
-    """DEP-01 to DEP-07. ``settings`` maps a rule ID to its catalog settings (allow-lists)."""
+    """DEP-01 to DEP-06. ``settings`` maps a rule ID to its catalog settings (allow-lists)."""
     if packages.root is None:
-        return Supply([], dict.fromkeys((f"DEP-0{n}" for n in range(1, 8)), packages.problem), [])
+        return Supply([], dict.fromkeys((f"DEP-0{n}" for n in range(1, 7)), packages.problem), [])
     pinned = _pinned(root, packages)
     try:
         lock, other = _lockfile(root)
@@ -277,13 +219,12 @@ def supply_chain_hits(root: Path, packages: Packages, settings: dict[str, dict[s
                        *pinned], dict.fromkeys(_LOCK_RULES, "the project has no lockfile (DEP-01)"), [])
     if lock is None:
         gap = f"fab-test doesn't read {other} yet"
-        return Supply(pinned, dict.fromkeys(_LOCK_RULES, gap), [f"{gap}, so DEP-02, 03, 04, 06 and 07 weren't checked"])
+        return Supply(pinned, dict.fromkeys(_LOCK_RULES, gap), [f"{gap}, so DEP-02, 03, 04 and 06 weren't checked"])
     hits = [*pinned, *_in_step(packages, lock)]
     if not lock.packages and lock.name == "pnpm-lock.yaml":
         gap = "fab-test reads pnpm-lock.yaml for DEP-01, 02 and 05 only"
-        return Supply(hits, dict.fromkeys(_NPM_ONLY, gap), [f"{gap}, so DEP-03, 04, 06 and 07 weren't checked"])
+        return Supply(hits, dict.fromkeys(_NPM_ONLY, gap), [f"{gap}, so DEP-03, 04 and 06 weren't checked"])
     hits += _registries(lock, settings.get("DEP-03", {}).get("registries", ["registry.npmjs.org"]))
     hits += _hashes(lock)
     hits += _scripts(lock, settings.get("DEP-06", {}).get("allowed", []))
-    hits += _licenses(lock, settings.get("DEP-07", {}).get("allowed", []))
     return Supply(hits, {}, [])

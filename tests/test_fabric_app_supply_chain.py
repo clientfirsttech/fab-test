@@ -1,9 +1,8 @@
-"""DEP-01 to DEP-07 from package.json and the lockfile (Fabric App Static Analysis epic, decision 8).
+"""DEP-01 to DEP-06 from package.json and the lockfile (Fabric App Static Analysis epic, decision 8).
 
 Each test writes a project with a real package-lock.json (v3) or pnpm-lock.yaml
-to tmp_path and runs the analyzer with the packaged catalog. DEP-07 is built
-but `planned` until its default license list is decided, so its tests turn it
-on in a copy of the catalog.
+to tmp_path and runs the analyzer with the packaged catalog. License checks are out of
+scope (user, 2026-12-17), so no DEP rule reads a package's license.
 
     pytest tests/test_fabric_app_supply_chain.py
 """
@@ -19,15 +18,15 @@ from fab_test.scripts._notebook_catalog import load_catalog
 pytestmark = [pytest.mark.fabric_app]
 
 PACKAGED = load_catalog(PACKAGED_METADATA / FABRIC_APP_RULES)
-CATALOG = [{**rule, "status": "active"} if rule["id"] == "DEP-07" else rule for rule in PACKAGED]
-RULES = tuple(f"DEP-0{n}" for n in range(1, 8))
+CATALOG = PACKAGED
+RULES = tuple(f"DEP-0{n}" for n in range(1, 7))
 CONFIG = "services:\n  auth: {}\n  data: {}\n"
 HASH = "sha512-" + "A" * 86 + "=="
 
 
 def _registry(name, version="1.0.0", **extra):
     url = f"https://registry.npmjs.org/{name}/-/{name.rsplit('/', 1)[-1]}-{version}.tgz"
-    return {"version": version, "resolved": url, "integrity": HASH, "license": "MIT", **extra}
+    return {"version": version, "resolved": url, "integrity": HASH, **extra}
 
 
 def _lock(packages=None, **root):
@@ -85,10 +84,11 @@ def test_given_no_lockfile_should_fire_dep_01_and_skip_the_rest(project):
 
     assert _found(folder) == [("DEP-01", "package.json:1")]
     assert {rule: status for rule, status in _statuses(folder).items() if rule != "DEP-01"} == {
-        "DEP-02": "skip", "DEP-03": "skip", "DEP-04": "skip", "DEP-05": "pass", "DEP-06": "skip", "DEP-07": "skip"}
+        "DEP-02": "skip", "DEP-03": "skip", "DEP-04": "skip", "DEP-05": "pass", "DEP-06": "skip"}
 
 
-def test_given_dep_07_planned_in_the_packaged_catalog_should_show_no_row(project):
+def test_given_the_packaged_catalog_should_have_no_license_rule(project):
+    assert "DEP-07" not in {rule["id"] for rule in PACKAGED}
     assert "DEP-07" not in {row["rule"] for row in analyze(project(), PACKAGED)[1]}
 
 
@@ -202,21 +202,6 @@ def test_given_a_pinned_or_in_repo_spec_should_pass_dep_05(project, spec):
 
 
 # --------------------------------------------------------------------------- #
-# DEP-07
-# --------------------------------------------------------------------------- #
-
-
-@pytest.mark.parametrize(("license_", "fires"), [
-    ("GPL-3.0", True), ("(MIT OR GPL-3.0)", False), ("MIT AND GPL-3.0", True), ("Apache-2.0 AND MIT", False),
-    ("(BSD-2-Clause OR MIT OR Apache-2.0)", False), (None, True), ({"type": "MIT"}, False), ("((MIT", True),
-])
-def test_given_a_license_should_allow_it_when_any_alternative_is_allowed(project, license_, fires):
-    folder = project({"package-lock.json": _lock({"node_modules/a": _registry("a", license=license_)})})
-
-    assert _rules(folder) == ({"DEP-07"} if fires else set())
-
-
-# --------------------------------------------------------------------------- #
 # Other lockfiles
 # --------------------------------------------------------------------------- #
 
@@ -237,7 +222,7 @@ def test_given_pnpm_should_check_specs_skip_the_rest_and_say_so(project):
     assert [(f["rule"], f["severity"]) for f in findings] == [("APP.unsupported", "info")]
     assert "pnpm-lock.yaml" in findings[0]["message"]
     statuses = _statuses(folder)
-    assert [statuses[f"DEP-0{n}"] for n in range(1, 8)] == ["pass", "pass", "skip", "skip", "pass", "skip", "skip"]
+    assert [statuses[f"DEP-0{n}"] for n in range(1, 7)] == ["pass", "pass", "skip", "skip", "pass", "skip"]
 
 
 def test_given_pnpm_out_of_step_with_package_json_should_fire_dep_02(project):
