@@ -1,8 +1,8 @@
 // fab-test's Fabric App helper. Reads {"files": [absolute paths]} as JSON on
 // stdin and writes {"version": 1, "files": {path: result}} as JSON on stdout.
-// A result is {"functions": [{"line", "complexity"}], "auth": [fact]} or
-// {"error": "..."}. Auth facts are what the AUTH rules judge (fab-test decides
-// which fire): {"kind", "line", ...} with kind one of
+// A result is {"functions": [{"line", "complexity"}], "facts": [fact]} or
+// {"error": "..."}. Facts are what the AUTH and CON rules judge (fab-test
+// decides which fire): {"kind", "line", ...} with kind one of
 //   local-dev  an import of @microsoft/rayfin-local-dev: module, how
 //              (static|type|dynamic|require), dev_guarded
 //   auth-import  an import of @microsoft/rayfin-auth*: module
@@ -11,6 +11,15 @@
 //   call       a call to a superseded API: name
 //   env        an import.meta.env.VITE_RAYFIN_* or VITE_FABRIC_* read: name, in_resolve
 //   graphql-fetch  a fetch() whose literal URL has a /graphql path
+//   wiring     AppConnectorsSchema, connectorConfigs or connectorRuntimes: name,
+//              keys, resolved (false when a key or the shape can't be read)
+//   glob       an import.meta.glob() call: pattern
+//   guid       a GUID inside a string literal: value, property (the key it's
+//              the value of, or null)
+//   connection a connection name the code queries (a `connection:` value or
+//              querySemanticModel's first argument): value, or import
+//              {module, name}, or neither when it can't be known
+//   const-export  a module-level `export const NAME = 'text'`: name, value
 //
 // It reads each file as text and parses it; it never imports, requires or
 // runs project code (Fabric App Static Analysis epic, decision 4).
@@ -47,8 +56,40 @@ const ENV_NAME = /^VITE_(?:RAYFIN|FABRIC)_/;
 const GATE = /(?:Gate|Guard)$|^(?:RequireAuth|ProtectedRoute|PrivateRoute)$/;
 const GRAPHQL = /\/graphql(?:[/?#]|$)/i;
 const FETCH_HOSTS = new Set(["window", "globalThis", "self"]);
+const WIRING = new Set(["AppConnectorsSchema", "connectorConfigs", "connectorRuntimes"]);
+const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+const QUERY_CALLS = new Set(["querySemanticModel"]);
 
 const unwrap = (node) => (ts.isParenthesizedExpression(node) ? unwrap(node.expression) : node);
+
+// `x as const`, `x satisfies T`, `<T>x` and parentheses, down to x.
+const bare = (node) => {
+  while (node && (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isTypeAssertionExpression(node) ||
+                  (ts.isSatisfiesExpression && ts.isSatisfiesExpression(node))))
+    node = node.expression;
+  return node;
+};
+
+const keyName = (name) => {
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) return name.text;
+  if (ts.isComputedPropertyName(name)) return literalText(name.expression);
+  return null;
+};
+
+// The keys of an object literal or type literal, or null when one can't be read.
+const keysOf = (node) => {
+  node = bare(node);
+  const members = node && (ts.isObjectLiteralExpression(node) ? node.properties
+    : ts.isTypeLiteralNode(node) ? node.members : null);
+  if (!members) return null;
+  const keys = [];
+  for (const member of members) {
+    const key = member.name ? keyName(member.name) : null;
+    if (key === null || ts.isSpreadAssignment(member)) return null;
+    keys.push(key);
+  }
+  return keys;
+};
 
 const calleeName = (call) => {
   const callee = unwrap(call.expression);
@@ -112,8 +153,44 @@ const isFetch = (call) => {
     ts.isIdentifier(callee.expression) && FETCH_HOSTS.has(callee.expression.text);
 };
 
-const authFacts = (file, text) => {
+// The module-level `const NAME = 'text'` declarations, and what each imported name comes from.
+const moduleScope = (source) => {
+  const consts = new Map();
+  const imports = new Map();
+  for (const statement of source.statements) {
+    if (ts.isVariableStatement(statement) && statement.declarationList.flags & ts.NodeFlags.Const) {
+      const exported = statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) ?? false;
+      for (const declaration of statement.declarationList.declarations) {
+        const value = ts.isIdentifier(declaration.name) ? literalText(bare(declaration.initializer)) : null;
+        if (value !== null && !ts.isTemplateExpression(bare(declaration.initializer)))
+          consts.set(declaration.name.text, { value, exported, node: declaration });
+      }
+    } else if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
+      const bindings = statement.importClause?.namedBindings;
+      if (bindings && ts.isNamedImports(bindings))
+        for (const element of bindings.elements)
+          imports.set(element.name.text, { module: statement.moduleSpecifier.text,
+            name: (element.propertyName ?? element.name).text });
+    }
+  }
+  return { consts, imports };
+};
+
+// What a queried connection name is: a literal, a module-level constant, an imported name, or unknown.
+const connectionOf = (node, scope) => {
+  node = bare(node);
+  if (!node) return {};
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return { value: node.text };
+  if (ts.isIdentifier(node)) {
+    if (scope.consts.has(node.text)) return { value: scope.consts.get(node.text).value };
+    if (scope.imports.has(node.text)) return { import: scope.imports.get(node.text) };
+  }
+  return {};
+};
+
+const sourceFacts = (file, text) => {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const scope = moduleScope(source);
   const facts = [];
   const add = (node, fact) =>
     facts.push({ ...fact, line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1 });
@@ -148,9 +225,34 @@ const authFacts = (file, text) => {
       const name = node.tagName.getText(source).split(".").pop();
       if (GATE.test(name)) add(node, { kind: "gate", name });
     }
+    connectorFacts(node);
     ts.forEachChild(node, visit);
   };
+  const connectorFacts = (node) => {
+    if ((ts.isVariableDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node)) &&
+        ts.isIdentifier(node.name) && WIRING.has(node.name.text)) {
+      const keys = ts.isInterfaceDeclaration(node) ? keysOf(ts.factory.createTypeLiteralNode(node.members))
+        : keysOf(ts.isVariableDeclaration(node) ? node.initializer : node.type);
+      add(node, { kind: "wiring", name: node.name.text, keys: keys ?? [], resolved: keys !== null });
+    } else if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) &&
+               node.expression.name.text === "glob" && ts.isMetaProperty(node.expression.expression)) {
+      add(node, { kind: "glob", pattern: literalText(node.arguments[0]) ?? "" });
+    } else if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+               !ts.isImportDeclaration(node.parent) && !ts.isExportDeclaration(node.parent)) {
+      const parent = node.parent;
+      const property = ts.isPropertyAssignment(parent) && parent.initializer === node ? keyName(parent.name) : null;
+      for (const value of node.text.match(GUID) ?? []) add(node, { kind: "guid", value: value.toLowerCase(), property });
+    }
+    if (ts.isPropertyAssignment(node) && keyName(node.name) === "connection")
+      add(node, { kind: "connection", ...connectionOf(node.initializer, scope) });
+    else if (ts.isShorthandPropertyAssignment(node) && node.name.text === "connection")
+      add(node, { kind: "connection", ...connectionOf(node.name, scope) });
+    else if (ts.isCallExpression(node) && QUERY_CALLS.has(calleeName(node)) && node.arguments.length)
+      add(node, { kind: "connection", ...connectionOf(node.arguments[0], scope) });
+  };
   visit(source);
+  for (const [name, { value, exported, node }] of scope.consts)
+    if (exported) add(node, { kind: "const-export", name, value });
   return facts;
 };
 
@@ -158,7 +260,7 @@ const measure = (file) => {
   try {
     const text = readFileSync(file, "utf8");
     const result = MetricsParser.getMetricsFromText(file, text, MetricsConfiguration, SCRIPT_TARGET_LATEST);
-    return { functions: functions(result.metrics), auth: authFacts(file, text) };
+    return { functions: functions(result.metrics), facts: sourceFacts(file, text) };
   } catch (error) {
     return { error: String(error?.message ?? error).split("\n")[0] };
   }

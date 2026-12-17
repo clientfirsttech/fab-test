@@ -16,7 +16,14 @@ from ._ci import under_ci
 from ._fabric_app_auth import AUTH_RULES, Auth, auth_hits
 from ._fabric_app_budgets import Measure, budget_hits
 from ._fabric_app_config_rules import Hit, config_hits, quoted
-from ._fabric_app_connectors import TYPE_DEPENDENT, connector_hits, is_connector_name, load_connector_table
+from ._fabric_app_connector_source import SOURCE_CON_RULES, ConnectorSource, connector_source_hits
+from ._fabric_app_connectors import (
+    TYPE_DEPENDENT,
+    connector_hits,
+    is_connector_name,
+    load_connector_table,
+    read_connectors,
+)
 from ._fabric_app_gitleaks import GitleaksUnavailableError, ensure_gitleaks, gitleaks_config, platform_key
 from ._fabric_app_helper import HelperUnavailableError
 from ._fabric_app_package_rules import package_hits, rayfin_specs, read_packages
@@ -118,11 +125,25 @@ def _gitleaks_findings(folder: Path, enabled: dict[str, Any], scan: Scan) -> tup
     return [{**_fabric_app_secret_scan.finding(leak, rule["severity"]), **_links(rule)} for leak in leaks], {}
 
 
+def _connector_source(folder: Path, enabled: dict[str, Any], measure: Measure) -> ConnectorSource:
+    """CON-04, 07 and 08, which compare rayfin.yml's connectors with the code; skipped when rayfin.yml can't be read."""
+    if not any(rule in enabled for rule in SOURCE_CON_RULES):
+        return ConnectorSource([], {}, "")
+    path = config_file(folder)
+    try:
+        config = load_rayfin_yaml(path)
+    except RayfinYamlError:
+        return ConnectorSource([], dict.fromkeys(SOURCE_CON_RULES, f"{path.name} could not be read"), "")
+    connectors, _ = read_connectors(config)
+    return connector_source_hits(folder, config, connectors, load_connector_table(), measure)
+
+
 def _source(folder: Path, enabled: dict[str, Any], measure: Measure, scan: Scan) -> _Checked:
     """The rules over package.json, the lockfile, tsconfig and source, which a deployed item doesn't hold."""
     if not is_source_project(folder):
         return _Checked([], [], {rule: "a deployed app holds no package.json, lockfile or tsconfig"
-                                 for rule in enabled if not rule.startswith(_CONFIG_FAMILIES)})
+                                 for rule in enabled
+                                 if not rule.startswith(_CONFIG_FAMILIES) or rule in SOURCE_CON_RULES})
     packages = read_packages(folder)
     package, skipped = package_hits(folder, packages)
     uses_core = any(name == "@microsoft/rayfin-core" for _file, name, _spec in rayfin_specs(packages))
@@ -135,16 +156,20 @@ def _source(folder: Path, enabled: dict[str, Any], measure: Measure, scan: Scan)
     measure = _once(measure)
     budgets = budget_hits(folder, settings, measure if "BUD-03" in enabled else None)
     auth = auth_hits(folder, measure) if any(rule in enabled for rule in AUTH_RULES) else Auth([], {}, [], "")
+    connectors = _connector_source(folder, enabled, measure)
     notices += [{"rule": UNSUPPORTED, "severity": "info", "object": "source", "message": notice}
                 for notice in dict.fromkeys([*budgets.notices, *auth.notices])]
     stopped = [*(["BUD-03"] if budgets.unapplied else []),
-               *(rule for rule in AUTH_RULES if auth.unapplied and rule in enabled)]
+               *(rule for rule in AUTH_RULES if auth.unapplied and rule in enabled),
+               *(rule for rule in SOURCE_CON_RULES if connectors.unapplied and rule in enabled)]
     if stopped:
-        notices.append(_tool_unapplied(stopped, "Node helper", budgets.unapplied or auth.unapplied, "rules"))
+        reason = budgets.unapplied or auth.unapplied or connectors.unapplied
+        notices.append(_tool_unapplied(stopped, "Node helper", reason, "rules"))
     leaks, leaks_skipped = _gitleaks_findings(folder, enabled, scan)
-    return _Checked([*package, *compiler, *supply.hits, *secrets, *budgets.hits, *auth.hits], [*notices, *leaks],
+    return _Checked([*package, *compiler, *supply.hits, *secrets, *budgets.hits, *auth.hits, *connectors.hits],
+                    [*notices, *leaks],
                     {**skipped, **compiler_skipped, **supply.skipped, **secrets_skipped, **budgets.skipped,
-                     **auth.skipped, **leaks_skipped})
+                     **auth.skipped, **connectors.skipped, **leaks_skipped})
 
 
 def _links(rule: dict[str, Any]) -> dict[str, Any]:

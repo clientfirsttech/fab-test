@@ -273,7 +273,7 @@ def test_given_no_node_should_add_one_unapplied_naming_every_rule_it_stopped(pro
     findings, rows = _run(project({"src/a.ts": "export const a = 1;\n"}), no_node)
 
     unapplied = [f for f in findings if f["rule"] == "APP.unapplied"]
-    stopped = "BUD-03, AUTH-01, AUTH-02, AUTH-03, AUTH-04, AUTH-05 and AUTH-06"
+    stopped = "BUD-03, AUTH-01, AUTH-02, AUTH-03, AUTH-04, AUTH-05, AUTH-06, CON-04, CON-07 and CON-08"
     assert [(f["severity"], f["object"], f["message"]) for f in unapplied] == [(
         "warning", "Node helper",
         f"{stopped} weren't checked: Node.js isn't installed; install Node.js 20 or later from https://nodejs.org")]

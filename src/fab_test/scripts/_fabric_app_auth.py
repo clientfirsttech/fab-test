@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from ._fabric_app_budgets import Measure, budget_files, parse_notices
+from ._fabric_app_budgets import Measure, generated, parse_notices, source_files
 from ._fabric_app_config_rules import Hit
 from ._fabric_app_helper import HelperUnavailableError
 
@@ -127,16 +127,17 @@ def _graphql(facts: list[_Fact]) -> list[Hit]:
 
 def auth_hits(root: Path, measure: Measure) -> Auth:
     """The AUTH findings for the project at ``root``; ``measure`` is the Node helper (shared with BUD-03)."""
-    files = budget_files(root)
+    files = source_files(root)
     if not files:
         return Auth([], {}, [], "")
     try:
         measured = measure(list(files))
     except HelperUnavailableError as exc:
         return Auth([], dict.fromkeys(AUTH_RULES, str(exc)), [], str(exc))
+    own = {path: text for path, text in files.items() if not generated(text)}
     facts = [_Fact(path.relative_to(root).as_posix(), path, fact)
-             for path, result in sorted(measured.items()) for fact in result.get("auth", [])]
-    gate, skipped = _gate(files, facts)
+             for path, result in sorted(measured.items()) if path in own for fact in result.get("facts", [])]
+    gate, skipped = _gate(own, facts)
     hits = [*_local_dev(facts), *gate, *_sign_in(facts), *_superseded(root, facts), *_settings(facts),
             *_graphql(facts)]
     return Auth(hits, skipped, parse_notices(root, measured), "")

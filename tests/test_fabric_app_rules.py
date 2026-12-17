@@ -19,6 +19,10 @@ from fab_test.scripts._notebook_catalog import is_active, load_catalog
 pytestmark = [pytest.mark.fabric_app]
 
 CATALOG = load_catalog(PACKAGED_METADATA / FABRIC_APP_RULES)
+# These tests are about rayfin.yml; the rules that compare it with the code (CON-04, 07, 08) have their own,
+# in test_fabric_app_connector_source.py, and would fire here on projects with no wiring.
+YAML_CATALOG = [{**rule, "disabled": True} if rule["id"] in {"CON-04", "CON-07", "CON-08"} else rule
+                for rule in CATALOG]
 GUID = "11111111-1111-4111-8111-111111111111"
 # A package.json and lockfile the package rules accept, so these tests see only rayfin.yml's rules.
 PACKAGE = '{"version": "1.0.0", "engines": {"node": "22.x"}}'
@@ -80,7 +84,7 @@ def deployed(tmp_path):
 
 
 def _found(folder):
-    findings, _rows = analyze(folder, CATALOG)
+    findings, _rows = analyze(folder, YAML_CATALOG)
     return [(f["rule"], f["object"]) for f in findings]
 
 
@@ -89,11 +93,11 @@ def _rules(folder):
 
 
 def _messages(folder):
-    return " ".join(f["message"] for f in analyze(folder, CATALOG)[0])
+    return " ".join(f["message"] for f in analyze(folder, YAML_CATALOG)[0])
 
 
 def _status(folder, rule):
-    return {row["status"] for row in analyze(folder, CATALOG)[1] if row["rule"] == rule}
+    return {row["status"] for row in analyze(folder, YAML_CATALOG)[1] if row["rule"] == rule}
 
 
 def _auth(body):
@@ -364,7 +368,7 @@ def test_given_a_disabled_rule_should_skip_it_with_its_reason(source):
 def test_catalog_should_run_exactly_the_implemented_rules_and_hide_the_planned_ones(source):
     active = {rule["id"] for rule in CATALOG if is_active(rule)}
 
-    assert active == ({f"CFG-0{n}" for n in range(1, 9)} | {f"CON-0{n}" for n in (1, 2, 3, 5, 9)}
+    assert active == ({f"CFG-0{n}" for n in range(1, 9)} | {f"CON-0{n}" for n in (1, 2, 3, 4, 5, 7, 8, 9)}
                       | {f"VER-0{n}" for n in (1, 2, 4, 5)} | {"TS-01", "TS-02"} | {f"DEP-0{n}" for n in range(1, 7)}
                       | {"SEC-01", "SEC-02", "SEC-03"} | {"BUD-01", "BUD-02", "BUD-03"}
                       | {"AUTH-01", "AUTH-02", "AUTH-03", "AUTH-04", "AUTH-05", "AUTH-06"})

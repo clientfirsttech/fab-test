@@ -4,7 +4,9 @@ Lines are counted as ``aidd churn`` counts them (``text.split("\\n").length``),
 so CRLF and LF agree and a trailing newline counts, and need no Node.
 Complexity is the pinned helper's per-function score, which equals
 ``aidd churn``'s per-file maximum (tests/fixtures/fabric_app_churn_golden.json).
-Tests, ``.d.ts``, ``*.gen.*`` and ``@generated`` files are never measured.
+Tests, ``.d.ts``, ``*.gen.*`` and ``@generated`` files are never measured;
+``@generated`` files still go to the helper, since CON-04 reads Rayfin's
+generated connector wiring from the same run.
 """
 
 from __future__ import annotations
@@ -42,12 +44,19 @@ def count_lines(text: str) -> int:
     return text.count("\n") + 1
 
 
-def _generated(text: str) -> bool:
+def generated(text: str) -> bool:
+    """A ``@generated`` banner in the first lines: a tool wrote the file."""
     return any(_GENERATED.search(line) for line in text.splitlines()[:_BANNER_LINES])
 
 
 def budget_files(root: Path) -> dict[Path, str]:
     """The app's own JS and TS files and their text, never tests, declarations or generated code."""
+    return {path: text for path, text in source_files(root).items() if not generated(text)}
+
+
+def source_files(root: Path) -> dict[Path, str]:
+    """The project's JS and TS files and their text, generated ones included; never tests or declarations. Every
+    rule that reads source sends the helper this list, so one Node run serves them all."""
     found = {}
     for folder, dirs, names in os.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in _SKIPPED and not d.startswith(".fab-test"))
@@ -59,8 +68,7 @@ def budget_files(root: Path) -> dict[Path, str]:
                 text = path.read_bytes().decode("utf-8", errors="replace")  # no newline translation, as aidd
             except OSError:
                 continue
-            if not _generated(text):
-                found[path] = text
+            found[path] = text
     return found
 
 
@@ -80,8 +88,8 @@ def _sizes(root: Path, files: dict[Path, str], soft: int, hard: int) -> list[Hit
 
 def parse_notices(root: Path, measured: dict[Path, dict[str, Any]]) -> list[str]:
     """Files the helper couldn't parse: fab-test's gap, not the app's, so a notice and never a finding."""
-    return [f"{path.relative_to(root).as_posix()} couldn't be parsed ({result['error']}), so BUD-03 and the AUTH "
-            "rules skipped it" for path, result in sorted(measured.items()) if "error" in result]
+    return [f"{path.relative_to(root).as_posix()} couldn't be parsed ({result['error']}), so the rules that read "
+            "source code skipped it" for path, result in sorted(measured.items()) if "error" in result]
 
 
 def _complexity(root: Path, measured: dict[Path, dict[str, Any]], limit: int) -> list[Hit]:
@@ -107,8 +115,9 @@ def _setting(settings: dict[str, dict[str, Any]], rule: str, key: str, default: 
 
 def budget_hits(root: Path, settings: dict[str, dict[str, Any]], measure: Measure | None) -> Budgets:
     """BUD-01 and 02 from line counts; BUD-03 from ``measure``, or not at all when it's ``None`` (disabled)."""
-    files = budget_files(root)
-    hits = _sizes(root, files, _setting(settings, "BUD-01", "max_lines", 400),
+    files = source_files(root)
+    own = {path: text for path, text in files.items() if not generated(text)}
+    hits = _sizes(root, own, _setting(settings, "BUD-01", "max_lines", 400),
                   _setting(settings, "BUD-02", "max_lines", 800))
     if measure is None or not files:
         return Budgets(hits, {}, [], "")
@@ -117,5 +126,6 @@ def budget_hits(root: Path, settings: dict[str, dict[str, Any]], measure: Measur
     except HelperUnavailableError as exc:
         reason = str(exc)
         return Budgets(hits, {"BUD-03": reason}, [], reason)
-    complexity = _complexity(root, measured, _setting(settings, "BUD-03", "max_complexity", 9))
+    scored = {path: result for path, result in measured.items() if path in own}
+    complexity = _complexity(root, scored, _setting(settings, "BUD-03", "max_complexity", 9))
     return Budgets([*hits, *complexity], {}, parse_notices(root, measured), "")

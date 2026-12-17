@@ -140,17 +140,24 @@ def test_given_components_over_budget_should_explain_jsx_scoring_once(project):
     assert [("each JSX conditional counts" in message) for message in messages] == [True, False, False]
 
 
-def test_given_test_and_generated_files_should_not_send_them_to_the_helper(project):
+def test_given_tests_and_declarations_should_not_send_them_to_the_helper(project):
     measure = _scores({})
     project_files = {"src/a.ts": "x", "src/a.test.ts": "x", "src/gen.ts": "// @generated\nx", "src/b.d.ts": "x"}
 
     _run(project(project_files), measure)
 
-    assert measure.asked == ["a.ts"]
+    assert measure.asked == ["a.ts", "gen.ts"]  # CON-04 reads Rayfin's generated wiring from the same run
 
 
-def test_given_bud_03_and_the_auth_rules_disabled_should_never_start_the_helper(project):
-    catalog = [{**rule, "disabled": True} if rule["id"] == "BUD-03" or rule["id"].startswith("AUTH-") else rule
+def test_given_a_generated_file_should_never_score_its_functions(project):
+    folder = project({"src/gen.ts": "// @generated\nx"})
+
+    assert _found(folder, _scores({"gen.ts": [(2, 50)]})) == []
+
+
+def test_given_every_rule_that_reads_source_disabled_should_never_start_the_helper(project):
+    reads_source = {"BUD-03", "CON-04", "CON-07", "CON-08"}
+    catalog = [{**rule, "disabled": True} if rule["id"] in reads_source or rule["id"].startswith("AUTH-") else rule
                for rule in CATALOG]
 
     def measure(_files):
@@ -174,8 +181,8 @@ def test_given_a_file_the_helper_cannot_parse_should_note_it_and_still_pass(proj
 
     notes = [f for f in findings if f["object"] == "source"]
     assert [(f["rule"], f["severity"]) for f in notes] == [("APP.unsupported", "info")]
-    assert notes[0]["message"] == ("src/a.ts couldn't be parsed (Unexpected token), so BUD-03 and the AUTH rules "
-                                   "skipped it")
+    assert notes[0]["message"] == ("src/a.ts couldn't be parsed (Unexpected token), so the rules that read "
+                                   "source code skipped it")
 
 
 # --------------------------------------------------------------------------- #
@@ -199,7 +206,8 @@ def test_given_no_node_should_say_so_and_still_check_file_sizes(project, monkeyp
     unapplied = [f for f in findings if f["rule"] == "APP.unapplied"]
     assert [(f["severity"], f["object"]) for f in unapplied] == [("warning", "Node helper")]
     assert unapplied[0]["message"].startswith(
-        "BUD-03, AUTH-01, AUTH-02, AUTH-03, AUTH-04, AUTH-05 and AUTH-06 weren't checked: Node.js isn't installed")
+        "BUD-03, AUTH-01, AUTH-02, AUTH-03, AUTH-04, AUTH-05, AUTH-06, CON-04, CON-07 and CON-08 weren't checked: "
+        "Node.js isn't installed")
     assert {row["rule"]: row["status"] for row in rows if row["rule"] in RULES} == {
         "BUD-01": "warning", "BUD-02": "pass", "BUD-03": "skip"}
 
