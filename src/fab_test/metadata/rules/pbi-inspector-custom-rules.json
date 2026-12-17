@@ -964,6 +964,74 @@
       ]
     },
     {
+      "id": "NO_PYTHON_VISUALS",
+      "name": "Replace Python visuals: they stop working in the Power BI service in May 2027",
+      "description": "Returns the names of Python visuals (pythonVisual) on each page, hidden ones included because a bookmark can show them. Microsoft retires R and Python visuals in May 2027: they stop working in published reports, including reports published before then, and nothing converts them. They already render blank in Embed for your customers and Publish to web. Replace each with a built-in visual, a custom visual that does not use R, or a Fabric notebook. Python scripts in Power Query are not affected. See https://learn.microsoft.com/power-bi/create-reports/script-visuals-overview#retirement-of-r-and-python-visuals",
+      "logType": "error",
+      "disabled": false,
+      "part": "Pages",
+      "test": [
+        {
+          "map": [
+            {
+              "filter": [
+                {
+                  "part": "Visuals"
+                },
+                {
+                  "==": [
+                    {
+                      "var": "visual.visualType"
+                    },
+                    "pythonVisual"
+                  ]
+                }
+              ]
+            },
+            {
+              "var": "name"
+            }
+          ]
+        },
+        {},
+        []
+      ]
+    },
+    {
+      "id": "NO_R_VISUALS",
+      "name": "Replace R visuals: they stop working in the Power BI service in May 2027",
+      "description": "Returns the names of R visuals (scriptVisual) on each page, hidden ones included because a bookmark can show them. Microsoft retires R and Python visuals in May 2027: they stop working in published reports, including reports published before then, and nothing converts them. They already render blank in Embed for your customers and Publish to web. Replace each with a built-in visual, a custom visual that does not use R, or a Fabric notebook. Does not detect R-powered custom visuals, which retire too: their visualType is the custom visual's own ID. See https://learn.microsoft.com/power-bi/create-reports/script-visuals-overview#retirement-of-r-and-python-visuals",
+      "logType": "error",
+      "disabled": false,
+      "part": "Pages",
+      "test": [
+        {
+          "map": [
+            {
+              "filter": [
+                {
+                  "part": "Visuals"
+                },
+                {
+                  "==": [
+                    {
+                      "var": "visual.visualType"
+                    },
+                    "scriptVisual"
+                  ]
+                }
+              ]
+            },
+            {
+              "var": "name"
+            }
+          ]
+        },
+        {},
+        []
+      ]
+    },
+    {
       "id": "RULE_TEMPLATE",
       "name": "Rule Template",
       "description": "Rule template",

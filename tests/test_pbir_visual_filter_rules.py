@@ -116,3 +116,16 @@ def test_thin_report_covers_visual_filter_hidden_and_locked_permutations():
             )
 
     assert {(None, True), (True, None), (None, None)} <= states
+
+
+@pytest.mark.parametrize(
+    ("rule_id", "visual_type"),
+    [("NO_PYTHON_VISUALS", "pythonVisual"), ("NO_R_VISUALS", "scriptVisual")],
+)
+def test_script_visual_rules_are_enabled_errors_that_name_the_retirement(rule_id, visual_type):
+    """A finding shows the rule's name, not its description, so the name says why and by when."""
+    rule = _rules_by_id()[rule_id]
+
+    assert (rule["logType"], rule["disabled"], rule["part"]) == ("error", False, "Pages")
+    assert json.dumps(rule["test"][0]).count(f'"{visual_type}"') == 1
+    assert "May 2027" in rule["name"]

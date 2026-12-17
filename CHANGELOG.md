@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-16
+
+- 🆕 - R and Python Visual Rules - `fab-test pbir` now reports every Python visual (`NO_PYTHON_VISUALS`) and R visual (`NO_R_VISUALS`) as an error, one finding per page naming the visuals, hidden ones included. Microsoft retires both in May 2027: they stop working in the Power BI service, in reports already published too, and nothing converts them. **Changed (behaviour):** a report that uses either now fails `pbir`; set `rules.pbir.severity` to `warning` for the two IDs, or `rules.pbir.disable` them, while you replace the visuals. A project with its own copy of `pbi-inspector-custom-rules.json` (`.fab-test/metadata/rules/` or `.github/metadata/rules/`) or that passes `--rules-path` doesn't get them until it adds both rules to that file. R-powered custom visuals retire too but aren't detected, because their `visualType` doesn't say they use R. Python and R scripts in Power Query are not affected. New fixture `R and Python Visuals`, saved by Power BI Desktop.
+- 📦 - Version `1.10.0b10`. `1.10.0b9` is on PyPI. Install docs, pipeline examples and both fab-test skill copies name the new version.
+
 ## 2026-12-10
 
 - 📝 - Notebook Rules Reference Clarified - `docs/NOTEBOOK-RULES.md` now opens with how to read the table: why rule IDs skip NB-04 and NB-05, that NB-03 is a notice about unread code and not a best practice, that fab-test never runs Ruff (the column is now *Ruff equivalent*), and that a notebook with no Spark usage gets `skip` rows, never `pass`. Each source link is named for its Learn section instead of "MS Learn". The tuning section says `disable` takes a list or a map and that `--rules-path` ignores the overlay, and *What isn't checked* separates the checker's limits from what no static analysis can see. Docs only; no rule changed.

@@ -185,6 +185,8 @@ A JSON pointer in the mapping resolves against the rule's `part`: `/objects/outs
 
 `NO_VISUAL_LEVEL_FILTERS_VISIBLE_IN_FILTER_PANEL` and `NO_VISUAL_LEVEL_FILTERS_UNLOCKED_IN_FILTER_PANEL` are independent on purpose: a dev filter left both visible and unlocked (the common case) fails both, so one filter you forgot to clean up shows as two findings naming the same visual -- that is two distinct, separately-actionable problems, not the same thing counted twice. Both rules skip a visual that is itself hidden (`isHidden` in `visual.json`): nothing in the filter panel can show a filter belonging to a visual that never renders (PBIR Visual Filter Panel Double-Count epic).
 
+`NO_PYTHON_VISUALS` and `NO_R_VISUALS` are errors because both visual types [stop working in the Power BI service in May 2027](https://learn.microsoft.com/power-bi/create-reports/script-visuals-overview#retirement-of-r-and-python-visuals), in reports already published too. A pass does not rule out R-powered custom visuals, which retire at the same time: `visualType` holds the custom visual's own ID, which doesn't say it uses R, so review a report's custom visuals by hand. To keep a pipeline passing while you replace them, set `rules.pbir.severity: {NO_PYTHON_VISUALS: warning, NO_R_VISUALS: warning}`.
+
 The full schema ships with the package at `schemas/fab-test.schema.json` (draft 2020-12) for editor completion.
 
 ## Metadata files and where they come from
