@@ -44,15 +44,18 @@ def analyzer_reporter() -> AnalyzerReporter:
 
 
 @pytest.fixture(autouse=True)
-def _fabric_app_rules_without_node(request, monkeypatch):
-    """fabric-app rule tests never start Node: BUD-03 scores no functions unless a test passes its own ``measure``.
+def _fabric_app_rules_without_tools(request, monkeypatch):
+    """fabric-app rule tests never start Node or gitleaks: BUD-03 scores no functions and SEC-03 finds nothing unless
+    a test passes its own ``measure`` or ``scan``.
 
-    The helper's own tests (test_fabric_app_helper.py) and the CLI runs over the fixtures use the real one.
+    The tools' own tests (test_fabric_app_helper.py, test_fabric_app_secret_scan.py) and the CLI runs over the
+    fixtures use the real ones.
     """
     if request.node.get_closest_marker("fabric_app"):
         from fab_test.scripts import _fabric_app_lint
 
         monkeypatch.setattr(_fabric_app_lint, "_measure_with_helper", lambda _files: {})
+        monkeypatch.setattr(_fabric_app_lint, "_scan_with_gitleaks", lambda _folder: [])
 
 
 # --------------------------------------------------------------------------- #

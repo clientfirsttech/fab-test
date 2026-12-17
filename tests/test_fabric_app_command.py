@@ -17,6 +17,7 @@ import pytest
 
 from fab_test.scripts._metadata import FABRIC_APP_RULES, PACKAGED_METADATA
 from fab_test.scripts._notebook_catalog import is_active, load_catalog
+from tests._fabric_app_tools import seed_gitleaks
 
 pytestmark = [pytest.mark.fabric_app, pytest.mark.fab_test]
 
@@ -40,6 +41,8 @@ def _fab_test(cwd, *argv):
     env = {k: v for k, v in os.environ.items() if not k.startswith(("FAB_TEST_ENABLE_", "GITHUB_"))}
     env.update(CI="0", TF_BUILD="", FAB_TEST_ENABLE_FABRIC_APP="1")
     runs = argv[0] not in {"list", "explain", "doctor", "config"}
+    if runs:
+        seed_gitleaks(cwd / ".fab-test-tools")  # the CLI's root is its working folder; no run downloads gitleaks
     return subprocess.run([executable, *argv, *(["--no-telemetry"] if runs else [])], cwd=cwd, capture_output=True,
                           text=True, encoding="utf-8", errors="replace", env=env, check=False, timeout=120)
 
@@ -48,14 +51,23 @@ def _envelope(cwd, stem):
     return json.loads((cwd / "fab-test-results" / "fabric_app" / stem / "envelope.json").read_text(encoding="utf-8"))
 
 
+@pytest.fixture(scope="module")
+def runs(tmp_path_factory):
+    """One working folder for every fixture run, so the Node helper installs once per worker; gitleaks is copied
+    in from the repository's tool cache, so no run downloads it from GitHub."""
+    folder = tmp_path_factory.mktemp("fixture-runs")
+    seed_gitleaks(folder / ".fab-test-tools")
+    return folder
+
+
 @pytest.mark.parametrize("app", APPS, ids=lambda path: path.name)
-def test_given_a_fixture_should_report_exactly_what_its_fixture_file_expects(tmp_path, app):
+def test_given_a_fixture_should_report_exactly_what_its_fixture_file_expects(runs, app):
     table = (app / "FIXTURE.md").read_text(encoding="utf-8").split("## Expected findings")[1]
     expected = set(re.findall(r"^\| ([A-Z]+-\d+) ", table, re.M)) & IMPLEMENTED
 
-    run = _fab_test(tmp_path, "fabric-app", str(app))
+    run = _fab_test(runs, "fabric-app", str(app))
 
-    findings = _envelope(tmp_path, app.name)["findings"]
+    findings = _envelope(runs, app.name)["findings"]
     assert {f["rule"] for f in findings} == expected
     assert run.returncode == int(any(f["severity"] == "error" for f in findings)), run.stdout + run.stderr
 

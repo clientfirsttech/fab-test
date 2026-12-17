@@ -4,8 +4,9 @@ Each download test passes ``ensure_gitleaks`` a stand-in ``opener`` and
 ``sleep``: they are the network and the clock, which a test can't drive for
 real, so each failure class (DNS, TLS, reset, 5xx, 404, a wrong hash) is
 proved with its exact request count and message. The archives are real
-zip and tar.gz files built in tmp_path. The last test downloads the real
-8.30.1 build for this machine and runs it.
+zip and tar.gz files built in tmp_path. The last test runs the real 8.30.1
+build from the repository's tool cache (tests/_fabric_app_tools.py), which
+is downloaded and sha256-checked by the same code only when it's missing.
 
     pytest tests/test_fabric_app_gitleaks.py
 """
@@ -28,6 +29,7 @@ from fab_test.scripts._fabric_app_gitleaks import (
     gitleaks_config,
     platform_key,
 )
+from tests._fabric_app_tools import TOOLCHAIN, cached_gitleaks
 
 pytestmark = [pytest.mark.fabric_app]
 
@@ -208,11 +210,11 @@ def test_given_a_cache_it_cannot_write_should_name_the_folder(tmp_path):
 # --------------------------------------------------------------------------- #
 
 
-def test_the_real_pinned_build_downloads_verifies_and_runs(tmp_path):
-    """Live: downloads this machine's 8.30.1 build from GitHub and checks it against analyzers.json's sha256."""
-    executable = ensure_gitleaks(tmp_path, gitleaks_config(), platform_key())
+def test_the_real_pinned_build_runs_and_reports_its_version():
+    """The cached build for this machine, checked against analyzers.json's sha256 when it was downloaded."""
+    executable = cached_gitleaks()
 
     run = subprocess.run([str(executable), "version"], capture_output=True, text=True, timeout=60, check=True)
 
-    assert run.stdout.strip() == "8.30.1"
-    assert executable.parent == tmp_path / "gitleaks" / "8.30.1" / platform_key()
+    assert run.stdout.strip() == gitleaks_config()["version"]
+    assert executable.parent == TOOLCHAIN / "gitleaks" / "8.30.1" / platform_key()

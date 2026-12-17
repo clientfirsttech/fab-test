@@ -7,14 +7,16 @@ A rule that fired has a row per finding; one that was checked and didn't is
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from . import _fabric_app_helper
+from . import _fabric_app_helper, _fabric_app_secret_scan
 from ._ci import under_ci
 from ._fabric_app_budgets import Measure, budget_hits
 from ._fabric_app_config_rules import Hit, config_hits, quoted
 from ._fabric_app_connectors import TYPE_DEPENDENT, connector_hits, is_connector_name, load_connector_table
+from ._fabric_app_gitleaks import GitleaksUnavailableError, ensure_gitleaks, gitleaks_config, platform_key
 from ._fabric_app_package_rules import package_hits, rayfin_specs, read_packages
 from ._fabric_app_project import config_file, is_source_project
 from ._fabric_app_secret_rules import secret_hits
@@ -25,6 +27,7 @@ from ._metadata import default_repo_root
 from ._notebook_catalog import is_active
 
 UNAPPLIED, UNSUPPORTED, PARSE = "APP.unapplied", "APP.unsupported", "PARSE"
+Scan = Callable[[Path], list[dict[str, Any]]]
 # Rules that read rayfin.yml; the rest read the project's other files.
 _CONFIG_FAMILIES = ("CFG-", "CON-")
 
@@ -60,17 +63,38 @@ def _check(path: Path, deployed: bool) -> _Checked:
     return _Checked([*config_hits(config, deployed=deployed), *hits], extra, skipped)
 
 
-def _helper_unapplied(reason: str) -> dict[str, Any]:
-    """The Node helper can't run here (decision 12): a warning, and an error under CI."""
-    return {"rule": UNAPPLIED, "severity": "error" if under_ci() else "warning", "object": "Node helper",
-            "message": f"BUD-03 wasn't checked: {reason}"}
+def _tool_unapplied(rule: str, tool: str, reason: str, check: str) -> dict[str, Any]:
+    """A tool can't run here (decision 12): a warning, and an error under CI."""
+    return {"rule": UNAPPLIED, "severity": "error" if under_ci() else "warning", "object": tool,
+            "message": f"{rule} wasn't checked: {reason}", "check": check}
+
+
+def _tools_root() -> Path:
+    return default_repo_root() / ".fab-test-tools"
 
 
 def _measure_with_helper(files: list[Path]) -> dict[Path, dict[str, Any]]:
-    return _fabric_app_helper.measure(files, default_repo_root() / ".fab-test-tools")
+    return _fabric_app_helper.measure(files, _tools_root())
 
 
-def _source(folder: Path, enabled: dict[str, Any], measure: Measure) -> _Checked:
+def _scan_with_gitleaks(folder: Path) -> list[dict[str, Any]]:
+    gitleaks = ensure_gitleaks(_tools_root() / "fabric-app-toolchain", gitleaks_config(), platform_key())
+    return _fabric_app_secret_scan.scan(folder, gitleaks)
+
+
+def _gitleaks_findings(folder: Path, enabled: dict[str, Any], scan: Scan) -> tuple[list[dict[str, Any]], dict]:
+    """SEC-03's findings, or why it couldn't run; gitleaks isn't fetched when SEC-03 is off."""
+    if "SEC-03" not in enabled:
+        return [], {}
+    try:
+        leaks = scan(folder)
+    except GitleaksUnavailableError as exc:
+        return [_tool_unapplied("SEC-03", "gitleaks", str(exc), "secrets")], {"SEC-03": str(exc)}
+    rule = enabled["SEC-03"]
+    return [{**_fabric_app_secret_scan.finding(leak, rule["severity"]), **_links(rule)} for leak in leaks], {}
+
+
+def _source(folder: Path, enabled: dict[str, Any], measure: Measure, scan: Scan) -> _Checked:
     """The rules over package.json, the lockfile, tsconfig and source, which a deployed item doesn't hold."""
     if not is_source_project(folder):
         return _Checked([], [], {rule: "a deployed app holds no package.json, lockfile or tsconfig"
@@ -87,19 +111,21 @@ def _source(folder: Path, enabled: dict[str, Any], measure: Measure) -> _Checked
     budgets = budget_hits(folder, settings, measure if "BUD-03" in enabled else None)
     notices += [{"rule": UNSUPPORTED, "severity": "info", "object": "source", "message": notice}
                 for notice in budgets.notices]
-    notices += [_helper_unapplied(budgets.unapplied)] if budgets.unapplied else []
-    return _Checked([*package, *compiler, *supply.hits, *secrets, *budgets.hits], notices,
-                    {**skipped, **compiler_skipped, **supply.skipped, **secrets_skipped, **budgets.skipped})
+    notices += [_tool_unapplied("BUD-03", "Node helper", budgets.unapplied, "rules")] if budgets.unapplied else []
+    leaks, leaks_skipped = _gitleaks_findings(folder, enabled, scan)
+    return _Checked([*package, *compiler, *supply.hits, *secrets, *budgets.hits], [*notices, *leaks],
+                    {**skipped, **compiler_skipped, **supply.skipped, **secrets_skipped, **budgets.skipped,
+                     **leaks_skipped})
 
 
 def _links(rule: dict[str, Any]) -> dict[str, Any]:
     return {"source_urls": rule["source_urls"]} if rule.get("source_urls") else {}
 
 
-def analyze(folder: Path, catalog: list[dict[str, Any]],
-            measure: Measure | None = None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """``(findings, test_results)`` for the app in ``folder``; ``measure`` scores functions for BUD-03, by
-    default with fab-test's Node helper."""
+def analyze(folder: Path, catalog: list[dict[str, Any]], measure: Measure | None = None,
+            scan: Scan | None = None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """``(findings, test_results)`` for the app in ``folder``. ``measure`` scores functions for BUD-03 and ``scan``
+    finds secrets for SEC-03; by default, fab-test's Node helper and its pinned gitleaks."""
     active = [rule for rule in catalog if is_active(rule)]
     enabled = {rule["id"]: rule for rule in active if not rule.get("disabled")}
     path = config_file(folder)
@@ -110,14 +136,14 @@ def analyze(folder: Path, catalog: list[dict[str, Any]],
         failure = {"rule": PARSE, "severity": "error", "object": path.name, "message": f"{path.name} {exc}"}
         reason = f"{path.name} could not be read"
         config = _Checked([], [failure], {rule: reason for rule in enabled if rule.startswith(_CONFIG_FAMILIES)})
-    source = _source(folder, enabled, measure or _measure_with_helper)
+    source = _source(folder, enabled, measure or _measure_with_helper, scan or _scan_with_gitleaks)
     findings = ([_unapplied(folder)] if deployed else []) + config.extra + source.extra
     findings += [
         {"rule": hit.rule, "severity": enabled[hit.rule]["severity"], "object": f"{hit.file or path.name}:{hit.line}",
          "message": hit.message, **_links(enabled[hit.rule])}
         for hit in [*config.hits, *source.hits] if hit.rule in enabled
     ]
-    findings = [{**finding, "check": "rules"} for finding in findings]
+    findings = [{"check": "rules", **finding} for finding in findings]
     return findings, _rows(active, findings, {**config.skipped, **source.skipped})
 
 

@@ -118,6 +118,12 @@ def _install(target: Path, binary: bytes, cache_root: Path) -> None:
                                        "then run again") from exc
 
 
+def gitleaks_path(cache_root: Path, config: dict[str, Any], key: str) -> Path:
+    """Where the pinned build for ``key`` is cached, downloaded or not."""
+    return cache_root / "gitleaks" / config["version"] / key / ("gitleaks.exe" if key.startswith("windows") else
+                                                                 "gitleaks")
+
+
 def ensure_gitleaks(cache_root: Path, config: dict[str, Any], key: str | None, *,
                     opener: Callable[..., Any] = urllib.request.urlopen, sleep: Callable[[float], None] = time.sleep,
                     platform_label: str = "") -> Path:
@@ -127,8 +133,8 @@ def ensure_gitleaks(cache_root: Path, config: dict[str, Any], key: str | None, *
         raise GitleaksUnavailableError(f"gitleaks has no build for this platform ({label}), so the secret scan can't "
                                        "run here; run fab-test on Windows, Linux or macOS, on x64 or arm64")
     windows = key.startswith("windows")
-    name = "gitleaks.exe" if windows else "gitleaks"
-    target = cache_root / "gitleaks" / config["version"] / key / name
+    target = gitleaks_path(cache_root, config, key)
+    name = target.name
     if target.is_file():
         return target
     url = config["url_template"].format(version=config["version"], platform=key, ext="zip" if windows else "tar.gz")
