@@ -15,7 +15,7 @@ from fab_test.scripts._analyzer_report import AnalyzerReporter, _resolve_verbosi
 from tests._skip_policy import pytest_make_collect_report, pytest_runtest_makereport  # noqa: F401
 
 # pytest markers that belong to the analyzer contract tier.
-_ANALYZER_MARKERS = {"bpa", "pbir", "pql_test", "pql_lint", "rdl", "data_agent"}
+_ANALYZER_MARKERS = {"bpa", "pbir", "pql_test", "pql_lint", "rdl", "data_agent", "notebook"}
 
 # Artifact glob per marker — used by zero-artifact detection.
 _MARKER_SUFFIX = {
@@ -25,6 +25,7 @@ _MARKER_SUFFIX = {
     "pql_lint": "*.SemanticModel",
     "rdl": "*.rdl",
     "data_agent": "*.DataAgent",
+    "notebook": "*.Notebook",
 }
 
 
@@ -80,7 +81,7 @@ def pytest_sessionfinish(session, exitstatus):
         if marker not in markexpr:
             continue
         suffix = _MARKER_SUFFIX.get(marker, "*")
-        artifacts = list(artifact_root.glob(suffix))
+        artifacts = list(artifact_root.rglob(suffix))
         if not artifacts:
             message = (
                 f"\n⚠️  [analyzers] No artifacts matched '{suffix}' under {artifact_root}.\n"

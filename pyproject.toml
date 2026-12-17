@@ -173,8 +173,9 @@ exclude_lines = [
 [tool.ruff]
 target-version = "py312"
 line-length = 120
-# Vendored reference code shipped inside skills is not ours to restyle.
-extend-exclude = [".github/skills"]
+# Vendored reference code shipped inside skills is not ours to restyle, and a
+# .Notebook folder holds Fabric's own export (notebook fixtures break rules on purpose).
+extend-exclude = [".github/skills", "*.Notebook"]
 
 [tool.ruff.lint]
 select = [

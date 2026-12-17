@@ -1,12 +1,30 @@
 # Changelog
 
+## 2026-12-16
+
+- 🆕 - R and Python Visual Rules - `fab-test pbir` now reports every Python visual (`NO_PYTHON_VISUALS`) and R visual (`NO_R_VISUALS`) as an error, one finding per page naming the visuals, hidden ones included. Microsoft retires both in May 2027: they stop working in the Power BI service, in reports already published too, and nothing converts them. **Changed (behaviour):** a report that uses either now fails `pbir`; set `rules.pbir.severity` to `warning` for the two IDs, or `rules.pbir.disable` them, while you replace the visuals. A project with its own copy of `pbi-inspector-custom-rules.json` (`.fab-test/metadata/rules/` or `.github/metadata/rules/`) or that passes `--rules-path` doesn't get them until it adds both rules to that file. R-powered custom visuals retire too but aren't detected, because their `visualType` doesn't say they use R. Python and R scripts in Power Query are not affected. New fixture `R and Python Visuals`, saved by Power BI Desktop.
+- 📦 - Version `1.10.0b10`. `1.10.0b9` is on PyPI. Install docs, pipeline examples and both fab-test skill copies name the new version.
+
 ## 2026-12-10
 
+- 📝 - Notebook Rules Reference Clarified - `docs/NOTEBOOK-RULES.md` now opens with how to read the table: why rule IDs skip NB-04 and NB-05, that NB-03 is a notice about unread code and not a best practice, that fab-test never runs Ruff (the column is now *Ruff equivalent*), and that a notebook with no Spark usage gets `skip` rows, never `pass`. Each source link is named for its Learn section instead of "MS Learn". The tuning section says `disable` takes a list or a map and that `--rules-path` ignores the overlay, and *What isn't checked* separates the checker's limits from what no static analysis can see. Docs only; no rule changed.
 - 📦 - `pbir-a11y` Pin `0.6.0` - Up from `0.5.0` (`analyzers.json`: tag, version and archive sha256); same license (PolyForm Shield) and npm dependencies. **Changed (findings):** pbir-a11y now runs the same rule engine as PBIX A11y (pbiaudits.com), so a tab order that doesn't follow the layout is an unscored review note instead of a `tabOrder` warning, and a visual group's alt text is read, so a group that has some is no longer reported as missing it (a false `altText` error in 0.5.0). Across this repository's ten sample reports, 17 `tabOrder` warnings and one `altText` error ("KPI Group" in `ThinReport`) are gone; every other finding, every status and the envelope shape are unchanged. Groups now count as visuals in pbir-a11y's own score, which fab-test doesn't report. Its new review notes (`notes` in its JSON) stay in `native.json` and are not findings, since they never change its exit code. Also fixed upstream: `check` no longer crashes on pages with two stacked visuals of about the same size. `tests/fixtures/analyzers-live/a11y.json` re-recorded live against `fab-test-working-area`; the only differences are those 18 findings, locally and from the service. The cached build rebuilds on first run (Node.js >= 18 and npm, as before).
 - 📦 - Version `1.10.0b9`. `1.10.0b8` is on PyPI. Install docs, pipeline examples and both fab-test skill copies name the new version.
 
 - 📦 - `pql-test` Pin `0.4.0` - Up from `0.3.0`; same license (AGPL-3.0-only), dependencies, Python floor and entry points, and a byte-identical test runner. Only `pql-test skill` changed, to the shared CLI conventions (C6.1): skills install flat to `.claude/skills/` or `.agents/skills/` (`copilot`, `cursor`, `windsurf` and `devin` become aliases of `agents`, `--all` is hidden), every skill is named `pql-test-<topic>` (the old names still resolve), an unknown harness exits `2` instead of `1`, and installs from `0.3.0` are found and removed as legacy. fab-test calls only `pql-test run-tests` and `auth`, so none of it reaches fab-test. Checked live against `SampleModel-PQLAssert` in `fab-test-working-area`: `tests/test_pql_test_live.py` passes against the existing recording, and a direct run gives the same native JSON keys, 86/78/8/0 counts and eight failing tests as `0.3.0`; no wrapper change. `pbir-a11y` was checked too: `v0.5.0` is still its latest release, so its pin stays.
 - 📦 - Version `1.10.0b8`. `1.10.0b7` is on PyPI. Install docs, pipeline examples and both fab-test skill copies name the new version.
+
+## 2026-12-09
+
+- ✨ - Notebook Static Analysis - `fab-test notebook` checks Fabric notebooks against Fabric's Spark best practices. It reads a `.Notebook` folder's Git-source file (`.py`, `.sql`, `.scala` or `.r`), a bare `notebook-content.*` file, or an `.ipynb`. It's pure Python and needs no external tool. There are 16 rules:
+  - structure and pipelines: `%%configure` first, cells that parse, cell magics a pipeline can run, no inline `%pip install`;
+  - security: no `eval`/`exec`, no plain-text secrets;
+  - variable libraries: values looked up once;
+  - Spark: driver-heavy `collect`/`toPandas`, RDDs, Python UDFs, schema-less JSON/XML reads, AQE turned off, CSV/JSON/text writes, SparkR, and `print()` instead of log4j.
+
+  Each finding names the cell and the file line, and its message says what was found, why it matters and the fix. Each links the Microsoft Learn section behind it, in the envelope's `source_urls` and in the report's *Learn more* column. NB-06 links Ruff's docs, because Learn has no page on `eval` or `exec`. `docs/NOTEBOOK-RULES.md` lists every rule, the Ruff rule it overlaps, and what isn't checked. An `error` finding exits 1. A `warning` or `info` finding is annotated and exits 0.
+
+  `--workspace` and `WS.Workspace/NAME` export each deployed notebook as `fabricGitSource` and check it the same way. An export fab-test can't read is a warning locally and an error under CI. `notebook` is in `fab-test all` by default. A `rules.notebook` overlay in `fab-test.yml` disables a rule (with an optional reason) or changes its severity. `FAB_TEST_ENABLE_NOTEBOOK=0` turns the command off until release.
 
 ## 2026-12-08
 

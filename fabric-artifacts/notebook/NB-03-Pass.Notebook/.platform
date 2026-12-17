@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "NB-03-Pass"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "2230fea9-8f3e-9dac-4fa8-5e9c59c72c50"
+  }
+}

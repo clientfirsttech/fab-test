@@ -33,7 +33,7 @@ _EXPECTED_KEYS = {
 # name a directory (`.fab-test/metadata`, `.github/metadata`, `packaged`)
 # instead of the flag/env vocabulary. Listed separately so the exact-equality
 # assertion below stays a real guard against an accidental extra row.
-_EXPECTED_RULESET_KEYS = {"rules.bpa", "rules.pbir", "rules.rdl"}
+_EXPECTED_RULESET_KEYS = {"rules.bpa", "rules.pbir", "rules.rdl", "rules.notebook"}
 
 
 @pytest.mark.fab_test

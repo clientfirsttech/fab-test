@@ -38,6 +38,7 @@ from ._feature_flags import is_enabled, not_enabled_message
 from ._metadata import (
     ANALYZERS,
     BPA_RULES,
+    NOTEBOOK_RULES,
     PBIR_RULES,
     RDL_RULES,
     metadata_path,
@@ -59,10 +60,11 @@ from ._service_export import ServiceExportError, service_item_type, service_read
 from ._slicer_contract_run import prepare_contracts
 from ._target import TargetError, select_target
 from ._telemetry import eventhouse_rows, lakehouse_rows
-from .fab_test_local import _LOCAL_ANALYZERS, _local_readiness
+from .fab_test_local import _local_readiness, local_analyzers
 from .fab_test_parser import _SUBCOMMAND_ALIASES, _aliases_for, _canonical_name
 from .fab_test_registry import (
     _DEFAULT_BPA_RULES,
+    _DEFAULT_NOTEBOOK_RULES,
     _DEFAULT_PBIR_RULES,
     _DEFAULT_RDL_RULES,
 )
@@ -209,7 +211,10 @@ def _ruleset_rows() -> list[dict[str, Any]]:
     needs to know which ruleset produced it.
     """
     rows = []
-    for key, relative in (("rules.bpa", BPA_RULES), ("rules.pbir", PBIR_RULES), ("rules.rdl", RDL_RULES)):
+    sections = [("rules.bpa", BPA_RULES), ("rules.pbir", PBIR_RULES), ("rules.rdl", RDL_RULES)]
+    if is_enabled("notebook"):
+        sections.append(("rules.notebook", NOTEBOOK_RULES))
+    for key, relative in sections:
         resolved, origin = resolve_metadata(relative, REPO_ROOT)
         rows.append({"key": key, "value": str(resolved), "origin": origin})
     return rows
@@ -251,7 +256,7 @@ def _doctor_local(args: argparse.Namespace) -> int:
 
     Python version and the Desktop-instance count are read directly, never
     downloaded; the Bridge CLI check is presence-only (see `bridge_cli_path`
-    for why). Each `_LOCAL_ANALYZERS` entry reuses `_local_readiness`, the
+    for why). Each `local_analyzers()` entry reuses `_local_readiness`, the
     same check `fab-test local` itself runs before starting.
     """
     output_format = getattr(args, "output_format", "text")
@@ -290,7 +295,7 @@ def _doctor_local(args: argparse.Namespace) -> int:
     })
 
     would_run = []
-    for name in _LOCAL_ANALYZERS:
+    for name in local_analyzers():
         readiness = _local_readiness(name, args)
         rows.append({"check": name, **readiness})
         if readiness["ready"]:
@@ -466,6 +471,7 @@ def _explain_analyzer(args: argparse.Namespace) -> int:
         "bpa": _DEFAULT_BPA_RULES,
         "pbir": _DEFAULT_PBIR_RULES,
         "rdl": _DEFAULT_RDL_RULES,
+        "notebook": _DEFAULT_NOTEBOOK_RULES,
     }.get(name)
     rules_path = (
         getattr(args, "bpa_rules_path", None)

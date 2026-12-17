@@ -87,6 +87,9 @@
         },
         "rdl": {
           "$ref": "#/$defs/rdlOverlay"
+        },
+        "notebook": {
+          "$ref": "#/$defs/notebookOverlay"
         }
       }
     },
@@ -212,6 +215,45 @@
               "type": "number"
             }
           }
+        }
+      }
+    },
+    "notebookOverlay": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Notebook overlay: checks are built in and take no settings, so there is no extend or settings.",
+      "properties": {
+        "disable": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Rule IDs to turn off."
+            },
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "description": "Rule ID -> one-line reason, shown in the rule's skip row."
+            }
+          ]
+        },
+        "severity": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning",
+              "error"
+            ]
+          },
+          "description": "Rule ID -> severity label overrides."
         }
       }
     }

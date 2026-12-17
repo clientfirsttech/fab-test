@@ -99,6 +99,7 @@ jobs:
           tests/test_slicer_rules_live.py
           tests/test_bookmark_navigators_live.py
           tests/test_pbir_filter_pane_rules_live.py
+          tests/test_pbir_script_visual_rules_live.py
 
       # Playwright parity: the generated matrix must match the goldens, and
       # every case must pass or fail as the reference implementation did.

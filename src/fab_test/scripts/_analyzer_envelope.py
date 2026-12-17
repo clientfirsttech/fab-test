@@ -139,14 +139,16 @@ def _test_result_status(entry: dict) -> str:
     return finding_status(entry)
 
 
-def normalize_test_results(test_results: list[dict]) -> tuple[str, list[tuple]]:
+def normalize_test_results(test_results: list[dict], *, with_links: bool = False) -> tuple[str, list[tuple]]:
     """Return ``(kind, sorted rows)`` for the FULL result list -- passes included.
 
     Mirrors ``normalize_findings``'s two shapes (rules vs. tests), but
     keeps every row rather than only violations, and every row ends with
     a status column so the report can filter by it. Shares the same shape
     detection (``is_test_finding``) so a row is never classified
-    differently here than it would be as a finding.
+    differently here than it would be as a finding. ``with_links`` appends
+    each rule row's ``source_urls`` (RDL's and notebook's guidance links) as
+    a sixth field; it is opt-in because PBIR's page indexes the five fields.
     """
     if not test_results:
         return "rules", []
@@ -185,6 +187,7 @@ def normalize_test_results(test_results: list[dict]) -> tuple[str, list[tuple]]:
             f.get("object") or f.get("ObjectName") or "",
             f.get("message") or f.get("Message") or f.get("description") or "",
             _test_result_status(f),
+            *((tuple(f.get("source_urls") or ()),) if with_links else ()),
         )
         for f in test_results
     ]

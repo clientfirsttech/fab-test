@@ -25,6 +25,7 @@ from __future__ import annotations
 import os
 import sys
 import webbrowser
+from collections.abc import Callable
 from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
@@ -32,6 +33,7 @@ from typing import Any
 
 from ._analyzer_envelope import normalize_findings, normalize_test_results
 from ._git_context import git_context
+from ._report_cells import evidence_cell, guidance_cell, report_link_cell
 from ._run_timing import format_duration
 
 # Inlined rather than linked, deliberately — see the module docstring.
@@ -211,84 +213,34 @@ def _status_bucket(marker: Any) -> str:
     return _STATUS_BUCKETS.get(str(marker).strip().lower(), "skip")
 
 
-def _evidence_link(label: str, path_str: str, base_dir: Path | None) -> str:
-    """One evidence link, relative to ``base_dir`` (the report's own directory).
-
-    Evidence (Playwright's screenshot/console/network files) lives under a
-    sibling directory of the report, not a descendant of it, so this uses
-    ``os.path.relpath`` rather than ``Path.relative_to`` (which only
-    resolves an ancestor relationship) -- the same distinction that would
-    make `render_index`'s `_link` fail here too if it were reused as-is.
-    """
-    try:
-        href = (
-            Path(os.path.relpath(str(Path(path_str).resolve()), start=str(base_dir.resolve()))).as_posix()
-            if base_dir is not None
-            else Path(path_str).as_posix()
-        )
-    except ValueError:
-        href = Path(path_str).as_posix()
-    return f'<a href="{escape(href)}">{escape(label)}</a>'
-
-
-def _report_link_cell(link: Any) -> str:
-    """Render a row's ``{label, href}`` deep link to the live report page/bookmark.
-
-    Unlike evidence (a sibling file on disk), ``href`` is an external,
-    already-absolute URL -- no ``base_dir``-relative resolution applies.
-    """
-    if not link or not link.get("href"):
-        return ""
-    href = escape(link["href"])
-    label = escape(link.get("label") or link["href"])
-    return f'<a href="{href}" target="_blank" rel="noopener noreferrer">{label}</a>'
-
-
-def _evidence_cell(evidence: Any, base_dir: Path | None) -> str:
-    """Render a row's evidence dict (``{label: path}``) as space-joined links."""
-    if not evidence:
-        return ""
-    return " ".join(
-        _evidence_link(label, path_str, base_dir)
-        for label, path_str in evidence.items()
-        if path_str
-    )
-
-
 def _table(
     headers: tuple[str, ...],
     rows: list[tuple],
     class_index: int,
     status_index: int | None = None,
     msg_index: int | None = None,
-    evidence_index: int | None = None,
-    report_link_index: int | None = None,
-    base_dir: Path | None = None,
+    renderers: dict[int, Callable[[Any], str]] | None = None,
 ) -> str:
     """Render one findings table. ``class_index`` selects the severity cell.
 
     ``status_index``, when given, additionally drives row colouring (over
     ``class_index``) and tags each row with ``data-status`` for the CSS
     filter -- used only by the full-list view, so existing findings-only
-    callers render exactly as before. ``evidence_index``, when given,
-    renders that column's value (a ``{label: path}`` dict) as links
-    instead of escaped text -- used only when a `test_results` row
-    actually carries evidence (see `normalize_test_results`).
-    ``report_link_index``, when given, renders that column's value (a
-    ``{label, href}`` dict) as a single external link -- used only when a
-    `test_results` row actually carries a report deep link.
+    callers render exactly as before. ``renderers`` maps a column index to
+    the function that renders its value as HTML instead of escaped text: an
+    evidence ``{label: path}`` dict, a ``{label, href}`` report deep link or a
+    rule's ``source_urls`` (``_report_cells``), each given only when some row
+    carries one.
     """
+    renderers = renderers or {}
     head = "".join(f"<th>{escape(h)}</th>" for h in headers)
     body = []
     for row in rows:
         row_msg_index = msg_index if msg_index is not None else len(row) - 1
         cells = []
         for index, value in enumerate(row):
-            if index == evidence_index:
-                cells.append(f"<td>{_evidence_cell(value, base_dir)}</td>")
-                continue
-            if index == report_link_index:
-                cells.append(f"<td>{_report_link_cell(value)}</td>")
+            if index in renderers:
+                cells.append(f"<td>{renderers[index](value)}</td>")
                 continue
             css = "sev" if index == class_index else ("msg" if index == row_msg_index else "")
             attr = f' class="{css}"' if css else ""
@@ -328,9 +280,7 @@ def _filterable_table(
     class_index: int,
     status_index: int,
     msg_index: int | None = None,
-    evidence_index: int | None = None,
-    report_link_index: int | None = None,
-    base_dir: Path | None = None,
+    renderers: dict[int, Callable[[Any], str]] | None = None,
 ) -> str:
     """A full test-result table with a status filter, search box, and column sort.
 
@@ -344,9 +294,7 @@ def _filterable_table(
         class_index=class_index,
         status_index=status_index,
         msg_index=msg_index,
-        evidence_index=evidence_index,
-        report_link_index=report_link_index,
-        base_dir=base_dir,
+        renderers=renderers,
     )
     return (
         '<div class="filter-bar">'
@@ -377,6 +325,8 @@ def _render_test_results_table(rows: list[tuple], base_dir: Path | None) -> str:
     if not present:
         return _filterable_table(_TEST_HEADERS, [row[:5] for row in rows], class_index=4, status_index=4)
     positions = {index: 5 + offset for offset, (index, _header) in enumerate(present)}
+    renderers = {positions[index]: render for index, render in
+                 ((5, lambda value: evidence_cell(value, base_dir)), (6, report_link_cell)) if index in positions}
 
     def cell(row: tuple, index: int) -> Any:
         # Always seconds with one decimal (never "1m05s"), so the numeric column sort orders them;
@@ -391,9 +341,7 @@ def _render_test_results_table(rows: list[tuple], base_dir: Path | None) -> str:
         class_index=4,
         status_index=4,
         msg_index=3,
-        evidence_index=positions.get(5),
-        report_link_index=positions.get(6),
-        base_dir=base_dir,
+        renderers=renderers,
     )
 
 
@@ -436,7 +384,7 @@ def _body(envelope: dict[str, Any], base_dir: Path | None) -> str:
         # Every test conducted, filterable by status -- an analyzer opts in
         # simply by populating this field; no new HTML to write. Supersedes
         # the findings-only table below, since findings is a subset of this.
-        kind, rows = normalize_test_results(test_results)
+        kind, rows = normalize_test_results(test_results, with_links=True)
         if kind == "tests":
             # Evidence (index 5) and report_link (index 6) are both additive
             # columns -- present only when some row actually carries one, so
@@ -444,7 +392,11 @@ def _body(envelope: dict[str, Any], base_dir: Path | None) -> str:
             # it did before either column existed. See
             # `_render_test_results_table` for the four combinations.
             return _render_test_results_table(rows, base_dir)
-        return _filterable_table(_RULE_STATUS_HEADERS, rows, class_index=1, status_index=4, msg_index=3)
+        if any(row[5] for row in rows):  # RDL's and notebook's guidance links; other analyzers carry none
+            return _filterable_table((*_RULE_STATUS_HEADERS, "Learn more"), rows, class_index=1, status_index=4,
+                                     msg_index=3, renderers={5: guidance_cell})
+        return _filterable_table(_RULE_STATUS_HEADERS, [row[:5] for row in rows], class_index=1, status_index=4,
+                                 msg_index=3)
     kind, rows = normalize_findings(envelope.get("findings") or [])
     if not rows:
         return '<p class="none">No findings.</p>'
