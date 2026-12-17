@@ -97,7 +97,7 @@ Rule catalog (`metadata/rules/fabric-app-rules.json`; 43 rules, plus CFG-09 `pla
 | VER-03 | Version bumped against `--base-ref` when source changed; skipped without `--base-ref` | error | git |
 | VER-04 | `engines.node` is declared | warning | package.json |
 | VER-05 | `engines.node` allows no Node version that the locked `@microsoft/rayfin-cli` excludes | warning | package.json, lockfile |
-| TS-01 | `strict: true` in the app's tsconfig | error | tsconfig |
+| TS-01 | `strict: true` in the app's tsconfig; a warning, since Rayfin's `todoapp` (1.x and 2.1.0) and `static-blankapp` templates set `strictNullChecks` but never `strict: true` (decided 2026-12-17) | warning | tsconfig |
 | TS-02 | No `experimentalDecorators`/`emitDecoratorMetadata`; `lib` includes `ESNext.Decorators` when `@microsoft/rayfin-core` is used | error | tsconfig |
 | BUD-01 | Source file over the soft budget (400) | warning | source |
 | BUD-02 | Source file over the hard budget (800) | error | source |
@@ -259,7 +259,7 @@ AUTH-01 to AUTH-06 over TypeScript and JavaScript source, parsed by the pinned N
 
 VER-01 to VER-05 and TS-01 to TS-02.
 
-**Progress (2026-12-17)**: VER-01, 02, 04 and 05, and TS-01 and 02, built, with verdicts matching every fixture. VER-03 waits for `--base-ref`. TS-01 fires on three of Rayfin's own templates (`todoapp` 1.x and 2.1.0, `static-blankapp`), which set `strictNullChecks` but never `strict: true`; each fixture's `FIXTURE.md` now lists it. Whether TS-01 stays an error is open for the user, as AUTH-01's severity was.
+**Progress (2026-12-17)**: VER-01, 02, 04 and 05, and TS-01 and 02, built, with verdicts matching every fixture. VER-03 waits for `--base-ref`. TS-01 fires on three of Rayfin's own templates (`todoapp` 1.x and 2.1.0, `static-blankapp`), which set `strictNullChecks` but never `strict: true`; each fixture's `FIXTURE.md` now lists it. TS-01 is a warning (user, 2026-12-17), so a new app made from these templates does not fail.
 
 **Requirements**:
 - Given `version: "1.2"` or no `version`, should fire VER-01; given `"1.2.0"`, should pass

@@ -32,6 +32,6 @@ when its rule lands, and update this file in the same commit if one differs.
 | AUTH-05 (warning) | `bootstrap.ts` reads `VITE_RAYFIN_*` and `VITE_FABRIC_*` directly instead of through `resolveRayfinConfig()` |
 | VER-02 (warning) | `@microsoft/rayfin-*` on `^2.1.0` caret ranges |
 | VER-04 (warning) | no `engines.node` |
-| TS-01 (error) | `tsconfig.json` sets `strictNullChecks` but never `strict: true`; `rayfin/tsconfig.json` inherits it |
+| TS-01 (warning) | `tsconfig.json` sets `strictNullChecks` but never `strict: true`; `rayfin/tsconfig.json` inherits it |
 | `eslint:react-refresh/only-export-components` (warning) | the template's own ESLint config |
 | BUD-03 (warning) | not measured yet: the complexity helper is a later task |

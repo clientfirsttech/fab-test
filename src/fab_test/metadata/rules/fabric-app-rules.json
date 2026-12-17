@@ -40,7 +40,7 @@
     {"id": "VER-03", "name": "The version is bumped when source changes", "description": "The version is bumped when source changes.", "severity": "error", "disabled": false, "status": "planned"},
     {"id": "VER-04", "name": "engines.node is declared", "description": "package.json declares engines.node, the Node versions the app supports.", "severity": "warning", "disabled": false, "status": "active"},
     {"id": "VER-05", "name": "engines.node fits the Rayfin CLI", "description": "engines.node allows no Node version that the locked @microsoft/rayfin-cli doesn't support.", "severity": "warning", "disabled": false, "status": "active"},
-    {"id": "TS-01", "name": "TypeScript strict mode is on", "description": "strict is true in every tsconfig the build compiles, directly or through extends.", "severity": "error", "disabled": false, "status": "active"},
+    {"id": "TS-01", "name": "TypeScript strict mode is on", "description": "strict is true in every tsconfig the build compiles, directly or through extends.", "severity": "warning", "disabled": false, "status": "active"},
     {"id": "TS-02", "name": "Decorator settings are correct", "description": "No experimentalDecorators or emitDecoratorMetadata; with @microsoft/rayfin-core, lib includes ESNext.Decorators.", "severity": "error", "disabled": false, "status": "active"},
     {"id": "BUD-01", "name": "File is within the soft size budget", "description": "File is within the soft size budget.", "severity": "warning", "disabled": false, "status": "planned"},
     {"id": "BUD-02", "name": "File is within the hard size budget", "description": "File is within the hard size budget.", "severity": "error", "disabled": false, "status": "planned"},
