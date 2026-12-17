@@ -1,18 +1,18 @@
 # Fabric App DAX Review Epic
 
-**Status**: 📋 PLANNED — split from [Fabric App Static Analysis](fabric-app-static-analysis-epic.md) 2026-12-15; starts after it ships. Decisions 1–3 were recorded there on 2026-10-12 (as its decision 11) and carry over.
+**Status**: 📋 PLANNED — split from [Fabric App Static Analysis](fabric-app-static-analysis-epic.md) 2026-12-15; starts after it ships. Decisions 1–3 were recorded there on 2026-10-12 (as its decision 11) and carry over; decision 3 gained one exception, DAX-17, on 2026-12-16.
 **Goal**: `fab-test fabric-app` reviews every DAX query a Fabric App sends to a semantic model, so business logic lives in model measures and a query can't be injected.
 **Version Bump**: the next public beta, per vision.md's beta rule.
 
 ## Overview
 
-A Fabric App that computes a KPI in its own DAX holds a second, untested copy of logic that belongs in the semantic model, where Power BI reports share it, `fab-test bpa` reviews it and `fab-test pql-test` tests it. The copies drift, and nobody sees it until the app and the report disagree. And because Rayfin's connector has no query parameters, a value spliced into DAX text is an injection. This epic adds DAX-01 to DAX-18 to the core epic's catalog (DAX-17 `planned`), run by the `rules` check, reusing its overlay, `APP.unapplied`, report and pinned Node helper.
+A Fabric App that computes a KPI in its own DAX holds a second, untested copy of logic that belongs in the semantic model, where Power BI reports share it, `fab-test bpa` reviews it and `fab-test pql-test` tests it. The copies drift, and nobody sees it until the app and the report disagree. And because Rayfin's connector has no query parameters, a value spliced into DAX text is an injection. This epic adds DAX-01 to DAX-18 to the core epic's catalog, run by the `rules` check, reusing its overlay, `APP.unapplied`, report and pinned Node helper.
 
 Decisions (carried over):
 
 1. **A pure-Python DAX tokenizer** (strings, `""` escapes, `//` `--` `/* */` comments, `'Table'[Column]`, `[Measure]`, function calls; no network, no model needed) lints every query. Queries are found in `*.dax` files (Rayfin's convention: one `EVALUATE` per file under `src/queries/`) and in TypeScript string and template literals that begin with `EVALUATE` or `DEFINE`, or are passed as `query` to `executeQuery`, extracted by the core epic's pinned Node helper using the TypeScript compiler API.
 2. **The principle**: an app query selects grain, filters and **references model measures**; calculations, KPIs, time intelligence and filter-context changes belong in the model. Rayfin's own `query-design` skill supplies seven anti-patterns, checked as DAX-07 to DAX-12. Business-logic rules are warnings by default (some queries legitimately compute; decided 2026-10-12), except where the result is wrong or unsafe.
-3. **Model-free** (decided 2026-10-12): the review never reads the semantic model, so it cannot say whether a referenced `[Measure]` exists — that belongs to running the query, or to `fab-test pql-test` against the model. **Open question for the user (2026-12-15): DAX-17 reverses this.** Proposed: keep every other rule model-free, and let DAX-17 read TMDL only when the repository holds the model. A renamed measure breaks an app's query only at run time, and Microsoft's troubleshooting steps for a failed query include checking that its tables, columns and measures exist. DAX-17 stays `planned` until you decide.
+3. **Model-free, except DAX-17** (decided 2026-10-12; exception approved 2026-12-16, user): every other rule judges the query text alone. DAX-17 reads the model's TMDL, only when the repository holds it, and never signs in or runs the query; otherwise it shows `skip`. A renamed measure breaks an app's query only at run time, and Microsoft's troubleshooting steps for a failed query include checking that its tables, columns and measures exist. Shown on `fab_app_capacity` (2026-12-16): with `[Number of Characters]` misspelled in a `.dax` file, `tsc -b`, ESLint and all 156 of the app's tests still passed.
 4. **Without Node**, `.dax` files are still reviewed; TypeScript extraction and DAX-15/16 add `APP.unapplied` (core decision 12), never a silent pass over literals it couldn't read.
 
 | ID | Rule | Sev | Reads |
@@ -33,7 +33,7 @@ Decisions (carried over):
 | DAX-14 | No `ORDER BY` (Rayfin's "Must": stable, diffable results), unless the whole query is `EVALUATE ROW(…)`, which returns one row | warning | DAX |
 | DAX-15 | A query built by splicing a non-literal value into DAX text (template `${}`, `+`, `.replace`, `.concat`) without passing it through an escape helper (setting; default names `escapeDaxString`, `daxString`, `daxNumber`): the connector has no query parameters, so this is DAX injection | error | source (helper) |
 | DAX-16 | DAX outside a `.dax` file (an inline literal in a component or hook), or a raw `fetch` to the Power BI `executeQueries` REST endpoint bypassing the connector | warning | source (helper) |
-| DAX-17 | *`planned`, needs decision 3 changed.* Every table, column and measure a query references exists in the model, when the model's TMDL is in the repository | error | DAX, TMDL |
+| DAX-17 | Every table, column and measure a query references exists in the model, when the model's TMDL is in the repository | error | DAX, TMDL |
 | DAX-18 | A result column the code reads (`'Region[Name]'`, `'[Revenue]'`) is returned by one of the app's queries | warning | source (helper), DAX |
 
 ---
@@ -43,7 +43,7 @@ Decisions (carried over):
 DAX-01 to DAX-18 in `metadata/rules/fabric-app-rules.json`, through the core epic's overlay.
 
 **Requirements**:
-- Given the catalog, should add the eighteen rules (DAX-17 `planned`) with `source_urls` to Rayfin's `query-design` skill where they come from, validated as the core rules are
+- Given the catalog, should add the eighteen rules with `source_urls` to Rayfin's `query-design` skill where they come from, validated as the core rules are
 - Given `rules.fabric_app.severity: {DAX-02: error}` and a query that trips DAX-02, should fail the run with exit 1; given the same override and a query that doesn't, should exit 0
 - Given `rules.fabric_app.settings.DAX-06.max_calls` of `"15"` or `0`, should exit 2 before any analyzer starts
 
@@ -97,15 +97,15 @@ DAX-07 to DAX-14 from Rayfin's `query-design` skill, and DAX-15/16 over the code
 
 ## Result column names
 
-DAX-18, and DAX-17 once decided: the names that tie a query to the code around it. A wrong name compiles, and the visual is empty, unformatted or throws.
+DAX-17 and DAX-18: the names that tie a query to the code around it. A wrong name compiles, and the visual is empty, unformatted or throws.
 
 **Requirements**:
 - Given `SUMMARIZECOLUMNS('Region'[Name], "Revenue", [Total Revenue])`, should derive the output columns `Region[Name]` and `[Revenue]`; also from `ROW`, `SELECTCOLUMNS`, `ADDCOLUMNS` over a derivable table, `TOPN` and `CALCULATETABLE` around one
 - Given a `columnMetadata` key or a whole string literal `'[Revenu]'` in source that no query in the project returns, should fire DAX-18 with `did you mean '[Revenue]'`; given `'[Revenue]'`, or `'region[name]'` (names ignore case), should pass
 - Given any query whose output columns can't be derived (`EVALUATE Sales`, a `DEFINE TABLE`), should show DAX-18 as `skip` naming that query, since the name could be one of its columns
 - Near misses: given a string that only contains brackets (`'Total [USD]'`, a CSS selector `[data-x]`, a regex), or a name in a test file, should not fire. The rule compares with every query in the project, not the one behind the visual, because a name usually reaches a chart through props; so it misses a name that belongs to another query, and the docs say so
-- Given DAX-17 approved, should read the model only from a `*.SemanticModel` folder in the repository, paired by `rules.fabric_app.settings.DAX-17.models` (connector name to model folder), else by the model's display name equal to the connector's name ignoring case; never by GUID, since the connector's `itemId` is a workspace item ID and `.platform` holds a different `logicalId` (checked 2026-12-15 on `SampleModel-PQLAssert`)
-- Given DAX-17 approved and no matching model, or two, should show `skip` naming how to set the pairing; given `[Number of Characterz]` with the model in the repository, should fire with `did you mean`; given a measure or column the query defines itself, an output column used in `ORDER BY`, or a different case, should pass
+- **DAX-17**: should read the model only from a `*.SemanticModel` folder in the repository, paired by `rules.fabric_app.settings.DAX-17.models` (connector name to model folder), else by the model's display name equal to the connector's name ignoring case; never by GUID, since the connector's `itemId` is a workspace item ID and `.platform` holds a different `logicalId` (checked 2026-12-15 on `SampleModel-PQLAssert`)
+- Given no matching model for DAX-17, or two, should show `skip` naming how to set the pairing; given `[Number of Characterz]` with the model in the repository, should fire DAX-17 with `did you mean '[Number of Characters]'`; given a measure or column the query defines itself, an output column used in `ORDER BY`, or a different case, should pass
 
 ---
 

@@ -19,14 +19,15 @@ Decisions to approve:
 
 5. **Three ways in, one set of checks.** A `*.AppBackend` folder found by the shared search (core decision 13: an ordinary suffix, like `.Report`), `--workspace`, and `WS.Workspace/NAME` all run decision 1's checks on the same shape. `rayfin_version` comes from `.fabric-app-metadata.json`'s `packageVersions`; that file is optional (Microsoft's docs say so, and one of the two deployed `fab_app_capacity` items has none), so without it the version is `null`, never a finding.
 
-DAB rules (to confirm against the probe's `dab-config.json`; names provisional). **Open question for the user (2026-12-15), DAB-01's severity:** Microsoft documents anonymous data access as a supported feature, off by default behind a tenant setting, with `read` for public reference data and `create` for feedback forms. An error would fail those apps. Suggested: keep DAB-01 an error for `update`, `delete` and `*`, and add a warning rule for `read` and `create`. Unchanged until you decide. DAB-03 and DAB-04 may never fire on an export, since it leaves out connection settings; drop whichever the probe shows can't.
+DAB rules (to confirm against the probe's `dab-config.json`; names provisional). **Anonymous access has two severities** (decided 2026-12-16, user): Microsoft documents anonymous data access as a supported feature, off by default behind a tenant setting, with `read` for public reference data and `create` for feedback forms, so those two only warn (DAB-05); `update`, `delete` and `*` stay an error (DAB-01). Two rules, since a rule has one severity. DAB-03 and DAB-04 may never fire on an export, since it leaves out connection settings; drop whichever the probe shows can't.
 
 | ID | Rule | Sev | Reads |
 |---|---|---|---|
-| DAB-01 | No entity grants any action to the `anonymous` role | error | dab-config.json |
+| DAB-01 | No entity grants `update`, `delete` or `*` to the `anonymous` role | error | dab-config.json |
 | DAB-02 | No entity grants `*` (every action) to `authenticated` | warning | dab-config.json |
 | DAB-03 | Development mode is off (`runtime.host.mode` is `production`) | error | dab-config.json |
 | DAB-04 | No connection string with a literal secret; it comes from an environment variable | error | dab-config.json |
+| DAB-05 | An entity grants `read` or `create` to the `anonymous` role: anyone with the URL can use it, so confirm it is meant to be public | warning | dab-config.json |
 
 ---
 
@@ -71,7 +72,7 @@ CFG on the exported `rayfin.yml`, SEC-03 on the bundle, and the DAB rules, per d
 - Given a deployed app whose semantic model connector has `auth.type: application`, should fire CON-01 as the source run does; given its `version: 1` as a number, should not fire CON-03
 - Given a deployed connector with literal GUIDs, should never fire CFG-09, which reads source only
 - Given a bundle holding a planted token (generated at test time), should fire SEC-03 naming the file inside the zip and the item, redacted in every output; given the same bundle without it, nothing (control)
-- Given the probe's `dab-config.json` with `anonymous` granted `read`, should fire DAB-01; given `authenticated` only, should pass
+- Given the probe's `dab-config.json` with `anonymous` granted `read` or `create`, should fire DAB-05 as a warning and not DAB-01, and exit 0; given `update`, `delete` or `*`, should fire DAB-01 and exit 1; given `read` and `delete` on one entity, should fire each rule once, naming its action; given `authenticated` only, should fire neither
 - Given `rules.fabric_app` disabling CFG-03 with a reason, should apply in the service run exactly as locally
 - Given a service run, should add one `APP.unapplied` finding per decision 2, listing the checks a deployed app can't get and naming the source-project run as the fix
 
