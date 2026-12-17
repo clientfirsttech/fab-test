@@ -34,4 +34,4 @@ when its rule lands, and update this file in the same commit if one differs.
 | VER-04 (warning) | no `engines.node` |
 | TS-01 (warning) | `tsconfig.json` sets `strictNullChecks` but never `strict: true`; `rayfin/tsconfig.json` inherits it |
 | `eslint:react-refresh/only-export-components` (warning) | the template's own ESLint config |
-| BUD-03 (warning) | not measured yet: the complexity helper is a later task |
+| BUD-03 (warning) ×8 | one per function over Cx 9; app code: 8 in 5 files (highest: Cx 27 at `src/pages/HomePage.tsx:12`) |

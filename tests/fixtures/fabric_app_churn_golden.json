@@ -1,0 +1,798 @@
+{
+ "rayfin-biome-app/packages/data/src/index.ts": {
+  "loc": 24,
+  "complexity": 1
+ },
+ "rayfin-biome-app/packages/frontend/src/App.spec.tsx": {
+  "loc": 32,
+  "complexity": 2
+ },
+ "rayfin-biome-app/packages/frontend/src/App.tsx": {
+  "loc": 16,
+  "complexity": 3
+ },
+ "rayfin-biome-app/packages/frontend/src/components/auth-gate.component.tsx": {
+  "loc": 173,
+  "complexity": 61
+ },
+ "rayfin-biome-app/packages/frontend/src/EmptyStatePreview.tsx": {
+  "loc": 19,
+  "complexity": 3
+ },
+ "rayfin-biome-app/packages/frontend/src/ErrorFallback.tsx": {
+  "loc": 40,
+  "complexity": 10
+ },
+ "rayfin-biome-app/packages/frontend/src/FabricAppMark.tsx": {
+  "loc": 103,
+  "complexity": 27
+ },
+ "rayfin-biome-app/packages/frontend/src/hooks/auth.context.ts": {
+  "loc": 45,
+  "complexity": 4
+ },
+ "rayfin-biome-app/packages/frontend/src/hooks/theme.context.ts": {
+  "loc": 32,
+  "complexity": 2
+ },
+ "rayfin-biome-app/packages/frontend/src/hooks/use-auth.tsx": {
+  "loc": 115,
+  "complexity": 8
+ },
+ "rayfin-biome-app/packages/frontend/src/hooks/use-theme.spec.ts": {
+  "loc": 68,
+  "complexity": 1
+ },
+ "rayfin-biome-app/packages/frontend/src/hooks/use-theme.ts": {
+  "loc": 57,
+  "complexity": 7
+ },
+ "rayfin-biome-app/packages/frontend/src/lib/rayfin-client.spec.ts": {
+  "loc": 114,
+  "complexity": 1
+ },
+ "rayfin-biome-app/packages/frontend/src/lib/rayfin-client.ts": {
+  "loc": 70,
+  "complexity": 7
+ },
+ "rayfin-biome-app/packages/frontend/src/lib/utils.ts": {
+  "loc": 19,
+  "complexity": 2
+ },
+ "rayfin-biome-app/packages/frontend/src/main.tsx": {
+  "loc": 20,
+  "complexity": 1
+ },
+ "rayfin-biome-app/packages/frontend/src/Root.spec.tsx": {
+  "loc": 166,
+  "complexity": 3
+ },
+ "rayfin-biome-app/packages/frontend/src/Root.tsx": {
+  "loc": 37,
+  "complexity": 7
+ },
+ "rayfin-biome-app/packages/frontend/src/services/rayfin-auth.service.spec.ts": {
+  "loc": 414,
+  "complexity": 2
+ },
+ "rayfin-biome-app/packages/frontend/src/services/rayfin-auth.service.ts": {
+  "loc": 225,
+  "complexity": 19
+ },
+ "rayfin-biome-app/packages/frontend/src/test/setup.ts": {
+  "loc": 9,
+  "complexity": 1
+ },
+ "rayfin-biome-app/packages/frontend/src/test/stage3-decorator-fixture.ts": {
+  "loc": 15,
+  "complexity": 1
+ },
+ "rayfin-biome-app/packages/frontend/src/test/stage3-decorator.spec.ts": {
+  "loc": 14,
+  "complexity": 1
+ },
+ "rayfin-biome-app/packages/frontend/src/vite-env.d.ts": {
+  "loc": 19,
+  "complexity": 1
+ },
+ "rayfin-biome-app/packages/frontend/src/Welcome.activity.ts": {
+  "loc": 206,
+  "complexity": 15
+ },
+ "rayfin-biome-app/packages/frontend/src/Welcome.spec.tsx": {
+  "loc": 99,
+  "complexity": 3
+ },
+ "rayfin-biome-app/packages/frontend/src/Welcome.tsx": {
+  "loc": 477,
+  "complexity": 75
+ },
+ "rayfin-biome-app/packages/frontend/vite.config.ts": {
+  "loc": 114,
+  "complexity": 7
+ },
+ "rayfin-biome-app/packages/frontend/vitest.config.ts": {
+  "loc": 45,
+  "complexity": 1
+ },
+ "rayfin-biome-app/packages/shared/src/index.ts": {
+  "loc": 8,
+  "complexity": 1
+ },
+ "rayfin-biome-app/scripts/agent-context.test.mjs": {
+  "loc": 451,
+  "complexity": 11
+ },
+ "rayfin-biome-app/scripts/functions-contract.test.mjs": {
+  "loc": 237,
+  "complexity": 3
+ },
+ "rayfin-biome-app/scripts/generated-app-contract.test.mjs": {
+  "loc": 254,
+  "complexity": 5
+ },
+ "rayfin-biome-app/scripts/guidance-flow.test.mjs": {
+  "loc": 456,
+  "complexity": 4
+ },
+ "rayfin-biome-app/scripts/kit-typecheck.test.mjs": {
+  "loc": 451,
+  "complexity": 9
+ },
+ "rayfin-biome-app/scripts/pack-combinations.test.mjs": {
+  "loc": 142,
+  "complexity": 6
+ },
+ "rayfin-biome-app/scripts/pack-coverage.test.mjs": {
+  "loc": 121,
+  "complexity": 7
+ },
+ "rayfin-biome-app/scripts/run-template-tests.mjs": {
+  "loc": 66,
+  "complexity": 12
+ },
+ "rayfin-biome-app/scripts/scaffold.integration.test.mjs": {
+  "loc": 2425,
+  "complexity": 7
+ },
+ "rayfin-biome-app/scripts/scaffold.mjs": {
+  "loc": 1378,
+  "complexity": 127
+ },
+ "rayfin-biome-app/scripts/scaffold.test.mjs": {
+  "loc": 578,
+  "complexity": 3
+ },
+ "rayfin-biome-app/scripts/validate-functions.test.mjs": {
+  "loc": 499,
+  "complexity": 6
+ },
+ "rayfin-blank-app/packages/data/src/index.ts": {
+  "loc": 24,
+  "complexity": 1
+ },
+ "rayfin-blank-app/packages/frontend/eslint.config.js": {
+  "loc": 41,
+  "complexity": 1
+ },
+ "rayfin-blank-app/packages/frontend/src/App.spec.tsx": {
+  "loc": 32,
+  "complexity": 2
+ },
+ "rayfin-blank-app/packages/frontend/src/App.tsx": {
+  "loc": 16,
+  "complexity": 3
+ },
+ "rayfin-blank-app/packages/frontend/src/components/auth-gate.component.tsx": {
+  "loc": 173,
+  "complexity": 61
+ },
+ "rayfin-blank-app/packages/frontend/src/EmptyStatePreview.tsx": {
+  "loc": 19,
+  "complexity": 3
+ },
+ "rayfin-blank-app/packages/frontend/src/ErrorFallback.tsx": {
+  "loc": 40,
+  "complexity": 10
+ },
+ "rayfin-blank-app/packages/frontend/src/FabricAppMark.tsx": {
+  "loc": 103,
+  "complexity": 27
+ },
+ "rayfin-blank-app/packages/frontend/src/hooks/auth.context.ts": {
+  "loc": 45,
+  "complexity": 4
+ },
+ "rayfin-blank-app/packages/frontend/src/hooks/theme.context.ts": {
+  "loc": 32,
+  "complexity": 2
+ },
+ "rayfin-blank-app/packages/frontend/src/hooks/use-auth.tsx": {
+  "loc": 115,
+  "complexity": 8
+ },
+ "rayfin-blank-app/packages/frontend/src/hooks/use-theme.spec.ts": {
+  "loc": 68,
+  "complexity": 1
+ },
+ "rayfin-blank-app/packages/frontend/src/hooks/use-theme.ts": {
+  "loc": 57,
+  "complexity": 7
+ },
+ "rayfin-blank-app/packages/frontend/src/lib/rayfin-client.spec.ts": {
+  "loc": 114,
+  "complexity": 1
+ },
+ "rayfin-blank-app/packages/frontend/src/lib/rayfin-client.ts": {
+  "loc": 70,
+  "complexity": 7
+ },
+ "rayfin-blank-app/packages/frontend/src/lib/utils.ts": {
+  "loc": 19,
+  "complexity": 2
+ },
+ "rayfin-blank-app/packages/frontend/src/main.tsx": {
+  "loc": 20,
+  "complexity": 1
+ },
+ "rayfin-blank-app/packages/frontend/src/Root.spec.tsx": {
+  "loc": 166,
+  "complexity": 3
+ },
+ "rayfin-blank-app/packages/frontend/src/Root.tsx": {
+  "loc": 37,
+  "complexity": 7
+ },
+ "rayfin-blank-app/packages/frontend/src/services/rayfin-auth.service.spec.ts": {
+  "loc": 414,
+  "complexity": 2
+ },
+ "rayfin-blank-app/packages/frontend/src/services/rayfin-auth.service.ts": {
+  "loc": 225,
+  "complexity": 19
+ },
+ "rayfin-blank-app/packages/frontend/src/test/setup.ts": {
+  "loc": 9,
+  "complexity": 1
+ },
+ "rayfin-blank-app/packages/frontend/src/test/stage3-decorator-fixture.ts": {
+  "loc": 15,
+  "complexity": 1
+ },
+ "rayfin-blank-app/packages/frontend/src/test/stage3-decorator.spec.ts": {
+  "loc": 14,
+  "complexity": 1
+ },
+ "rayfin-blank-app/packages/frontend/src/vite-env.d.ts": {
+  "loc": 19,
+  "complexity": 1
+ },
+ "rayfin-blank-app/packages/frontend/src/Welcome.activity.ts": {
+  "loc": 206,
+  "complexity": 15
+ },
+ "rayfin-blank-app/packages/frontend/src/Welcome.spec.tsx": {
+  "loc": 99,
+  "complexity": 3
+ },
+ "rayfin-blank-app/packages/frontend/src/Welcome.tsx": {
+  "loc": 477,
+  "complexity": 75
+ },
+ "rayfin-blank-app/packages/frontend/vite.config.ts": {
+  "loc": 114,
+  "complexity": 7
+ },
+ "rayfin-blank-app/packages/frontend/vitest.config.ts": {
+  "loc": 45,
+  "complexity": 1
+ },
+ "rayfin-blank-app/packages/shared/src/index.ts": {
+  "loc": 8,
+  "complexity": 1
+ },
+ "rayfin-blank-app/scripts/agent-context.test.mjs": {
+  "loc": 451,
+  "complexity": 11
+ },
+ "rayfin-blank-app/scripts/functions-contract.test.mjs": {
+  "loc": 237,
+  "complexity": 3
+ },
+ "rayfin-blank-app/scripts/generated-app-contract.test.mjs": {
+  "loc": 254,
+  "complexity": 5
+ },
+ "rayfin-blank-app/scripts/guidance-flow.test.mjs": {
+  "loc": 456,
+  "complexity": 4
+ },
+ "rayfin-blank-app/scripts/kit-typecheck.test.mjs": {
+  "loc": 451,
+  "complexity": 9
+ },
+ "rayfin-blank-app/scripts/pack-combinations.test.mjs": {
+  "loc": 142,
+  "complexity": 6
+ },
+ "rayfin-blank-app/scripts/pack-coverage.test.mjs": {
+  "loc": 121,
+  "complexity": 7
+ },
+ "rayfin-blank-app/scripts/run-template-tests.mjs": {
+  "loc": 66,
+  "complexity": 12
+ },
+ "rayfin-blank-app/scripts/scaffold.integration.test.mjs": {
+  "loc": 2425,
+  "complexity": 7
+ },
+ "rayfin-blank-app/scripts/scaffold.mjs": {
+  "loc": 1378,
+  "complexity": 127
+ },
+ "rayfin-blank-app/scripts/scaffold.test.mjs": {
+  "loc": 578,
+  "complexity": 3
+ },
+ "rayfin-blank-app/scripts/validate-functions.test.mjs": {
+  "loc": 499,
+  "complexity": 6
+ },
+ "rayfin-semantic-app/packages/data/src/index.ts": {
+  "loc": 24,
+  "complexity": 1
+ },
+ "rayfin-semantic-app/packages/frontend/eslint.config.js": {
+  "loc": 41,
+  "complexity": 1
+ },
+ "rayfin-semantic-app/packages/frontend/src/App.spec.tsx": {
+  "loc": 75,
+  "complexity": 6
+ },
+ "rayfin-semantic-app/packages/frontend/src/App.tsx": {
+  "loc": 102,
+  "complexity": 15
+ },
+ "rayfin-semantic-app/packages/frontend/src/components/auth-gate.component.tsx": {
+  "loc": 173,
+  "complexity": 61
+ },
+ "rayfin-semantic-app/packages/frontend/src/components/overview/breakdown-card.tsx": {
+  "loc": 81,
+  "complexity": 17
+ },
+ "rayfin-semantic-app/packages/frontend/src/components/overview/query-region.tsx": {
+  "loc": 85,
+  "complexity": 10
+ },
+ "rayfin-semantic-app/packages/frontend/src/EmptyStatePreview.tsx": {
+  "loc": 19,
+  "complexity": 3
+ },
+ "rayfin-semantic-app/packages/frontend/src/ErrorFallback.tsx": {
+  "loc": 40,
+  "complexity": 10
+ },
+ "rayfin-semantic-app/packages/frontend/src/FabricAppMark.tsx": {
+  "loc": 103,
+  "complexity": 27
+ },
+ "rayfin-semantic-app/packages/frontend/src/hooks/auth.context.ts": {
+  "loc": 45,
+  "complexity": 4
+ },
+ "rayfin-semantic-app/packages/frontend/src/hooks/theme.context.ts": {
+  "loc": 32,
+  "complexity": 2
+ },
+ "rayfin-semantic-app/packages/frontend/src/hooks/use-auth.tsx": {
+  "loc": 115,
+  "complexity": 8
+ },
+ "rayfin-semantic-app/packages/frontend/src/hooks/use-query-factory-target.spec.ts": {
+  "loc": 192,
+  "complexity": 4
+ },
+ "rayfin-semantic-app/packages/frontend/src/hooks/use-query-factory-target.ts": {
+  "loc": 124,
+  "complexity": 6
+ },
+ "rayfin-semantic-app/packages/frontend/src/hooks/use-semantic-model-query.spec.ts": {
+  "loc": 379,
+  "complexity": 4
+ },
+ "rayfin-semantic-app/packages/frontend/src/hooks/use-semantic-model-query.ts": {
+  "loc": 206,
+  "complexity": 9
+ },
+ "rayfin-semantic-app/packages/frontend/src/hooks/use-theme.spec.ts": {
+  "loc": 179,
+  "complexity": 2
+ },
+ "rayfin-semantic-app/packages/frontend/src/hooks/use-theme.ts": {
+  "loc": 64,
+  "complexity": 7
+ },
+ "rayfin-semantic-app/packages/frontend/src/lib/category-counts.spec.ts": {
+  "loc": 56,
+  "complexity": 1
+ },
+ "rayfin-semantic-app/packages/frontend/src/lib/category-counts.ts": {
+  "loc": 80,
+  "complexity": 5
+ },
+ "rayfin-semantic-app/packages/frontend/src/lib/connectors.ts": {
+  "loc": 37,
+  "complexity": 1
+ },
+ "rayfin-semantic-app/packages/frontend/src/lib/query-factory.spec.ts": {
+  "loc": 98,
+  "complexity": 2
+ },
+ "rayfin-semantic-app/packages/frontend/src/lib/query-factory.ts": {
+  "loc": 69,
+  "complexity": 12
+ },
+ "rayfin-semantic-app/packages/frontend/src/lib/rayfin-client.spec.ts": {
+  "loc": 129,
+  "complexity": 2
+ },
+ "rayfin-semantic-app/packages/frontend/src/lib/rayfin-client.ts": {
+  "loc": 84,
+  "complexity": 7
+ },
+ "rayfin-semantic-app/packages/frontend/src/lib/semantic-model-errors.spec.ts": {
+  "loc": 132,
+  "complexity": 4
+ },
+ "rayfin-semantic-app/packages/frontend/src/lib/semantic-model-errors.ts": {
+  "loc": 111,
+  "complexity": 12
+ },
+ "rayfin-semantic-app/packages/frontend/src/lib/to-data-table.spec.ts": {
+  "loc": 445,
+  "complexity": 2
+ },
+ "rayfin-semantic-app/packages/frontend/src/lib/to-data-table.ts": {
+  "loc": 222,
+  "complexity": 17
+ },
+ "rayfin-semantic-app/packages/frontend/src/lib/utils.ts": {
+  "loc": 19,
+  "complexity": 2
+ },
+ "rayfin-semantic-app/packages/frontend/src/main.tsx": {
+  "loc": 20,
+  "complexity": 1
+ },
+ "rayfin-semantic-app/packages/frontend/src/queries/index.ts": {
+  "loc": 2,
+  "complexity": 1
+ },
+ "rayfin-semantic-app/packages/frontend/src/queries/overview/index.ts": {
+  "loc": 4,
+  "complexity": 1
+ },
+ "rayfin-semantic-app/packages/frontend/src/Root.spec.tsx": {
+  "loc": 172,
+  "complexity": 3
+ },
+ "rayfin-semantic-app/packages/frontend/src/Root.tsx": {
+  "loc": 37,
+  "complexity": 7
+ },
+ "rayfin-semantic-app/packages/frontend/src/services/rayfin-auth.service.spec.ts": {
+  "loc": 414,
+  "complexity": 2
+ },
+ "rayfin-semantic-app/packages/frontend/src/services/rayfin-auth.service.ts": {
+  "loc": 225,
+  "complexity": 19
+ },
+ "rayfin-semantic-app/packages/frontend/src/test/setup.ts": {
+  "loc": 9,
+  "complexity": 1
+ },
+ "rayfin-semantic-app/packages/frontend/src/test/stage3-decorator-fixture.ts": {
+  "loc": 15,
+  "complexity": 1
+ },
+ "rayfin-semantic-app/packages/frontend/src/test/stage3-decorator.spec.ts": {
+  "loc": 14,
+  "complexity": 1
+ },
+ "rayfin-semantic-app/packages/frontend/src/vite-env.d.ts": {
+  "loc": 19,
+  "complexity": 1
+ },
+ "rayfin-semantic-app/packages/frontend/src/Welcome.activity.ts": {
+  "loc": 215,
+  "complexity": 15
+ },
+ "rayfin-semantic-app/packages/frontend/src/Welcome.spec.tsx": {
+  "loc": 228,
+  "complexity": 6
+ },
+ "rayfin-semantic-app/packages/frontend/src/Welcome.tsx": {
+  "loc": 580,
+  "complexity": 89
+ },
+ "rayfin-semantic-app/packages/frontend/vite.config.ts": {
+  "loc": 124,
+  "complexity": 7
+ },
+ "rayfin-semantic-app/packages/frontend/vitest.config.ts": {
+  "loc": 45,
+  "complexity": 1
+ },
+ "rayfin-semantic-app/packages/shared/src/index.ts": {
+  "loc": 8,
+  "complexity": 1
+ },
+ "rayfin-semantic-app/rayfin/connectors/samplemodel-pqlassert/schema.ts": {
+  "loc": 17,
+  "complexity": 1
+ },
+ "rayfin-semantic-app/scripts/agent-context.test.mjs": {
+  "loc": 496,
+  "complexity": 11
+ },
+ "rayfin-semantic-app/scripts/functions-contract.test.mjs": {
+  "loc": 237,
+  "complexity": 3
+ },
+ "rayfin-semantic-app/scripts/generated-app-contract.test.mjs": {
+  "loc": 380,
+  "complexity": 5
+ },
+ "rayfin-semantic-app/scripts/guidance-flow.test.mjs": {
+  "loc": 465,
+  "complexity": 4
+ },
+ "rayfin-semantic-app/scripts/kit-typecheck.test.mjs": {
+  "loc": 741,
+  "complexity": 12
+ },
+ "rayfin-semantic-app/scripts/pack-combinations.test.mjs": {
+  "loc": 227,
+  "complexity": 6
+ },
+ "rayfin-semantic-app/scripts/pack-coverage.test.mjs": {
+  "loc": 121,
+  "complexity": 7
+ },
+ "rayfin-semantic-app/scripts/rayfin-dependency-range.mjs": {
+  "loc": 28,
+  "complexity": 6
+ },
+ "rayfin-semantic-app/scripts/run-template-tests.mjs": {
+  "loc": 66,
+  "complexity": 12
+ },
+ "rayfin-semantic-app/scripts/scaffold.integration.test.mjs": {
+  "loc": 2984,
+  "complexity": 7
+ },
+ "rayfin-semantic-app/scripts/scaffold.mjs": {
+  "loc": 1481,
+  "complexity": 137
+ },
+ "rayfin-semantic-app/scripts/scaffold.test.mjs": {
+  "loc": 679,
+  "complexity": 3
+ },
+ "rayfin-semantic-app/scripts/validate-functions.test.mjs": {
+  "loc": 580,
+  "complexity": 6
+ },
+ "rayfin-static-app/eslint.config.js": {
+  "loc": 24,
+  "complexity": 1
+ },
+ "rayfin-static-app/rayfin/data/schema.ts": {
+  "loc": 4,
+  "complexity": 1
+ },
+ "rayfin-static-app/src/main.ts": {
+  "loc": 68,
+  "complexity": 5
+ },
+ "rayfin-static-app/src/services/bootstrap.ts": {
+  "loc": 69,
+  "complexity": 13
+ },
+ "rayfin-static-app/src/services/IAuthService.ts": {
+  "loc": 57,
+  "complexity": 3
+ },
+ "rayfin-static-app/src/services/MockAuthService.ts": {
+  "loc": 64,
+  "complexity": 10
+ },
+ "rayfin-static-app/src/services/RayfinAuthService.ts": {
+  "loc": 60,
+  "complexity": 5
+ },
+ "rayfin-static-app/src/services/rayfinClient.ts": {
+  "loc": 58,
+  "complexity": 5
+ },
+ "rayfin-static-app/src/vite-env.d.ts": {
+  "loc": 2,
+  "complexity": 1
+ },
+ "rayfin-static-app/src/__tests__/IAuthService.test.ts": {
+  "loc": 23,
+  "complexity": 1
+ },
+ "rayfin-static-app/vite.config.ts": {
+  "loc": 16,
+  "complexity": 1
+ },
+ "rayfin-static-app/vitest.config.ts": {
+  "loc": 10,
+  "complexity": 1
+ },
+ "rayfin-todo-2x-app/eslint.config.js": {
+  "loc": 63,
+  "complexity": 1
+ },
+ "rayfin-todo-2x-app/rayfin/data/schema.ts": {
+  "loc": 8,
+  "complexity": 1
+ },
+ "rayfin-todo-2x-app/rayfin/data/Todo.ts": {
+  "loc": 21,
+  "complexity": 1
+ },
+ "rayfin-todo-2x-app/src/App.tsx": {
+  "loc": 103,
+  "complexity": 14
+ },
+ "rayfin-todo-2x-app/src/components/AuthPage.tsx": {
+  "loc": 80,
+  "complexity": 16
+ },
+ "rayfin-todo-2x-app/src/hooks/AuthContext.tsx": {
+  "loc": 105,
+  "complexity": 6
+ },
+ "rayfin-todo-2x-app/src/main.tsx": {
+  "loc": 16,
+  "complexity": 1
+ },
+ "rayfin-todo-2x-app/src/pages/HomePage.tsx": {
+  "loc": 208,
+  "complexity": 27
+ },
+ "rayfin-todo-2x-app/src/services/bootstrap.ts": {
+  "loc": 72,
+  "complexity": 13
+ },
+ "rayfin-todo-2x-app/src/services/IAuthService.ts": {
+  "loc": 57,
+  "complexity": 3
+ },
+ "rayfin-todo-2x-app/src/services/MockAuthService.ts": {
+  "loc": 63,
+  "complexity": 10
+ },
+ "rayfin-todo-2x-app/src/services/RayfinAuthService.ts": {
+  "loc": 58,
+  "complexity": 5
+ },
+ "rayfin-todo-2x-app/src/services/rayfinClient.ts": {
+  "loc": 79,
+  "complexity": 4
+ },
+ "rayfin-todo-2x-app/src/services/todos.ts": {
+  "loc": 83,
+  "complexity": 7
+ },
+ "rayfin-todo-2x-app/src/vite-env.d.ts": {
+  "loc": 2,
+  "complexity": 1
+ },
+ "rayfin-todo-2x-app/src/__tests__/AuthProvider.test.tsx": {
+  "loc": 34,
+  "complexity": 3
+ },
+ "rayfin-todo-2x-app/src/__tests__/setup.ts": {
+  "loc": 30,
+  "complexity": 2
+ },
+ "rayfin-todo-2x-app/src/__tests__/todos.test.ts": {
+  "loc": 117,
+  "complexity": 2
+ },
+ "rayfin-todo-2x-app/vite.config.ts": {
+  "loc": 66,
+  "complexity": 9
+ },
+ "rayfin-todo-2x-app/vitest.config.ts": {
+  "loc": 29,
+  "complexity": 3
+ },
+ "rayfin-todo-app/eslint.config.js": {
+  "loc": 63,
+  "complexity": 1
+ },
+ "rayfin-todo-app/rayfin/data/schema.ts": {
+  "loc": 8,
+  "complexity": 1
+ },
+ "rayfin-todo-app/rayfin/data/Todo.ts": {
+  "loc": 21,
+  "complexity": 1
+ },
+ "rayfin-todo-app/src/App.tsx": {
+  "loc": 103,
+  "complexity": 14
+ },
+ "rayfin-todo-app/src/components/AuthPage.tsx": {
+  "loc": 79,
+  "complexity": 16
+ },
+ "rayfin-todo-app/src/hooks/AuthContext.tsx": {
+  "loc": 102,
+  "complexity": 6
+ },
+ "rayfin-todo-app/src/main.tsx": {
+  "loc": 16,
+  "complexity": 1
+ },
+ "rayfin-todo-app/src/pages/HomePage.tsx": {
+  "loc": 208,
+  "complexity": 27
+ },
+ "rayfin-todo-app/src/services/bootstrap.ts": {
+  "loc": 70,
+  "complexity": 13
+ },
+ "rayfin-todo-app/src/services/IAuthService.ts": {
+  "loc": 57,
+  "complexity": 3
+ },
+ "rayfin-todo-app/src/services/MockAuthService.ts": {
+  "loc": 64,
+  "complexity": 10
+ },
+ "rayfin-todo-app/src/services/RayfinAuthService.ts": {
+  "loc": 60,
+  "complexity": 5
+ },
+ "rayfin-todo-app/src/services/rayfinClient.ts": {
+  "loc": 60,
+  "complexity": 4
+ },
+ "rayfin-todo-app/src/services/todos.ts": {
+  "loc": 85,
+  "complexity": 7
+ },
+ "rayfin-todo-app/src/vite-env.d.ts": {
+  "loc": 2,
+  "complexity": 1
+ },
+ "rayfin-todo-app/src/__tests__/AuthProvider.test.tsx": {
+  "loc": 34,
+  "complexity": 3
+ },
+ "rayfin-todo-app/src/__tests__/setup.ts": {
+  "loc": 30,
+  "complexity": 2
+ },
+ "rayfin-todo-app/src/__tests__/todos.test.ts": {
+  "loc": 36,
+  "complexity": 2
+ },
+ "rayfin-todo-app/vite.config.ts": {
+  "loc": 52,
+  "complexity": 9
+ },
+ "rayfin-todo-app/vitest.config.ts": {
+  "loc": 20,
+  "complexity": 1
+ }
+}

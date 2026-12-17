@@ -43,6 +43,18 @@ def analyzer_reporter() -> AnalyzerReporter:
     return _reporter
 
 
+@pytest.fixture(autouse=True)
+def _fabric_app_rules_without_node(request, monkeypatch):
+    """fabric-app rule tests never start Node: BUD-03 scores no functions unless a test passes its own ``measure``.
+
+    The helper's own tests (test_fabric_app_helper.py) and the CLI runs over the fixtures use the real one.
+    """
+    if request.node.get_closest_marker("fabric_app"):
+        from fab_test.scripts import _fabric_app_lint
+
+        monkeypatch.setattr(_fabric_app_lint, "_measure_with_helper", lambda _files: {})
+
+
 # --------------------------------------------------------------------------- #
 # Marker auto-tagging (existing behaviour preserved)
 # --------------------------------------------------------------------------- #

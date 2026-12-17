@@ -12,6 +12,8 @@ import re
 from pathlib import Path
 
 ITEM_SUFFIX = ".AppBackend"
+# Folders no rule reads: dependencies, build output, caches and Rayfin's agent kits (decision 2).
+SKIPPED_DIRS = frozenset({"node_modules", "dist", "build", ".agents", ".git", ".output", "coverage", ".temp", ".vite"})
 # The package itself, not a package nested in its own node_modules.
 _RAYFIN_PACKAGE = re.compile(r"(?:^|/)node_modules/@microsoft/rayfin-[^/]+$")
 _VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")

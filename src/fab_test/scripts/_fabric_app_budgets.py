@@ -1,0 +1,115 @@
+"""BUD-01 to BUD-03: AIDD's module budgets over the app's own source (decision 6).
+
+Lines are counted as ``aidd churn`` counts them (``text.split("\\n").length``),
+so CRLF and LF agree and a trailing newline counts, and need no Node.
+Complexity is the pinned helper's per-function score, which equals
+``aidd churn``'s per-file maximum (tests/fixtures/fabric_app_churn_golden.json).
+Tests, ``.d.ts``, ``*.gen.*`` and ``@generated`` files are never measured.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, NamedTuple
+
+from ._fabric_app_config_rules import Hit
+from ._fabric_app_helper import HelperUnavailableError
+from ._fabric_app_project import SKIPPED_DIRS
+
+Measure = Callable[[list[Path]], dict[Path, dict[str, Any]]]
+
+SOURCE_SUFFIXES = frozenset({".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"})  # aidd's jsTsExtensions
+_SKIPPED_NAME = re.compile(r"\.(?:test|spec)\.[^.]+$|\.d\.[cm]?ts$|\.gen\.[^.]+$")
+_GENERATED = re.compile(r"@generated\b")
+_BANNER_LINES = 5
+_JSX = (".tsx", ".jsx")
+_SKIPPED = SKIPPED_DIRS | {"__tests__"}
+_REACT_NOTE = ("; a React component is one function to the complexity counter, so each JSX conditional counts: "
+               "move branches into smaller components or helpers")
+
+
+class Budgets(NamedTuple):
+    hits: list[Hit]
+    skipped: dict[str, str]
+    notices: list[str]  # files the helper couldn't parse: fab-test's gap, not the app's
+    unapplied: str  # why BUD-03 couldn't run here, or ""
+
+
+def count_lines(text: str) -> int:
+    return text.count("\n") + 1
+
+
+def _generated(text: str) -> bool:
+    return any(_GENERATED.search(line) for line in text.splitlines()[:_BANNER_LINES])
+
+
+def budget_files(root: Path) -> dict[Path, str]:
+    """The app's own JS and TS files and their text, never tests, declarations or generated code."""
+    found = {}
+    for folder, dirs, names in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in _SKIPPED and not d.startswith(".fab-test"))
+        for name in sorted(names):
+            path = Path(folder) / name
+            if path.suffix not in SOURCE_SUFFIXES or _SKIPPED_NAME.search(name):
+                continue
+            try:
+                text = path.read_bytes().decode("utf-8", errors="replace")  # no newline translation, as aidd
+            except OSError:
+                continue
+            if not _generated(text):
+                found[path] = text
+    return found
+
+
+def _sizes(root: Path, files: dict[Path, str], soft: int, hard: int) -> list[Hit]:
+    hits = []
+    for path, text in files.items():
+        lines = count_lines(text)
+        name = path.relative_to(root).as_posix()
+        if lines > hard:
+            hits.append(Hit("BUD-02", 1, f"{lines} lines, over the hard budget of {hard}; split it into smaller "
+                                         "modules", name))
+        elif lines > soft:
+            hits.append(Hit("BUD-01", 1, f"{lines} lines, over the budget of {soft}; split it before it reaches "
+                                         f"{hard}", name))
+    return hits
+
+
+def _complexity(root: Path, measured: dict[Path, dict[str, Any]], limit: int) -> tuple[list[Hit], list[str]]:
+    hits, notices, noted = [], [], False
+    for path, result in sorted(measured.items()):
+        name = path.relative_to(root).as_posix()
+        if "error" in result:
+            notices.append(f"{name} couldn't be parsed for BUD-03 ({result['error']}), so its functions weren't scored")
+            continue
+        for function in result.get("functions", []):
+            if function["complexity"] <= limit:
+                continue
+            note = _REACT_NOTE if path.suffix in _JSX and not noted else ""
+            noted = noted or bool(note)
+            hits.append(Hit("BUD-03", function["line"], f"a function with complexity {function['complexity']}, over "
+                                                        f"the budget of {limit}; split it into smaller functions{note}",
+                            name))
+    return hits, notices
+
+
+def _setting(settings: dict[str, dict[str, Any]], rule: str, key: str, default: int) -> int:
+    return int(settings.get(rule, {}).get(key, default))
+
+
+def budget_hits(root: Path, settings: dict[str, dict[str, Any]], measure: Measure | None) -> Budgets:
+    """BUD-01 and 02 from line counts; BUD-03 from ``measure``, or not at all when it's ``None`` (disabled)."""
+    files = budget_files(root)
+    hits = _sizes(root, files, _setting(settings, "BUD-01", "lines", 400), _setting(settings, "BUD-02", "lines", 800))
+    if measure is None or not files:
+        return Budgets(hits, {}, [], "")
+    try:
+        measured = measure(list(files))
+    except HelperUnavailableError as exc:
+        reason = str(exc)
+        return Budgets(hits, {"BUD-03": reason}, [], reason)
+    complexity, notices = _complexity(root, measured, _setting(settings, "BUD-03", "complexity", 9))
+    return Budgets([*hits, *complexity], {}, notices, "")

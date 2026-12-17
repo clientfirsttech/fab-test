@@ -33,4 +33,4 @@ when its rule lands, and update this file in the same commit if one differs.
 | VER-02 (warning) | `@microsoft/rayfin-*` on mixed caret ranges (`^1.34.0`, `^1.32.0`) |
 | VER-04 (warning) | no `engines.node` |
 | TS-01 (warning) | `tsconfig.json` sets `strictNullChecks` but never `strict: true`; `rayfin/tsconfig.json` inherits it |
-| BUD-03 (warning) ×2 | Cx 13 `src/services/bootstrap.ts`, 10 `src/services/MockAuthService.ts` |
+| BUD-03 (warning) ×2 | one per function over Cx 9; app code: 2 in 2 files (highest: Cx 13 at `src/services/bootstrap.ts:22`) |

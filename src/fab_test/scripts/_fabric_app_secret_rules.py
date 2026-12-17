@@ -14,11 +14,11 @@ from itertools import pairwise
 from pathlib import Path
 
 from ._fabric_app_config_rules import Hit
+from ._fabric_app_project import SKIPPED_DIRS
 
 # Rayfin's own secret files, and Vite's and Azure Functions' local ones.
 _SECRET_FILES = ("rayfin/.env", "rayfin/.env.secrets", "rayfin/.deployments.json", ":(glob)**/.env.local",
                  ":(glob)**/.env.*.local", ":(glob)**/local.settings.json")
-_SKIPPED_DIRS = {"node_modules", "dist", "build", ".agents", ".git", ".output", "coverage", ".temp", ".vite"}
 _SOURCE_SUFFIXES = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".vue", ".svelte", ".html"}
 _MAX_BYTES = 2_000_000  # a larger file is built or vendored code, not the app's own
 _VITE_NAME = re.compile(r"(?<![A-Za-z0-9_])VITE_[A-Z0-9_]+")
@@ -42,7 +42,7 @@ def _tracked(root: Path) -> tuple[list[str] | None, str]:
     if run.returncode != 0:
         return None, "the project isn't in a git repository"
     # Rayfin's .agents kits ship template settings files; they hold no secrets and aren't the app.
-    return [path for path in run.stdout.split("\0") if path and not _SKIPPED_DIRS & set(path.split("/")[:-1])], ""
+    return [path for path in run.stdout.split("\0") if path and not SKIPPED_DIRS & set(path.split("/")[:-1])], ""
 
 
 def _committed(root: Path) -> tuple[list[Hit], dict[str, str]]:
@@ -66,7 +66,7 @@ def is_secret_name(name: str) -> bool:
 def _files(root: Path) -> list[Path]:
     found = []
     for folder, dirs, names in os.walk(root):
-        dirs[:] = sorted(d for d in dirs if d not in _SKIPPED_DIRS)
+        dirs[:] = sorted(d for d in dirs if d not in SKIPPED_DIRS)
         for name in sorted(names):
             path = Path(folder) / name
             if (name.startswith(".env") or path.suffix in _SOURCE_SUFFIXES) and path.stat().st_size <= _MAX_BYTES:
