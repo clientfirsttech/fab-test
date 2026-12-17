@@ -194,3 +194,45 @@ def test_given_a_missing_rules_file_should_fail(tmp_path):
 
     assert run.returncode == 1
     assert [f["rule"] for f in _envelope(tmp_path, "app")["findings"]] == ["RULES"]
+
+
+def _repository(folder):
+    """``folder`` as a git repository whose ``main`` holds a project at ``app/``, then a source change."""
+    git = ["git", "-c", "user.name=fab-test", "-c", "user.email=fab-test@example.com", "-c", "commit.gpgsign=false"]
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    subprocess.run([*git, "init", "-q", "-b", "main"], cwd=folder, env=env, check=True, timeout=60)
+    app = _project(folder / "app")
+    subprocess.run([*git, "add", "-A"], cwd=folder, env=env, check=True, timeout=60)
+    subprocess.run([*git, "commit", "-q", "-m", "base"], cwd=folder, env=env, check=True, timeout=60)
+    (app / "rayfin" / "rayfin.yml").write_text(CONFIG + "  functions: {enabled: true}\n", encoding="utf-8")
+    return app
+
+
+def test_given_base_ref_and_a_change_without_a_new_version_should_fail_with_ver_03(tmp_path):
+    _repository(tmp_path)
+
+    run = _fab_test(tmp_path, "fabric-app", "app", "--base-ref", "main")
+
+    assert run.returncode == 1, run.stdout + run.stderr
+    hits = [f for f in _envelope(tmp_path, "app")["findings"] if f["rule"] == "VER-03"]
+    assert [(f["object"], f["severity"]) for f in hits] == [("package.json:1", "error")]
+
+
+def test_given_a_base_ref_git_does_not_know_should_refuse_before_any_check(tmp_path):
+    _repository(tmp_path)
+
+    run = _fab_test(tmp_path, "fabric-app", "app", "--base-ref", "no-such-branch")
+
+    assert run.returncode == 2, run.stdout + run.stderr
+    assert "--base-ref: git doesn't know 'no-such-branch' here" in run.stderr
+    assert not (tmp_path / "fab-test-results" / "fabric_app").exists()
+
+
+@pytest.mark.parametrize("argv", [["bpa", "--base-ref", "main"], ["all", "--base-ref=main"],
+                                  ["local", "--base-ref", "main"]], ids=["bpa", "all", "local"])
+def test_given_base_ref_on_another_command_should_refuse_naming_fabric_app(tmp_path, argv):
+    run = _fab_test(tmp_path, *argv)
+
+    assert run.returncode == 2, run.stdout + run.stderr
+    assert "--base-ref belongs to fab-test fabric-app" in run.stderr
+    assert "unrecognized arguments" not in run.stderr

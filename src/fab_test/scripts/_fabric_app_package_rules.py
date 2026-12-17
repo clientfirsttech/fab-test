@@ -19,7 +19,7 @@ CLI = "@microsoft/rayfin-cli"
 _RAYFIN = "@microsoft/rayfin-"
 _SECTIONS = ("dependencies", "devDependencies", "optionalDependencies")
 # semver.org's own pattern for a version.
-_SEMVER = re.compile(
+SEMVER = re.compile(
     r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
     r"(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?"
     r"(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?"
@@ -102,7 +102,7 @@ def rayfin_specs(packages: Packages) -> list[tuple[PackageFile, str, Any]]:
 
 def _version(root: PackageFile) -> list[Hit]:
     version = root.data.get("version")
-    if isinstance(version, str) and _SEMVER.fullmatch(version):
+    if isinstance(version, str) and SEMVER.fullmatch(version):
         return []
     state = "has no version" if version is None else f"has version {quoted(version)}, which isn't semver"
     return [Hit("VER-01", root.line("version"), f"package.json {state}; use MAJOR.MINOR.PATCH, such as 1.0.0",

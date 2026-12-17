@@ -133,7 +133,7 @@ Proof gate before any wrapper: scaffold fixtures with `npm create @microsoft/ray
 
 Register `fabric-app` through every touch point in the analyzer-contract checklist and discover Rayfin projects.
 
-**Progress (2026-12-16)**: registered behind the feature flag; found the same way by the run, `list`, `local` and `--dry-run`. `fabric-app` takes a path or a name; `local/NAME` is refused, since an app is never open in Power BI Desktop. Still open: `--check`, `--base-ref` and their settings; the `APP.unapplied` finding under `all --workspace`; the no-network and Linux proofs; `--artifact my.app` (the shared target parser reads the part after a dot as a Fabric type; `fabric-app ./my.app` works).
+**Progress (2026-12-16)**: registered behind the feature flag; found the same way by the run, `list`, `local` and `--dry-run`. `fabric-app` takes a path or a name; `local/NAME` is refused, since an app is never open in Power BI Desktop. Still open: `--check` and its settings (`--base-ref` built 2026-12-17, with VER-03); the `APP.unapplied` finding under `all --workspace`; the no-network and Linux proofs; `--artifact my.app` (the shared target parser reads the part after a dot as a Fabric type; `fabric-app ./my.app` works).
 
 **Requirements**:
 - Given `ANALYZER_REGISTRY`, should register `fabric-app` so `tests/test_target.py` and `tests/test_target_scopes.py` pass, with discovery in the shared search (decision 13), not a search of its own
@@ -276,7 +276,9 @@ AUTH-01 to AUTH-06 over TypeScript and JavaScript source, parsed by the pinned N
 
 VER-01 to VER-05 and TS-01 to TS-02.
 
-**Progress (2026-12-17)**: VER-01, 02, 04 and 05, and TS-01 and 02, built, with verdicts matching every fixture. VER-03 waits for `--base-ref`. TS-01 fires on three of Rayfin's own templates (`todoapp` 1.x and 2.1.0, `static-blankapp`), which set `strictNullChecks` but never `strict: true`; each fixture's `FIXTURE.md` now lists it. TS-01 is a warning (user, 2026-12-17), so a new app made from these templates does not fail.
+**Progress (2026-12-17)**: VER-01, 02, 04 and 05, and TS-01 and 02, built, with verdicts matching every fixture. TS-01 fires on three of Rayfin's own templates (`todoapp` 1.x and 2.1.0, `static-blankapp`), which set `strictNullChecks` but never `strict: true`; each fixture's `FIXTURE.md` now lists it. TS-01 is a warning (user, 2026-12-17), so a new app made from these templates does not fail.
+
+**Progress (2026-12-17, VER-03)**: `fabric-app --base-ref REF` built with VER-03. Git runs only with the flag, and never fetches. "Source" is every project file git sees as changed against REF (committed, staged, unstaged or untracked) except Markdown, tests (`*.test.*`, `*.spec.*`, `__tests__/`) and folders fab-test never scans; the lockfile counts, since a dependency change ships. VER-03 fires when source changed and the version is the same by semver precedence (build metadata ignored), and whenever the version went down. It passes when REF's `package.json` has no readable version, and skips when the project has no `package.json` at REF (new project) or its version isn't semver (VER-01's). An unknown REF exits 2 before any check, with the `git fetch` hint for shallow CI checkouts; a project outside any repository, or one whose repository lacks REF, gets `APP.unapplied` (`git`). `bpa`, `all` and `local` refuse `--base-ref` with exit 2 naming `fab-test fabric-app` (only while the flag is on; otherwise argparse's message stands). No `FAB_TEST_FABRIC_APP_BASE_REF` or `fab-test.yml` key: a base ref is per run, not a project setting.
 
 **Requirements**:
 - Given `version: "1.2"` or no `version`, should fire VER-01; given `"1.2.0"`, should pass

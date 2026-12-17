@@ -29,3 +29,6 @@ def add_fabric_app_parser(subs: argparse._SubParsersAction, add_common_flags: Ca
     # dest isn't rules_path: `fab-test all` already uses that for pbir's rules file.
     app.add_argument("--rules-path", default=_DEFAULT_FABRIC_APP_RULES, dest="fabric_app_rules_path",
                      metavar="PATH", help=f"Fabric App rules JSON [default: {_DEFAULT_FABRIC_APP_RULES}]")
+    app.add_argument("--base-ref", default=None, metavar="REF",
+                     help="Git ref to compare with: VER-03 fails when source changed since REF and package.json's "
+                          "version didn't go up (such as origin/main; CI must fetch it). Skipped without it")

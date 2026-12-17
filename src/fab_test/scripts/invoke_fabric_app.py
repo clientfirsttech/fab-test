@@ -47,7 +47,7 @@ def log(message: str) -> None:
     print(message, file=sys.stderr if os.environ.get("ANALYZER_OUTPUT_MODE", "").lower() == "json" else sys.stdout)
 
 
-def _run_checks(artifact: Path, rules_path: Path) -> tuple[list[dict], list[dict]]:
+def _run_checks(artifact: Path, rules_path: Path, base_ref: str | None) -> tuple[list[dict], list[dict]]:
     """``(findings, test_results)``; a folder or rules file that can't be used is a finding."""
     if not is_fabric_app(artifact):
         return [{"rule": "PARSE", "severity": "error", "object": artifact.name, "check": "rules",
@@ -58,7 +58,7 @@ def _run_checks(artifact: Path, rules_path: Path) -> tuple[list[dict], list[dict
     except (OSError, ValueError) as exc:
         return [{"rule": "RULES", "severity": "error", "object": rules_path.name, "check": "rules",
                  "message": f"could not load rules file {rules_path}: {exc}"}], []
-    return analyze(artifact, catalog)
+    return analyze(artifact, catalog, base_ref=base_ref)
 
 
 def _outcome(findings: list[dict], test_results: list[dict]) -> tuple[str, str]:
@@ -101,7 +101,7 @@ def run_fabric_app(args: argparse.Namespace) -> int:
         log(f"📊 Envelope: {output_path}\n📄 Native JSON: {native_out}\n")
 
     with Timer() as timer:
-        findings, test_results = _run_checks(artifact, rules_path)
+        findings, test_results = _run_checks(artifact, rules_path, getattr(args, "base_ref", None))
     status, message = _outcome(findings, test_results)
     native_out.write_text(json.dumps(findings, indent=2), encoding="utf-8")
     _write(WrapperResult(output_path, status, findings, artifact, message=message, native_out=native_out,
@@ -142,6 +142,7 @@ def main() -> None:
     parser.add_argument("--artifact-path", required=True, help="A Rayfin project folder or a .AppBackend folder")
     parser.add_argument("--rules-path", default="", help="Rules JSON (default: packaged fabric-app-rules.json)")
     parser.add_argument("--output-path", default="", help="Path to write the envelope JSON")
+    parser.add_argument("--base-ref", default=None, help="Git ref whose package.json version VER-03 compares with")
     parser.add_argument("--verbose", "--v", action="store_true", default=False, help="Enable verbose output")
     args = parser.parse_args()
     if args.verbose:

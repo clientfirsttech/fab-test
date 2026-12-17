@@ -46,6 +46,7 @@ from ._fab_test_context import (
     REPO_ROOT,
     RESULTS_ROOT,  # noqa: F401 -- re-exported: tests import this directly from `fab_test`
 )
+from ._fabric_app_base_ref import prepare_base_ref, refused_flag
 from ._mode import ModeError, resolve_mode
 from ._report_html import open_report_conflict
 from ._rule_overlay import RuleOverlayError, validate_rule_overlays
@@ -330,6 +331,7 @@ _PREPARE_STEPS: tuple[Callable[[argparse.Namespace], int | None], ...] = (
     _prepare_target,
     _prepare_paths,
     prepare_contracts,
+    prepare_base_ref,
 )
 
 
@@ -435,7 +437,7 @@ def main() -> int:
     if authoring_code is not None:
         return authoring_code
     if unknown:
-        parser.error(f"unrecognized arguments: {' '.join(unknown)}")
+        parser.error(refused_flag(unknown) or f"unrecognized arguments: {' '.join(unknown)}")
     if args.analyzer == "help":
         # Answered before the config is read: help is what you reach for
         # when something is already wrong, including the config itself.

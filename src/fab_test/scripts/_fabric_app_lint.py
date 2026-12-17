@@ -14,6 +14,7 @@ from typing import Any, NamedTuple
 from . import _fabric_app_helper, _fabric_app_secret_scan
 from ._ci import under_ci
 from ._fabric_app_auth import AUTH_RULES, Auth, auth_hits
+from ._fabric_app_base_ref import Ver03, ver03_hits
 from ._fabric_app_budgets import Measure, budget_hits
 from ._fabric_app_config_rules import Hit, config_hits, quoted
 from ._fabric_app_connector_source import SOURCE_CON_RULES, ConnectorSource, connector_source_hits
@@ -138,7 +139,7 @@ def _connector_source(folder: Path, enabled: dict[str, Any], measure: Measure) -
     return connector_source_hits(folder, config, connectors, load_connector_table(), measure)
 
 
-def _source(folder: Path, enabled: dict[str, Any], measure: Measure, scan: Scan) -> _Checked:
+def _source(folder: Path, enabled: dict[str, Any], measure: Measure, scan: Scan, base_ref: str | None) -> _Checked:
     """The rules over package.json, the lockfile, tsconfig and source, which a deployed item doesn't hold."""
     if not is_source_project(folder):
         return _Checked([], [], {rule: "a deployed app holds no package.json, lockfile or tsconfig"
@@ -146,12 +147,14 @@ def _source(folder: Path, enabled: dict[str, Any], measure: Measure, scan: Scan)
                                  if not rule.startswith(_CONFIG_FAMILIES) or rule in SOURCE_CON_RULES})
     packages = read_packages(folder)
     package, skipped = package_hits(folder, packages)
+    bumped = ver03_hits(folder, packages.root, base_ref) if "VER-03" in enabled else Ver03([], {}, "")
+    notices = [_tool_unapplied(["VER-03"], "git", bumped.unapplied, "rules")] if bumped.unapplied else []
     uses_core = any(name == "@microsoft/rayfin-core" for _file, name, _spec in rayfin_specs(packages))
     compiler, compiler_skipped = tsconfig_hits(folder, uses_rayfin_core=uses_core)
     settings = {rule: spec.get("settings", {}) for rule, spec in enabled.items()}
     supply = supply_chain_hits(folder, packages, settings)
-    notices = [{"rule": UNSUPPORTED, "severity": "info", "object": "package.json", "message": notice}
-               for notice in supply.notices]
+    notices += [{"rule": UNSUPPORTED, "severity": "info", "object": "package.json", "message": notice}
+                for notice in supply.notices]
     secrets, secrets_skipped = secret_hits(folder)
     measure = _once(measure)
     budgets = budget_hits(folder, settings, measure if "BUD-03" in enabled else None)
@@ -166,10 +169,11 @@ def _source(folder: Path, enabled: dict[str, Any], measure: Measure, scan: Scan)
         reason = budgets.unapplied or auth.unapplied or connectors.unapplied
         notices.append(_tool_unapplied(stopped, "Node helper", reason, "rules"))
     leaks, leaks_skipped = _gitleaks_findings(folder, enabled, scan)
-    return _Checked([*package, *compiler, *supply.hits, *secrets, *budgets.hits, *auth.hits, *connectors.hits],
+    return _Checked([*package, *bumped.hits, *compiler, *supply.hits, *secrets, *budgets.hits, *auth.hits,
+                     *connectors.hits],
                     [*notices, *leaks],
-                    {**skipped, **compiler_skipped, **supply.skipped, **secrets_skipped, **budgets.skipped,
-                     **auth.skipped, **connectors.skipped, **leaks_skipped})
+                    {**skipped, **bumped.skipped, **compiler_skipped, **supply.skipped, **secrets_skipped,
+                     **budgets.skipped, **auth.skipped, **connectors.skipped, **leaks_skipped})
 
 
 def _links(rule: dict[str, Any]) -> dict[str, Any]:
@@ -177,9 +181,11 @@ def _links(rule: dict[str, Any]) -> dict[str, Any]:
 
 
 def analyze(folder: Path, catalog: list[dict[str, Any]], measure: Measure | None = None,
-            scan: Scan | None = None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+            scan: Scan | None = None, base_ref: str | None = None
+            ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """``(findings, test_results)`` for the app in ``folder``. ``measure`` scores functions for BUD-03 and ``scan``
-    finds secrets for SEC-03; by default, fab-test's Node helper and its pinned gitleaks."""
+    finds secrets for SEC-03; by default, fab-test's Node helper and its pinned gitleaks. VER-03 compares the
+    version with ``base_ref``'s, and is skipped without one."""
     active = [rule for rule in catalog if is_active(rule)]
     enabled = {rule["id"]: rule for rule in active if not rule.get("disabled")}
     path = config_file(folder)
@@ -190,7 +196,7 @@ def analyze(folder: Path, catalog: list[dict[str, Any]], measure: Measure | None
         failure = {"rule": PARSE, "severity": "error", "object": path.name, "message": f"{path.name} {exc}"}
         reason = f"{path.name} could not be read"
         config = _Checked([], [failure], {rule: reason for rule in enabled if rule.startswith(_CONFIG_FAMILIES)})
-    source = _source(folder, enabled, measure or _measure_with_helper, scan or _scan_with_gitleaks)
+    source = _source(folder, enabled, measure or _measure_with_helper, scan or _scan_with_gitleaks, base_ref)
     findings = ([_unapplied(folder)] if deployed else []) + config.extra + source.extra
     findings += [
         {"rule": hit.rule, "severity": enabled[hit.rule]["severity"], "object": f"{hit.file or path.name}:{hit.line}",
