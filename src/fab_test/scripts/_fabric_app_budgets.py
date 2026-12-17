@@ -78,12 +78,17 @@ def _sizes(root: Path, files: dict[Path, str], soft: int, hard: int) -> list[Hit
     return hits
 
 
-def _complexity(root: Path, measured: dict[Path, dict[str, Any]], limit: int) -> tuple[list[Hit], list[str]]:
-    hits, notices, noted = [], [], False
+def parse_notices(root: Path, measured: dict[Path, dict[str, Any]]) -> list[str]:
+    """Files the helper couldn't parse: fab-test's gap, not the app's, so a notice and never a finding."""
+    return [f"{path.relative_to(root).as_posix()} couldn't be parsed ({result['error']}), so BUD-03 and the AUTH "
+            "rules skipped it" for path, result in sorted(measured.items()) if "error" in result]
+
+
+def _complexity(root: Path, measured: dict[Path, dict[str, Any]], limit: int) -> list[Hit]:
+    hits, noted = [], False
     for path, result in sorted(measured.items()):
         name = path.relative_to(root).as_posix()
         if "error" in result:
-            notices.append(f"{name} couldn't be parsed for BUD-03 ({result['error']}), so its functions weren't scored")
             continue
         for function in result.get("functions", []):
             if function["complexity"] <= limit:
@@ -93,7 +98,7 @@ def _complexity(root: Path, measured: dict[Path, dict[str, Any]], limit: int) ->
             hits.append(Hit("BUD-03", function["line"], f"a function with complexity {function['complexity']}, over "
                                                         f"the budget of {limit}; split it into smaller functions{note}",
                             name))
-    return hits, notices
+    return hits
 
 
 def _setting(settings: dict[str, dict[str, Any]], rule: str, key: str, default: int) -> int:
@@ -112,5 +117,5 @@ def budget_hits(root: Path, settings: dict[str, dict[str, Any]], measure: Measur
     except HelperUnavailableError as exc:
         reason = str(exc)
         return Budgets(hits, {"BUD-03": reason}, [], reason)
-    complexity, notices = _complexity(root, measured, _setting(settings, "BUD-03", "max_complexity", 9))
-    return Budgets([*hits, *complexity], {}, notices, "")
+    complexity = _complexity(root, measured, _setting(settings, "BUD-03", "max_complexity", 9))
+    return Budgets([*hits, *complexity], {}, parse_notices(root, measured), "")

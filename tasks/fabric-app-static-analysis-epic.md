@@ -245,7 +245,7 @@ CON-01 to CON-09 and CFG-09 over `connectors:` in `rayfin.yml`, and the generate
 AUTH-01 to AUTH-06 over TypeScript and JavaScript source, parsed by the pinned Node helper, since each depends on scope, imports or JSX that a regex can't see. Tests (`*.test.*`, `*.spec.*`) and `.d.ts` files are never read, and a name inside a comment or string is never a use.
 
 **Requirements**:
-- Given a static `import … from '@microsoft/rayfin-local-dev'`, or a dynamic one outside an `import.meta.env.DEV` branch, should fire AUTH-01 with file and line; given the template's `if (import.meta.env.DEV) { await import(…) }`, a static import in `auth.spec.ts`, or `@microsoft/rayfin-local-dev/vite` in `vite.config.ts`, should pass; given the `/vite` import in `src/main.tsx`, should fire. Stays an error (confirmed 2026-12-16, user) although Rayfin's 1.x `todoapp` template trips it
+- Given a static `import … from '@microsoft/rayfin-local-dev'`, or a dynamic one outside an `import.meta.env.DEV` branch, should fire AUTH-01 with file and line; given the template's `if (import.meta.env.DEV) { await import(…) }`, a static import in `auth.spec.ts`, or `@microsoft/rayfin-local-dev/vite` in `vite.config.ts`, should pass; given the `/vite` import in `src/main.tsx`, should fire.
 - Given an app importing Rayfin auth with no `<AuthGate` anywhere in its JSX, should fire AUTH-02; given the hook-based gate Microsoft's docs show (`if (!isAuthenticated) return <button onClick={signIn}>`), should decide from the fixture whether the rule can recognise it, and if not, name that pattern in the message and docs as a reason to `disable`
 - Given `ensureSignedInWithFabric()` at module top level or inside `useEffect`, should fire AUTH-03; inside an `onClick` handler, should pass
 - Given `onAuthStateChange`, `findByPk`, or `getToken`/`getSecret` in a functions package, should fire AUTH-04 naming the replacement API
@@ -253,6 +253,15 @@ AUTH-01 to AUTH-06 over TypeScript and JavaScript source, parsed by the pinned N
 - Given `fetch('/graphql', …)` or `fetch(\`${base}/graphql\`)`, should fire AUTH-06
 - Given a file with a `// @generated` banner that trips an AUTH rule, should skip it for every AUTH rule; given the same file without the banner, should fire (control)
 - Given no Node, should add one `APP.unapplied` naming the AUTH rules and CON-04/07/08, while the other rules still run
+
+**Progress (2026-12-17)**: AUTH-01 to AUTH-06 built, all warnings. The helper parses each file with its pinned TypeScript 4.9.5 (the one tsmetrics-core uses; it parses all 199 fixture files without error) and reports facts per file: imports of `@microsoft/rayfin-local-dev` and Rayfin auth, gate-like JSX, `ensureSignedInWithFabric()` calls and where they sit, superseded calls, `VITE_RAYFIN_*`/`VITE_FABRIC_*` reads and whether they're `resolveRayfinConfig()` arguments, and `fetch` calls on a literal `/graphql` URL. `_fabric_app_auth.py` decides which fire. BUD-03 and the AUTH rules share one helper run over the same files, and with no Node one `APP.unapplied` names every rule it stopped. Decided from the fixtures and Microsoft Learn:
+
+- AUTH-01: `vite.config.*` may import anything, since it runs only in Node; a type-only import is erased, so it passes; `DEV && import(…)` and `DEV ? import(…) : …` count as guarded. An early `if (!import.meta.env.DEV) return` isn't recognised.
+- AUTH-02: the to-do templates gate with their own `<AuthGuard>`, so any JSX element named `…Gate` or `…Guard` (or `RequireAuth`, `ProtectedRoute`, `PrivateRoute`) is a gate. The hook-based gate Learn shows (`if (!isAuthenticated) return <button …>`) isn't recognised: the message names it as a reason to disable the rule. An app with no `.tsx`/`.jsx` (`static-blankapp`) shows AUTH-02 as `skip`, not `pass`.
+- AUTH-03: fires at module top level or inside any function passed to `useEffect`/`useLayoutEffect`, however deeply nested; anywhere else (a method, a handler) passes. Learn: the pop-up "must be called from a synchronous user-gesture handler"; the message points to `initEmbeddedAuth()` for page load.
+- AUTH-04: replacements from Rayfin's skills and Learn: `client.auth.onSessionChange()`, `findById()`, `ctx.Tokens`, `ctx.Secrets`. `getToken`/`getSecret` count only when the nearest `package.json` depends on `@microsoft/fabric-user-data-functions`.
+- AUTH-05: one finding per file, at its first raw read, naming each variable; `static-blankapp` trips it too (its `FIXTURE.md` now says so).
+- AUTH-06: the URL must be a literal or template whose text has a `/graphql` path; a URL held in a variable isn't followed.
 
 ---
 

@@ -32,5 +32,6 @@ when its rule lands, and update this file in the same commit if one differs.
 | CFG-08 (warning) | deprecated top-level `publishable_key` (a `pk-` publishable key, safe for the client, so SEC rules must not fire on it) |
 | VER-02 (warning) | `@microsoft/rayfin-*` on mixed caret ranges (`^1.34.0`, `^1.32.0`) |
 | VER-04 (warning) | no `engines.node` |
+| AUTH-05 (warning) | `src/services/bootstrap.ts:23` reads `VITE_RAYFIN_*` and `VITE_FABRIC_*` directly instead of through `resolveRayfinConfig()`; the static template predates it |
 | TS-01 (warning) | `tsconfig.json` sets `strictNullChecks` but never `strict: true`; `rayfin/tsconfig.json` inherits it |
 | BUD-03 (warning) ×2 | one per function over Cx 9; app code: 2 in 2 files (highest: Cx 13 at `src/services/bootstrap.ts:22`) |

@@ -149,8 +149,9 @@ def test_given_test_and_generated_files_should_not_send_them_to_the_helper(proje
     assert measure.asked == ["a.ts"]
 
 
-def test_given_bud_03_disabled_should_never_start_the_helper(project):
-    catalog = [{**rule, "disabled": True} if rule["id"] == "BUD-03" else rule for rule in CATALOG]
+def test_given_bud_03_and_the_auth_rules_disabled_should_never_start_the_helper(project):
+    catalog = [{**rule, "disabled": True} if rule["id"] == "BUD-03" or rule["id"].startswith("AUTH-") else rule
+               for rule in CATALOG]
 
     def measure(_files):
         raise AssertionError("the helper ran for a disabled rule")
@@ -173,7 +174,8 @@ def test_given_a_file_the_helper_cannot_parse_should_note_it_and_still_pass(proj
 
     notes = [f for f in findings if f["object"] == "source"]
     assert [(f["rule"], f["severity"]) for f in notes] == [("APP.unsupported", "info")]
-    assert notes[0]["message"].startswith("src/a.ts couldn't be parsed for BUD-03 (Unexpected token)")
+    assert notes[0]["message"] == ("src/a.ts couldn't be parsed (Unexpected token), so BUD-03 and the AUTH rules "
+                                   "skipped it")
 
 
 # --------------------------------------------------------------------------- #
@@ -196,7 +198,8 @@ def test_given_no_node_should_say_so_and_still_check_file_sizes(project, monkeyp
 
     unapplied = [f for f in findings if f["rule"] == "APP.unapplied"]
     assert [(f["severity"], f["object"]) for f in unapplied] == [("warning", "Node helper")]
-    assert unapplied[0]["message"].startswith("BUD-03 wasn't checked: Node.js isn't installed")
+    assert unapplied[0]["message"].startswith(
+        "BUD-03, AUTH-01, AUTH-02, AUTH-03, AUTH-04, AUTH-05 and AUTH-06 weren't checked: Node.js isn't installed")
     assert {row["rule"]: row["status"] for row in rows if row["rule"] in RULES} == {
         "BUD-01": "warning", "BUD-02": "pass", "BUD-03": "skip"}
 

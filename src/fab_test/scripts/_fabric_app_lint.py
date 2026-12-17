@@ -13,10 +13,12 @@ from typing import Any, NamedTuple
 
 from . import _fabric_app_helper, _fabric_app_secret_scan
 from ._ci import under_ci
+from ._fabric_app_auth import AUTH_RULES, Auth, auth_hits
 from ._fabric_app_budgets import Measure, budget_hits
 from ._fabric_app_config_rules import Hit, config_hits, quoted
 from ._fabric_app_connectors import TYPE_DEPENDENT, connector_hits, is_connector_name, load_connector_table
 from ._fabric_app_gitleaks import GitleaksUnavailableError, ensure_gitleaks, gitleaks_config, platform_key
+from ._fabric_app_helper import HelperUnavailableError
 from ._fabric_app_package_rules import package_hits, rayfin_specs, read_packages
 from ._fabric_app_project import config_file, is_source_project
 from ._fabric_app_secret_rules import secret_hits
@@ -63,10 +65,13 @@ def _check(path: Path, deployed: bool) -> _Checked:
     return _Checked([*config_hits(config, deployed=deployed), *hits], extra, skipped)
 
 
-def _tool_unapplied(rule: str, tool: str, reason: str, check: str) -> dict[str, Any]:
-    """A tool can't run here (decision 12): a warning, and an error under CI."""
+def _tool_unapplied(rules: list[str], tool: str, reason: str, check: str) -> dict[str, Any]:
+    """A tool can't run here (decision 12): one finding naming every rule it stopped, a warning, and an error under
+    CI."""
+    named = rules[0] if len(rules) == 1 else f"{', '.join(rules[:-1])} and {rules[-1]}"
+    verb = "wasn't" if len(rules) == 1 else "weren't"
     return {"rule": UNAPPLIED, "severity": "error" if under_ci() else "warning", "object": tool,
-            "message": f"{rule} wasn't checked: {reason}", "check": check}
+            "message": f"{named} {verb} checked: {reason}", "check": check}
 
 
 def _tools_root() -> Path:
@@ -75,6 +80,25 @@ def _tools_root() -> Path:
 
 def _measure_with_helper(files: list[Path]) -> dict[Path, dict[str, Any]]:
     return _fabric_app_helper.measure(files, _tools_root())
+
+
+def _once(measure: Measure) -> Measure:
+    """``measure`` run at most once per file list, so BUD-03 and the AUTH rules share one Node run."""
+    seen: dict[tuple[Path, ...], dict[Path, dict[str, Any]] | HelperUnavailableError] = {}
+
+    def run(files: list[Path]) -> dict[Path, dict[str, Any]]:
+        key = tuple(files)
+        if key not in seen:
+            try:
+                seen[key] = measure(files)
+            except HelperUnavailableError as exc:
+                seen[key] = exc
+        answer = seen[key]
+        if isinstance(answer, HelperUnavailableError):
+            raise answer
+        return answer
+
+    return run
 
 
 def _scan_with_gitleaks(folder: Path) -> list[dict[str, Any]]:
@@ -89,7 +113,7 @@ def _gitleaks_findings(folder: Path, enabled: dict[str, Any], scan: Scan) -> tup
     try:
         leaks = scan(folder)
     except GitleaksUnavailableError as exc:
-        return [_tool_unapplied("SEC-03", "gitleaks", str(exc), "secrets")], {"SEC-03": str(exc)}
+        return [_tool_unapplied(["SEC-03"], "gitleaks", str(exc), "secrets")], {"SEC-03": str(exc)}
     rule = enabled["SEC-03"]
     return [{**_fabric_app_secret_scan.finding(leak, rule["severity"]), **_links(rule)} for leak in leaks], {}
 
@@ -108,14 +132,19 @@ def _source(folder: Path, enabled: dict[str, Any], measure: Measure, scan: Scan)
     notices = [{"rule": UNSUPPORTED, "severity": "info", "object": "package.json", "message": notice}
                for notice in supply.notices]
     secrets, secrets_skipped = secret_hits(folder)
+    measure = _once(measure)
     budgets = budget_hits(folder, settings, measure if "BUD-03" in enabled else None)
+    auth = auth_hits(folder, measure) if any(rule in enabled for rule in AUTH_RULES) else Auth([], {}, [], "")
     notices += [{"rule": UNSUPPORTED, "severity": "info", "object": "source", "message": notice}
-                for notice in budgets.notices]
-    notices += [_tool_unapplied("BUD-03", "Node helper", budgets.unapplied, "rules")] if budgets.unapplied else []
+                for notice in dict.fromkeys([*budgets.notices, *auth.notices])]
+    stopped = [*(["BUD-03"] if budgets.unapplied else []),
+               *(rule for rule in AUTH_RULES if auth.unapplied and rule in enabled)]
+    if stopped:
+        notices.append(_tool_unapplied(stopped, "Node helper", budgets.unapplied or auth.unapplied, "rules"))
     leaks, leaks_skipped = _gitleaks_findings(folder, enabled, scan)
-    return _Checked([*package, *compiler, *supply.hits, *secrets, *budgets.hits], [*notices, *leaks],
+    return _Checked([*package, *compiler, *supply.hits, *secrets, *budgets.hits, *auth.hits], [*notices, *leaks],
                     {**skipped, **compiler_skipped, **supply.skipped, **secrets_skipped, **budgets.skipped,
-                     **leaks_skipped})
+                     **auth.skipped, **leaks_skipped})
 
 
 def _links(rule: dict[str, Any]) -> dict[str, Any]:

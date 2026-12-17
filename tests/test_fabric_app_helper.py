@@ -304,7 +304,8 @@ def test_the_real_helper_scores_each_function_at_its_line(real_cache, tmp_path):
                     "export const g = () => 1;\n", encoding="utf-8")
 
     assert measure([code], real_cache) == {code: {"functions": [{"line": 1, "complexity": 5},
-                                                                {"line": 5, "complexity": 1}]}}
+                                                                {"line": 5, "complexity": 1}],
+                                                  "auth": []}}
 
 
 @pytest.mark.skipif(NO_NODE, reason="Node.js isn't installed")

@@ -366,5 +366,6 @@ def test_catalog_should_run_exactly_the_implemented_rules_and_hide_the_planned_o
 
     assert active == ({f"CFG-0{n}" for n in range(1, 9)} | {f"CON-0{n}" for n in (1, 2, 3, 5, 9)}
                       | {f"VER-0{n}" for n in (1, 2, 4, 5)} | {"TS-01", "TS-02"} | {f"DEP-0{n}" for n in range(1, 7)}
-                      | {"SEC-01", "SEC-02", "SEC-03"} | {"BUD-01", "BUD-02", "BUD-03"})
+                      | {"SEC-01", "SEC-02", "SEC-03"} | {"BUD-01", "BUD-02", "BUD-03"}
+                      | {"AUTH-01", "AUTH-02", "AUTH-03", "AUTH-04", "AUTH-05", "AUTH-06"})
     assert {row["rule"] for row in analyze(source(BASE), CATALOG)[1]} == active

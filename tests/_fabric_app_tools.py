@@ -1,4 +1,4 @@
-"""One pinned gitleaks for every fabric-app test, so tests don't download from GitHub as they run.
+"""One pinned gitleaks and Node helper for every fabric-app test, so tests don't download them as they run.
 
 The build lives in the repository's own ``.fab-test-tools/`` (gitignored), the
 same place a real run caches it. ``cached_gitleaks`` downloads it only when
@@ -15,6 +15,7 @@ import shutil
 from pathlib import Path
 
 from fab_test.scripts._fabric_app_gitleaks import ensure_gitleaks, gitleaks_config, gitleaks_path, platform_key
+from fab_test.scripts._fabric_app_helper import measure
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLCHAIN = ROOT / ".fab-test-tools" / "fabric-app-toolchain"
@@ -38,3 +39,8 @@ def seed_gitleaks(tools_root: Path) -> Path:
     except OSError:
         shutil.copy2(source, target)
     return target
+
+
+def helper_measure(files: list[Path]) -> dict[Path, dict]:
+    """The real Node helper, installed once into the repository's ``.fab-test-tools`` (where a real run caches it)."""
+    return measure(files, ROOT / ".fab-test-tools")
