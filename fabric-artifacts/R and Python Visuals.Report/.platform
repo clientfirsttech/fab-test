@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "R and Python Visuals"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "8a0431ec-22ca-9c62-41b3-40278b0c0ddd"
+  }
+}
