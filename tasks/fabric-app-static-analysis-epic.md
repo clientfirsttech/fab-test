@@ -76,7 +76,7 @@ Rule catalog (`metadata/rules/fabric-app-rules.json`; 43 rules, plus CFG-09 `pla
 | CON-07 | A connector's `itemId` isn't repeated in client source, except as `semanticModelId` | warning | source (helper) |
 | CON-08 | A connection name the code queries is declared in `rayfin.yml` | error | source (helper) |
 | CON-09 | A SQL connector grants no write (`create`, `update`, `delete`), and lists its operations | warning | rayfin.yml |
-| AUTH-01 | `@microsoft/rayfin-local-dev` reaches app code only as a dynamic import inside `import.meta.env.DEV`; tests, and `/vite` in a Vite config, may import it statically | error | source (helper) |
+| AUTH-01 | `@microsoft/rayfin-local-dev` reaches app code only as a dynamic import inside `import.meta.env.DEV`; tests, and `/vite` in a Vite config, may import it statically; a warning, since Rayfin's 1.x and 2.1.0 `todoapp` templates both import it statically (decided 2026-12-17) | warning | source (helper) |
 | AUTH-02 | An app using Rayfin auth renders `AuthGate` | warning | source (helper) |
 | AUTH-03 | `ensureSignedInWithFabric()` only inside an event handler | warning | source (helper) |
 | AUTH-04 | No superseded APIs: `onAuthStateChange`, `findByPk`, `getToken`/`getSecret` in functions | warning | source (helper) |
@@ -111,7 +111,7 @@ Tool findings carry the tool's own rule id, prefixed: `tsc:TS2322`, `eslint:reac
 
 Proof gate before any wrapper: scaffold fixtures with `npm create @microsoft/rayfin`, commit them under `fabric-artifacts/`, and confirm every tool this epic wraps behaves as planned on them. ✅ Done 2026-10-11; Rayfin 2.1.0 fixtures (`rayfin-todo-2x-app`, `rayfin-semantic-app`) added 2026-12-16.
 
-> ❓ **Open for the user: AUTH-01's severity.** It was kept an error on the belief that only Rayfin's 1.x `todoapp` trips it. The current 2.1.0 template trips it too: `src/services/bootstrap.ts:1` imports `resolveRayfinFunctionsBaseUrl` from `@microsoft/rayfin-local-dev` statically. As an error, AUTH-01 fails a new, unmodified to-do app. Not built yet, so nothing depends on the answer until the Rayfin source rules task.
+> **AUTH-01 is a warning** (user, 2026-12-17). It was kept an error on the belief that only Rayfin's 1.x `todoapp` trips it; the current 2.1.0 template trips it too (`src/services/bootstrap.ts:1` imports `resolveRayfinFunctionsBaseUrl` from `@microsoft/rayfin-local-dev` statically), so an error would fail every new to-do app.
 
 **Requirements**:
 - Given `universal-app` (React, ESLint), `static-blankapp` (no React, from awesome-rayfin) and `todoapp` (flat layout), should commit each with its `package-lock.json` and record the exact create command, Rayfin version and Node version in a `FIXTURE.md` — ✅ `rayfin-blank-app` (universal-app), `rayfin-todo-app` (flat, React) and `rayfin-static-app` (flat, no React; `--template-name "Blank App"`) committed on Node 24.21.0; create-rayfin 1.36.2 supports Node 20/22/24 only, and runs with `RAYFIN_TELEMETRY_OPTOUT=1`
@@ -258,6 +258,8 @@ AUTH-01 to AUTH-06 over TypeScript and JavaScript source, parsed by the pinned N
 ## Package and compiler rules
 
 VER-01 to VER-05 and TS-01 to TS-02.
+
+**Progress (2026-12-17)**: VER-01, 02, 04 and 05, and TS-01 and 02, built, with verdicts matching every fixture. VER-03 waits for `--base-ref`. TS-01 fires on three of Rayfin's own templates (`todoapp` 1.x and 2.1.0, `static-blankapp`), which set `strictNullChecks` but never `strict: true`; each fixture's `FIXTURE.md` now lists it. Whether TS-01 stays an error is open for the user, as AUTH-01's severity was.
 
 **Requirements**:
 - Given `version: "1.2"` or no `version`, should fire VER-01; given `"1.2.0"`, should pass

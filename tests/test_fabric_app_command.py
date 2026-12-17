@@ -29,7 +29,7 @@ CONFIG = "services:\n  auth: {}\n  data: {}\n"
 def _project(folder, config=CONFIG):
     (folder / "rayfin").mkdir(parents=True)
     (folder / "rayfin" / "rayfin.yml").write_text(config, encoding="utf-8")
-    (folder / "package.json").write_text("{}", encoding="utf-8")
+    (folder / "package.json").write_text('{"version": "1.0.0", "engines": {"node": "22.x"}}', encoding="utf-8")
     return folder
 
 
@@ -54,8 +54,9 @@ def test_given_a_fixture_should_report_exactly_what_its_fixture_file_expects(tmp
 
     run = _fab_test(tmp_path, "fabric-app", str(app))
 
-    assert run.returncode == 0, run.stdout + run.stderr
-    assert {f["rule"] for f in _envelope(tmp_path, app.name)["findings"]} == expected
+    findings = _envelope(tmp_path, app.name)["findings"]
+    assert {f["rule"] for f in findings} == expected
+    assert run.returncode == int(any(f["severity"] == "error" for f in findings)), run.stdout + run.stderr
 
 
 def test_given_every_fixture_should_find_them_all():

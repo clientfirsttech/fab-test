@@ -26,6 +26,7 @@ class Hit(NamedTuple):
     rule: str
     line: int
     message: str
+    file: str = ""  # relative to the project, with forward slashes; "" is rayfin.yml
 
 
 def quoted(value: Any) -> str:

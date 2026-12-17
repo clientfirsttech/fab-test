@@ -20,6 +20,8 @@ pytestmark = [pytest.mark.fabric_app]
 
 CATALOG = load_catalog(PACKAGED_METADATA / FABRIC_APP_RULES)
 GUID = "11111111-1111-4111-8111-111111111111"
+# A package.json the package rules accept, so these tests see only rayfin.yml's rules.
+PACKAGE = '{"version": "1.0.0", "engines": {"node": "22.x"}}'
 BASE = "services:\n  auth:\n    enabled: false\n  data:\n    enabled: false\n"
 MODEL = f"""connectors:
   - name: sales
@@ -55,7 +57,7 @@ def source(tmp_path):
     def write(text):
         folder = tmp_path / "my.app"
         (folder / "rayfin").mkdir(parents=True, exist_ok=True)
-        (folder / "package.json").write_text("{}", encoding="utf-8")
+        (folder / "package.json").write_text(PACKAGE, encoding="utf-8")
         data = text if isinstance(text, bytes) else text.encode()
         (folder / "rayfin" / "rayfin.yml").write_bytes(data)
         return folder
@@ -307,13 +309,15 @@ def test_given_a_connector_name_twice_in_the_deployed_map_should_report_con_05(d
     ("a: " + "[" * 5000, "isn't valid YAML|nested too deeply"),
     ("a: 2020-99-99\n", "isn't valid YAML"),
 ])
-def test_given_an_unreadable_config_should_fail_and_skip_every_rule(source, text, says):
+def test_given_an_unreadable_config_should_fail_and_skip_every_config_rule(source, text, says):
     folder = source(text)
 
     assert _found(folder) == [("PARSE", "rayfin.yml")]
     assert re.search(says, _messages(folder)), _messages(folder)
     assert "hunter2" not in _messages(folder)
-    assert {row["status"] for row in analyze(folder, CATALOG)[1] if row["rule"] != "PARSE"} == {"skip"}
+    rows = analyze(folder, CATALOG)[1]
+    assert {r["status"] for r in rows if r["rule"].startswith(("CFG", "CON"))} == {"skip"}
+    assert {r["status"] for r in rows if r["rule"] == "VER-01"} == {"pass"}
 
 
 def test_given_nested_aliases_should_finish(source):
@@ -359,5 +363,6 @@ def test_given_a_disabled_rule_should_skip_it_with_its_reason(source):
 def test_catalog_should_run_exactly_the_implemented_rules_and_hide_the_planned_ones(source):
     active = {rule["id"] for rule in CATALOG if is_active(rule)}
 
-    assert active == {f"CFG-0{n}" for n in range(1, 9)} | {f"CON-0{n}" for n in (1, 2, 3, 5, 9)}
+    assert active == ({f"CFG-0{n}" for n in range(1, 9)} | {f"CON-0{n}" for n in (1, 2, 3, 5, 9)}
+                      | {f"VER-0{n}" for n in (1, 2, 4, 5)} | {"TS-01", "TS-02"})
     assert {row["rule"] for row in analyze(source(BASE), CATALOG)[1]} == active
