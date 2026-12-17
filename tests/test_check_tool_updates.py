@@ -317,6 +317,16 @@ def test_npm_reports_unknown_on_an_unexpected_response_shape(monkeypatch):
 # --------------------------------------------------------------------------- #
 
 
+def test_watched_includes_each_analyzer_tool_and_each_toolchain_tool():
+    """An analyzer's own tool keeps its name; a toolchain tool (fabric-app's gitleaks) is named analyzer/tool."""
+    watched = {name: tool["release_source"]["type"] for name, tool in c._watched(c._load_registry())}
+
+    names = ("pbir_inspector", "fabric_app/gitleaks", "fabric_app/tsmetrics-core")
+    assert {name: watched.get(name) for name in names} == {
+        "pbir_inspector": "github_release", "fabric_app/gitleaks": "github_release", "fabric_app/tsmetrics-core": "npm"}
+    assert "fabric_app" not in watched
+
+
 def test_check_all_reports_unknown_on_a_network_error_for_every_tool(monkeypatch):
     import urllib.error
 

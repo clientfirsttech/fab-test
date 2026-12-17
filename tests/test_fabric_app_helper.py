@@ -135,6 +135,14 @@ def test_the_wheel_ships_every_helper_file():
     assert {Path("node/fabric-app-helper") / name for name in helper.SHIPPED} <= shipped
 
 
+def test_the_toolchain_pin_watched_for_updates_matches_the_helper():
+    analyzers = json.loads((ROOT / "src" / "fab_test" / "metadata" / "analyzers.json").read_text(encoding="utf-8"))
+    package = json.loads((helper.HELPER_SOURCE / "package.json").read_text(encoding="utf-8"))
+
+    pin = analyzers["analyzer_registry"]["fabric_app"]["toolchain"]["tsmetrics-core"]["version"]
+    assert pin == package["dependencies"]["tsmetrics-core"]
+
+
 def test_every_helper_package_is_named_in_third_party_md():
     text = (ROOT / "THIRD-PARTY.md").read_text(encoding="utf-8")
     package = json.loads((helper.HELPER_SOURCE / "package.json").read_text(encoding="utf-8"))
