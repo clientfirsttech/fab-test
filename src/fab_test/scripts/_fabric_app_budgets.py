@@ -103,7 +103,8 @@ def _setting(settings: dict[str, dict[str, Any]], rule: str, key: str, default: 
 def budget_hits(root: Path, settings: dict[str, dict[str, Any]], measure: Measure | None) -> Budgets:
     """BUD-01 and 02 from line counts; BUD-03 from ``measure``, or not at all when it's ``None`` (disabled)."""
     files = budget_files(root)
-    hits = _sizes(root, files, _setting(settings, "BUD-01", "lines", 400), _setting(settings, "BUD-02", "lines", 800))
+    hits = _sizes(root, files, _setting(settings, "BUD-01", "max_lines", 400),
+                  _setting(settings, "BUD-02", "max_lines", 800))
     if measure is None or not files:
         return Budgets(hits, {}, [], "")
     try:
@@ -111,5 +112,5 @@ def budget_hits(root: Path, settings: dict[str, dict[str, Any]], measure: Measur
     except HelperUnavailableError as exc:
         reason = str(exc)
         return Budgets(hits, {"BUD-03": reason}, [], reason)
-    complexity, notices = _complexity(root, measured, _setting(settings, "BUD-03", "complexity", 9))
+    complexity, notices = _complexity(root, measured, _setting(settings, "BUD-03", "max_complexity", 9))
     return Budgets([*hits, *complexity], {}, notices, "")

@@ -111,7 +111,7 @@ def test_given_a_generated_banner_should_not_fire_and_without_it_should(project)
 
 
 def test_given_a_budget_in_the_catalog_settings_should_use_it(project):
-    catalog = [{**rule, "settings": {"lines": 10}} if rule["id"] == "BUD-01" else rule for rule in CATALOG]
+    catalog = [{**rule, "settings": {"max_lines": 10}} if rule["id"] == "BUD-01" else rule for rule in CATALOG]
 
     assert _found(project({"src/a.ts": _lines(11)}), catalog=catalog) == [("BUD-01", "src/a.ts:1")]
 

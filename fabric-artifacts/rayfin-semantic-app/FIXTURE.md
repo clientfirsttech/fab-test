@@ -44,7 +44,7 @@ Node 26.1.0, Windows 11, with no `FABRIC_*` credentials and Node's network calls
 | VER-02 (warning) | exact `2.1.0` connector packages beside `^2.1.0` for the other `@microsoft/rayfin-*` packages |
 | VER-05 (warning) | `engines.node` `>=22.13.0` allows Node 23, 25 and later, which `rayfin-cli` 2.1.0 excludes |
 | BUD-01 (warning) | `packages/frontend/src/Welcome.tsx` is 580 lines |
-| BUD-02 (error) | `scripts/scaffold.mjs` is 1481 lines: Rayfin's capability-pack tool (`npm run pack:add`), not app code; open for the user |
+| BUD-02 (warning) | `scripts/scaffold.mjs` is 1481 lines: Rayfin's capability-pack tool (`npm run pack:add`), not app code |
 | BUD-03 (warning) ×29 | one per function over Cx 9; app code: 15 in 12 files (highest: Cx 89 at `packages/frontend/src/Welcome.tsx:144`); Rayfin's `scripts/` tooling: 14 in 2 files (highest: Cx 137 at `scripts/scaffold.mjs:868`) |
 
 No CFG or CON rule should fire.

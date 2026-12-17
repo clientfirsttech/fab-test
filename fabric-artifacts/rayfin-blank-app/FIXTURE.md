@@ -30,5 +30,5 @@ The template as scaffolded is the clean baseline. It is expected to trip only:
 | VER-02 (warning) | `@microsoft/rayfin-cli` and `@microsoft/rayfin-guide` are `^1.36.0-alpha` caret ranges, not one exact version |
 | VER-04 (warning) | `package.json` declares no `engines.node` |
 | BUD-01 (warning) | `packages/frontend/src/Welcome.tsx` is 477 lines |
-| BUD-02 (error) | `scripts/scaffold.mjs` is 1378 lines: Rayfin's capability-pack tool (`npm run pack:add`), not app code; open for the user |
+| BUD-02 (warning) | `scripts/scaffold.mjs` is 1378 lines: Rayfin's capability-pack tool (`npm run pack:add`), not app code |
 | BUD-03 (warning) ×22 | one per function over Cx 9; app code: 9 in 6 files (highest: Cx 75 at `packages/frontend/src/Welcome.tsx:89`); Rayfin's `scripts/` tooling: 13 in 2 files (highest: Cx 127 at `scripts/scaffold.mjs:789`) |
