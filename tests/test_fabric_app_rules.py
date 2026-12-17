@@ -20,7 +20,7 @@ pytestmark = [pytest.mark.fabric_app]
 
 CATALOG = load_catalog(PACKAGED_METADATA / FABRIC_APP_RULES)
 GUID = "11111111-1111-4111-8111-111111111111"
-# A package.json the package rules accept, so these tests see only rayfin.yml's rules.
+# A package.json and lockfile the package rules accept, so these tests see only rayfin.yml's rules.
 PACKAGE = '{"version": "1.0.0", "engines": {"node": "22.x"}}'
 BASE = "services:\n  auth:\n    enabled: false\n  data:\n    enabled: false\n"
 MODEL = f"""connectors:
@@ -58,6 +58,7 @@ def source(tmp_path):
         folder = tmp_path / "my.app"
         (folder / "rayfin").mkdir(parents=True, exist_ok=True)
         (folder / "package.json").write_text(PACKAGE, encoding="utf-8")
+        (folder / "package-lock.json").write_text('{"lockfileVersion": 3, "packages": {"": {}}}', encoding="utf-8")
         data = text if isinstance(text, bytes) else text.encode()
         (folder / "rayfin" / "rayfin.yml").write_bytes(data)
         return folder
@@ -364,5 +365,6 @@ def test_catalog_should_run_exactly_the_implemented_rules_and_hide_the_planned_o
     active = {rule["id"] for rule in CATALOG if is_active(rule)}
 
     assert active == ({f"CFG-0{n}" for n in range(1, 9)} | {f"CON-0{n}" for n in (1, 2, 3, 5, 9)}
-                      | {f"VER-0{n}" for n in (1, 2, 4, 5)} | {"TS-01", "TS-02"})
+                      | {f"VER-0{n}" for n in (1, 2, 4, 5)} | {"TS-01", "TS-02"} | {f"DEP-0{n}" for n in range(1, 7)}
+                      | {"SEC-01", "SEC-02"})
     assert {row["rule"] for row in analyze(source(BASE), CATALOG)[1]} == active

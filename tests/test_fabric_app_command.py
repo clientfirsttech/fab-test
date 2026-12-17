@@ -30,6 +30,7 @@ def _project(folder, config=CONFIG):
     (folder / "rayfin").mkdir(parents=True)
     (folder / "rayfin" / "rayfin.yml").write_text(config, encoding="utf-8")
     (folder / "package.json").write_text('{"version": "1.0.0", "engines": {"node": "22.x"}}', encoding="utf-8")
+    (folder / "package-lock.json").write_text('{"lockfileVersion": 3, "packages": {"": {}}}', encoding="utf-8")
     return folder
 
 

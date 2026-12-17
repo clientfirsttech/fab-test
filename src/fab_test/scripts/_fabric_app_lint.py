@@ -15,6 +15,8 @@ from ._fabric_app_config_rules import Hit, config_hits, quoted
 from ._fabric_app_connectors import TYPE_DEPENDENT, connector_hits, is_connector_name, load_connector_table
 from ._fabric_app_package_rules import package_hits, rayfin_specs, read_packages
 from ._fabric_app_project import config_file, is_source_project
+from ._fabric_app_secret_rules import secret_hits
+from ._fabric_app_supply_chain import supply_chain_hits
 from ._fabric_app_tsconfig import tsconfig_hits
 from ._fabric_app_yaml import RayfinYamlError, load_rayfin_yaml
 from ._notebook_catalog import is_active
@@ -64,7 +66,12 @@ def _source(folder: Path, enabled: dict[str, Any]) -> _Checked:
     package, skipped = package_hits(folder, packages)
     uses_core = any(name == "@microsoft/rayfin-core" for _file, name, _spec in rayfin_specs(packages))
     compiler, compiler_skipped = tsconfig_hits(folder, uses_rayfin_core=uses_core)
-    return _Checked([*package, *compiler], [], {**skipped, **compiler_skipped})
+    supply = supply_chain_hits(folder, packages, {rule: spec.get("settings", {}) for rule, spec in enabled.items()})
+    notices = [{"rule": UNSUPPORTED, "severity": "info", "object": "package.json", "message": notice}
+               for notice in supply.notices]
+    secrets, secrets_skipped = secret_hits(folder)
+    return _Checked([*package, *compiler, *supply.hits, *secrets], notices,
+                    {**skipped, **compiler_skipped, **supply.skipped, **secrets_skipped})
 
 
 def _links(rule: dict[str, Any]) -> dict[str, Any]:
@@ -84,7 +91,7 @@ def analyze(folder: Path, catalog: list[dict[str, Any]]) -> tuple[list[dict[str,
         reason = f"{path.name} could not be read"
         config = _Checked([], [failure], {rule: reason for rule in enabled if rule.startswith(_CONFIG_FAMILIES)})
     source = _source(folder, enabled)
-    findings = ([_unapplied(folder)] if deployed else []) + config.extra
+    findings = ([_unapplied(folder)] if deployed else []) + config.extra + source.extra
     findings += [
         {"rule": hit.rule, "severity": enabled[hit.rule]["severity"], "object": f"{hit.file or path.name}:{hit.line}",
          "message": hit.message, **_links(enabled[hit.rule])}

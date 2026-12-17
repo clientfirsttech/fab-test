@@ -276,6 +276,8 @@ VER-01 to VER-05 and TS-01 to TS-02.
 
 SEC-01 and SEC-02, pure Python.
 
+**Progress (2026-12-17)**: built. SEC-01 runs `git ls-files` with `core.fsmonitor` off, since a repository's own config could otherwise make that command run a program; it skips Rayfin's `.agents` kits, whose template `local.settings.json` holds no secrets. SEC-02 reads every `.env*` file present, not only committed ones: Vite builds from whatever is on disk, so a secret-named `VITE_` variable is shipped either way.
+
 **Requirements**:
 - Given `rayfin/.env.secrets` tracked in git, should fire SEC-01 naming the file and the `.gitignore` line to add; given it present but untracked, should pass
 - Given a project that is not a git repository, should show SEC-01 as `skip` naming why
@@ -287,6 +289,8 @@ SEC-01 and SEC-02, pure Python.
 ## Supply-chain rules
 
 DEP-01 to DEP-07 from `package.json` and the lockfile, per decision 8.
+
+**Progress (2026-12-17)**: DEP-01 to DEP-06 built; no fixture trips them. A dependency named like one of the project's own workspaces passes DEP-05 whatever its spec, since the 2.1.0 template uses `"@rayfin-app/shared": "*"` and npm links it locally. The allow-lists live in each rule's `settings` in the catalog; changing them from `fab-test.yml` waits for `rules.fabric_app.settings`. ❓ **DEP-07 is built but `planned`, open for the user**: with the default list, every Rayfin template warns, for MIT-0 (permissive), MPL-2.0 (12 to 24 packages in Tailwind's toolchain, file-level copyleft) and CC-BY-3.0 (a data package). Decide which to allow, then turn it on.
 
 **Requirements**:
 - Given no lockfile, should fire DEP-01 and show DEP-02 to DEP-07 as `skip`
