@@ -32,7 +32,15 @@ def _add_data_agent_parser(subs: argparse._SubParsersAction, add_common_flags: C
     add_data_agent_parser(subs, add_common_flags)
 
 
-_BUILDERS = {"data_agent": _add_data_agent_parser, "notebook": _add_notebook_parser}
+def _add_fabric_app_parser(subs: argparse._SubParsersAction, add_common_flags: Callable) -> None:
+    from ._fabric_app_parser import add_fabric_app_parser  # imported only when enabled
+
+    add_fabric_app_parser(subs, add_common_flags)
+
+
+_BUILDERS = {
+    "data_agent": _add_data_agent_parser, "notebook": _add_notebook_parser, "fabric_app": _add_fabric_app_parser
+}
 
 
 def add_flagged_parsers(subs: argparse._SubParsersAction, add_common_flags: Callable) -> None:

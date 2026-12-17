@@ -1,6 +1,6 @@
 # Fabric App Static Analysis Epic
 
-**Status**: 🔄 IN PROGRESS — fixtures and tool proof done for Rayfin 1.x (2026-10-11); decisions recorded (2026-10-12); AIDD-reviewed against `main`'s skills and split into this core epic plus four follow-ups (2026-12-15); a real deployed app (`fabric-app-1`, Rayfin 2.1.0) showed `AppBackend` is in Git integration and that the deployed `rayfin.yml` differs from the source one, so a 2.x fixture comes before the CFG rules (2026-12-15); proposals A–E reviewed against Rayfin 2.1.0 and a second real app, adding CON-01 to CON-09 and VER-05 and correcting CFG-03, CFG-06, AUTH-01, AUTH-05 and VER-02 (2026-12-15). Registration can start: Core Module Split landed 2026-11-05.
+**Status**: 🔄 IN PROGRESS — fixtures and tool proof done for Rayfin 1.x (2026-10-11); decisions recorded (2026-10-12); AIDD-reviewed against `main`'s skills and split into this core epic plus four follow-ups (2026-12-15); a real deployed app (`fabric-app-1`, Rayfin 2.1.0) showed `AppBackend` is in Git integration and that the deployed `rayfin.yml` differs from the source one, so a 2.x fixture comes before the CFG rules (2026-12-15); proposals A–E reviewed against Rayfin 2.1.0 and a second real app, adding CON-01 to CON-09 and VER-05 and correcting CFG-03, CFG-06, AUTH-01, AUTH-05 and VER-02 (2026-12-15). First code slice built 2026-12-16, off by default behind `FAB_TEST_ENABLE_FABRIC_APP`: discovery, the rule catalog and its overlay, CFG-01 to CFG-08, and CON-01, 02, 03, 05 and 09.
 **Goal**: `fab-test fabric-app` gives a Fabric App (Rayfin project) a local, deterministic quality and security gate on AIDD's conventions — Rayfin configuration and source rules, secrets, supply chain, versioning, TypeScript, the project's own linter, and file and complexity budgets.
 **Version Bump**: the next public beta in the `1.10.0bN` series (`dev` is at `1.10.0b10`), per vision.md's beta rule; MINOR once the beta series ends.
 **Follow-ups**, each after this epic ships: [Fabric App DAX Review](fabric-app-dax-review-epic.md), [Fabric App Baseline Lint](fabric-app-baseline-lint-epic.md), [Fabric App Time-Dependent Checks](fabric-app-time-dependent-checks-epic.md) (`audit`, `churn` and the Rayfin drift check), [Fabric App Service Mode](fabric-app-service-mode-epic.md) (`--workspace` on a deployed app).
@@ -109,7 +109,9 @@ Tool findings carry the tool's own rule id, prefixed: `tsc:TS2322`, `eslint:reac
 
 ## Fixture projects and tool proof
 
-Proof gate before any wrapper: scaffold fixtures with `npm create @microsoft/rayfin`, commit them under `fabric-artifacts/`, and confirm every tool this epic wraps behaves as planned on them. ✅ Done 2026-10-11.
+Proof gate before any wrapper: scaffold fixtures with `npm create @microsoft/rayfin`, commit them under `fabric-artifacts/`, and confirm every tool this epic wraps behaves as planned on them. ✅ Done 2026-10-11; Rayfin 2.1.0 fixtures (`rayfin-todo-2x-app`, `rayfin-semantic-app`) added 2026-12-16.
+
+> ❓ **Open for the user: AUTH-01's severity.** It was kept an error on the belief that only Rayfin's 1.x `todoapp` trips it. The current 2.1.0 template trips it too: `src/services/bootstrap.ts:1` imports `resolveRayfinFunctionsBaseUrl` from `@microsoft/rayfin-local-dev` statically. As an error, AUTH-01 fails a new, unmodified to-do app. Not built yet, so nothing depends on the answer until the Rayfin source rules task.
 
 **Requirements**:
 - Given `universal-app` (React, ESLint), `static-blankapp` (no React, from awesome-rayfin) and `todoapp` (flat layout), should commit each with its `package-lock.json` and record the exact create command, Rayfin version and Node version in a `FIXTURE.md` — ✅ `rayfin-blank-app` (universal-app), `rayfin-todo-app` (flat, React) and `rayfin-static-app` (flat, no React; `--template-name "Blank App"`) committed on Node 24.21.0; create-rayfin 1.36.2 supports Node 20/22/24 only, and runs with `RAYFIN_TELEMETRY_OPTOUT=1`
@@ -131,6 +133,8 @@ Proof gate before any wrapper: scaffold fixtures with `npm create @microsoft/ray
 ## Analyzer registration and discovery
 
 Register `fabric-app` through every touch point in the analyzer-contract checklist and discover Rayfin projects.
+
+**Progress (2026-12-16)**: registered behind the feature flag; found the same way by the run, `list`, `local` and `--dry-run`. `fabric-app` takes a path or a name; `local/NAME` is refused, since an app is never open in Power BI Desktop. Still open: `--check`, `--base-ref` and their settings; the `APP.unapplied` finding under `all --workspace`; the no-network and Linux proofs; `--artifact my.app` (the shared target parser reads the part after a dot as a Fabric type; `fabric-app ./my.app` works).
 
 **Requirements**:
 - Given `ANALYZER_REGISTRY`, should register `fabric-app` so `tests/test_target.py` and `tests/test_target_scopes.py` pass, with discovery in the shared search (decision 13), not a search of its own
@@ -161,6 +165,8 @@ Register `fabric-app` through every touch point in the analyzer-contract checkli
 
 `metadata/rules/fabric-app-rules.json`, its loader, the `rules.fabric_app` overlay and the `test_results` rows, with no checks yet.
 
+**Progress (2026-12-16)**: the catalog, `disable` and `severity` work, sharing the notebook catalog's loader. Still open: `settings` (needed first by BUD), the `eslint:`/`biome:`/`tsc:` refusals, and the `fab-test init` block (added when the flag's default turns on).
+
 **Requirements**:
 - Given the catalog, should validate the same way `rdl-rules.json` does (ids, severities, `status`, `source_urls`, typed and ranged `settings`), and fail at load on a duplicate id
 - Given `rules.fabric_app.disable: {CFG-03: "public kiosk app"}`, should show CFG-03 as `skip` with the escaped reason
@@ -177,7 +183,7 @@ Register `fabric-app` through every touch point in the analyzer-contract checkli
 
 ## Rayfin configuration rules
 
-CFG-01 to CFG-08 over `rayfin/rayfin.yml`, with line numbers.
+CFG-01 to CFG-08 over `rayfin/rayfin.yml`, with line numbers. ✅ Built 2026-12-16; verdicts match every fixture's `FIXTURE.md`. An unreadable file is a `PARSE` error, and the rules that need it show `skip`.
 
 **Requirements**:
 - Given `services.auth.password.enabled: true`, should fire CFG-01 as a warning at that line, citing Rayfin's rule that deployed apps support Fabric SSO only; given `false`, should pass
@@ -211,6 +217,8 @@ fab-test's own pinned Node helper (`tsmetrics-core` for BUD-03, and the TypeScri
 ## Connector rules
 
 CON-01 to CON-09 and CFG-09 over `connectors:` in `rayfin.yml`, and the generated `lib/connectors.ts` and `rayfin/connectors/`. Rayfin checks part of this, but only inside `rayfin up` and `rayfin dev`, both of which need a sign-in and a workspace; nothing checks it in a pull request. CON-01, 02, 03, 05, 06 and 09 are pure Python; CON-04, 07 and 08 read TypeScript through the pinned helper.
+
+**Progress (2026-12-16)**: CON-01, 02, 03, 05 and 09 built, on one reader for both shapes. CON-06 waits for the package rules; CON-04, 07 and 08 wait for the Node helper.
 
 **Requirements**:
 - Given a source `rayfin.yml` (a list with `name` and `type`) and a deployed item's (a map keyed by name, with `connector` for the type), should read both through one function into the same records, proven by one connector written both ways giving the same CON findings; given a map with the same key twice, should report it rather than keep the last one, as YAML loaders do

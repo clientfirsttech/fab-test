@@ -104,11 +104,14 @@ def test_local_skips_analyzer_with_missing_prerequisite_without_failing(tmp_path
 
 @pytest.mark.fab_test
 @pytest.mark.parametrize(("flag", "runs"), [("0", False), ("1", True)])
-def test_given_the_notebook_flag_should_run_notebook_in_local_only_while_it_is_on(monkeypatch, flag, runs):
-    monkeypatch.setenv("FAB_TEST_ENABLE_NOTEBOOK", flag)
+@pytest.mark.parametrize("name", ["notebook", "fabric_app"])
+def test_given_a_flagged_analyzer_should_run_it_in_local_only_while_its_flag_is_on(monkeypatch, name, flag, runs):
+    for other in ("notebook", "fabric_app"):
+        monkeypatch.setenv(f"FAB_TEST_ENABLE_{other.upper()}", "1")
+    monkeypatch.setenv(f"FAB_TEST_ENABLE_{name.upper()}", flag)
 
-    assert ("notebook" in local_analyzers()) is runs
-    assert set(local_analyzers()) - {"notebook"} == set(_LOCAL_ANALYZERS) - {"notebook"}
+    assert (name in local_analyzers()) is runs
+    assert set(local_analyzers()) - {name} == set(_LOCAL_ANALYZERS) - {name}
 
 
 @pytest.mark.fab_test

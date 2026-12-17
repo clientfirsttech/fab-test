@@ -1,0 +1,379 @@
+{
+ "rayfin_version": "2.1.0",
+ "source": "@microsoft/rayfin-tools-common CONNECTOR_CATALOG",
+ "types": {
+  "fabric-sqlanalytics": {
+   "auth": [
+    "delegated",
+    "application"
+   ],
+   "operations": [
+    "read"
+   ],
+   "required_config": [
+    "workspaceId",
+    "itemId"
+   ],
+   "requires_version": false,
+   "needs_runtime": false,
+   "packages": [
+    "@microsoft/rayfin-connector-fabric-graphql",
+    "@microsoft/rayfin-connectors"
+   ]
+  },
+  "fabric-warehouse": {
+   "auth": [
+    "delegated",
+    "application"
+   ],
+   "operations": [
+    "read",
+    "create",
+    "update",
+    "delete"
+   ],
+   "required_config": [
+    "workspaceId",
+    "itemId"
+   ],
+   "requires_version": false,
+   "needs_runtime": false,
+   "packages": [
+    "@microsoft/rayfin-connector-fabric-graphql",
+    "@microsoft/rayfin-connectors"
+   ]
+  },
+  "fabric-sqldatabase": {
+   "auth": [
+    "delegated",
+    "application"
+   ],
+   "operations": [
+    "read",
+    "create",
+    "update",
+    "delete"
+   ],
+   "required_config": [
+    "workspaceId",
+    "itemId"
+   ],
+   "requires_version": false,
+   "needs_runtime": false,
+   "packages": [
+    "@microsoft/rayfin-connector-fabric-graphql",
+    "@microsoft/rayfin-connectors"
+   ]
+  },
+  "fabric-semanticmodel": {
+   "auth": [
+    "delegated"
+   ],
+   "operations": [
+    "executeQuery"
+   ],
+   "required_config": [
+    "workspaceId",
+    "itemId"
+   ],
+   "requires_version": true,
+   "needs_runtime": true,
+   "packages": [
+    "@microsoft/rayfin-connector-fabric-semanticmodel",
+    "@microsoft/rayfin-connectors"
+   ]
+  },
+  "fabriciqmcp": {
+   "auth": [
+    "delegated"
+   ],
+   "operations": [
+    "executeQuery"
+   ],
+   "required_config": [],
+   "requires_version": true,
+   "needs_runtime": true,
+   "packages": [
+    "@microsoft/rayfin-connector-fabric-iq-mcp",
+    "@microsoft/rayfin-connectors"
+   ]
+  },
+  "eventhouse": {
+   "auth": [
+    "application"
+   ],
+   "operations": [
+    "executeQuery",
+    "executeCommand"
+   ],
+   "required_config": [
+    "workspaceId",
+    "itemId"
+   ],
+   "requires_version": true,
+   "needs_runtime": true,
+   "packages": [
+    "@microsoft/rayfin-connector-eventhouse",
+    "@microsoft/rayfin-connectors"
+   ]
+  },
+  "fabric-dataagent": {
+   "auth": [
+    "delegated"
+   ],
+   "operations": [
+    "getInfo",
+    "startTask",
+    "getTask",
+    "getTaskResult",
+    "cancelTask"
+   ],
+   "required_config": [
+    "workspaceId",
+    "itemId"
+   ],
+   "requires_version": true,
+   "needs_runtime": true,
+   "packages": [
+    "@microsoft/rayfin-connector-fabric-dataagent",
+    "@microsoft/rayfin-connectors"
+   ]
+  },
+  "office365users": {
+   "auth": [
+    "application",
+    "delegated"
+   ],
+   "operations": [
+    "managerAsync",
+    "userProfileAsync",
+    "directReportsAsync",
+    "relevantPeopleAsync",
+    "myProfileAsync",
+    "searchUserAsync"
+   ],
+   "required_config": [],
+   "requires_version": true,
+   "needs_runtime": false,
+   "packages": [
+    "@microsoft/rayfin-connector-m365",
+    "@microsoft/rayfin-connectors"
+   ]
+  },
+  "sharepointonline": {
+   "auth": [
+    "application",
+    "delegated"
+   ],
+   "operations": [
+    "getTablesAsync",
+    "getItemsAsync",
+    "getItemAsync",
+    "listFolderAsync",
+    "getFileMetadataByPathAsync",
+    "postItemAsync",
+    "patchItemAsync",
+    "listRootFolderAsync",
+    "getDataSetsAsync",
+    "getTableAsync",
+    "deleteItemAsync",
+    "getAllTablesAsync",
+    "getFileItemsAsync",
+    "getItemAttachmentsAsync"
+   ],
+   "required_config": [],
+   "requires_version": true,
+   "needs_runtime": false,
+   "packages": [
+    "@microsoft/rayfin-connector-m365",
+    "@microsoft/rayfin-connectors"
+   ]
+  },
+  "office365": {
+   "auth": [
+    "application"
+   ],
+   "operations": [
+    "getEventsCalendarViewAsync",
+    "findMeetingTimesAsync",
+    "getEmailsAsync",
+    "getEmailAsync",
+    "calendarGetTablesAsync",
+    "sendEmailAsync",
+    "replyToAsync",
+    "calendarPostItemAsync",
+    "getMailTipsAsync",
+    "getRoomListsAsync",
+    "getRoomsAsync",
+    "sharedMailboxSendEmailAsync"
+   ],
+   "required_config": [],
+   "requires_version": true,
+   "needs_runtime": false,
+   "packages": [
+    "@microsoft/rayfin-connector-m365",
+    "@microsoft/rayfin-connectors"
+   ]
+  },
+  "excelonlinebusiness": {
+   "auth": [
+    "application",
+    "delegated"
+   ],
+   "operations": [
+    "getTablesAsync",
+    "getItemsAsync",
+    "getItemAsync",
+    "addRowAsync",
+    "patchItemAsync"
+   ],
+   "required_config": [],
+   "requires_version": true,
+   "needs_runtime": false,
+   "packages": [
+    "@microsoft/rayfin-connector-m365",
+    "@microsoft/rayfin-connectors"
+   ]
+  },
+  "teams": {
+   "auth": [
+    "application"
+   ],
+   "operations": [
+    "getAllChannelsForTeamAsync",
+    "getMessagesFromChannelAsync",
+    "getAllTeamsAsync",
+    "getMessagesFromChatAsync",
+    "postMessageToConversationAsync",
+    "getTeamAsync",
+    "getChannelsForGroupAsync",
+    "listTeamMembersAsync",
+    "listRepliesToMessageAsync",
+    "postCardToConversationAsync",
+    "replyWithMessageToConversationAsync",
+    "updateCardInConversationAsync",
+    "createTeamsMeetingAsync",
+    "listMeetingTranscriptsAsync",
+    "getMeetingTranscriptContentAsync"
+   ],
+   "required_config": [],
+   "requires_version": true,
+   "needs_runtime": false,
+   "packages": [
+    "@microsoft/rayfin-connector-m365",
+    "@microsoft/rayfin-connectors"
+   ]
+  },
+  "onedriveforbusiness": {
+   "auth": [
+    "application"
+   ],
+   "operations": [
+    "listFolderAsync",
+    "getFileMetadataAsync",
+    "listRootFolderAsync",
+    "getFileMetadataByPathAsync",
+    "createFileAsync",
+    "findFilesByPathAsync",
+    "getFileThumbnailAsync",
+    "createShareLinkAsync",
+    "copyDriveFileAsync",
+    "moveFileAsync"
+   ],
+   "required_config": [],
+   "requires_version": true,
+   "needs_runtime": false,
+   "packages": [
+    "@microsoft/rayfin-connector-m365",
+    "@microsoft/rayfin-connectors"
+   ]
+  },
+  "office365groups": {
+   "auth": [
+    "application",
+    "delegated"
+   ],
+   "operations": [
+    "listGroupsAsync",
+    "listOwnedGroupsAsync",
+    "listGroupMembersAsync",
+    "createCalendarEventAsync",
+    "updateCalendarEventAsync",
+    "calendarDeleteItemAsync"
+   ],
+   "required_config": [],
+   "requires_version": true,
+   "needs_runtime": false,
+   "packages": [
+    "@microsoft/rayfin-connector-m365",
+    "@microsoft/rayfin-connectors"
+   ]
+  },
+  "microsoftforms": {
+   "auth": [
+    "application",
+    "delegated"
+   ],
+   "operations": [
+    "listFormsAsync",
+    "getFormDetailsByIdAsync",
+    "getFormResponseByIdAsync"
+   ],
+   "required_config": [],
+   "requires_version": true,
+   "needs_runtime": false,
+   "packages": [
+    "@microsoft/rayfin-connector-m365",
+    "@microsoft/rayfin-connectors"
+   ]
+  },
+  "planner": {
+   "auth": [
+    "application",
+    "delegated"
+   ],
+   "operations": [
+    "listMyTasksAsync",
+    "listGroupPlansAsync",
+    "listBucketsAsync",
+    "listTasksAsync",
+    "getTaskAsync",
+    "getTaskDetailsAsync",
+    "createTaskAsync",
+    "updateTaskAsync",
+    "listGroupsAsync",
+    "updateTaskDetailsAsync",
+    "assignUsersAsync",
+    "unassignUsersAsync",
+    "deleteTaskAsync"
+   ],
+   "required_config": [],
+   "requires_version": true,
+   "needs_runtime": false,
+   "packages": [
+    "@microsoft/rayfin-connector-m365",
+    "@microsoft/rayfin-connectors"
+   ]
+  },
+  "azuread": {
+   "auth": [
+    "application",
+    "delegated"
+   ],
+   "operations": [
+    "getUserAsync",
+    "getGroupAsync",
+    "getGroupMembersAsync",
+    "checkMemberGroupsAsync",
+    "getMemberGroupsAsync"
+   ],
+   "required_config": [],
+   "requires_version": true,
+   "needs_runtime": false,
+   "packages": [
+    "@microsoft/rayfin-connector-entra",
+    "@microsoft/rayfin-connectors"
+   ]
+  }
+ }
+}

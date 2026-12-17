@@ -29,7 +29,7 @@ def load_catalog(path: Path | None = None) -> list[dict[str, Any]]:
     data = json.loads(path.read_text(encoding="utf-8"))
     rules = data.get("rules") if isinstance(data, dict) else None
     if not isinstance(rules, list):
-        raise NotebookCatalogError("a notebook rules file is an object with a 'rules' list")
+        raise NotebookCatalogError("a rules file is an object with a 'rules' list")
     seen: set[str] = set()
     for rule in rules:
         if not isinstance(rule, dict) or not isinstance(rule.get("id"), str):
@@ -57,22 +57,22 @@ def is_active(rule: dict[str, Any]) -> bool:
 _MAX_REASON_LENGTH = 200
 
 
-def _reasons(disable: Any) -> dict[str, str]:
-    """``{rule ID: reason}`` from ``rules.notebook.disable``; empty for the plain list form."""
+def _reasons(disable: Any, section: str) -> dict[str, str]:
+    """``{rule ID: reason}`` from ``rules.<section>.disable``; empty for the plain list form."""
     if not isinstance(disable, dict):
         return {}
     for rule_id, reason in disable.items():
         one_line = isinstance(reason, str) and reason.strip() and reason.isprintable()
         if not one_line or len(reason) > _MAX_REASON_LENGTH:
             raise NotebookCatalogError(
-                f"rules.notebook.disable.{rule_id}: the reason must be one line of at most "
+                f"rules.{section}.disable.{rule_id}: the reason must be one line of at most "
                 f"{_MAX_REASON_LENGTH} printable characters, got {reason!r:.60}"
             )
     return {rule_id: reason.strip() for rule_id, reason in disable.items()}
 
 
-def apply_overlay(catalog_path: Path, overlay: dict[str, Any]) -> dict[str, Any]:
-    """The catalog document at ``catalog_path`` with ``rules.notebook`` from fab-test.yml applied.
+def apply_overlay(catalog_path: Path, overlay: dict[str, Any], section: str = "notebook") -> dict[str, Any]:
+    """The catalog document at ``catalog_path`` with ``rules.<section>`` from fab-test.yml applied.
 
     ``disable`` lists rule IDs, or maps each to a reason the report shows in its
     skip row; ``severity`` maps an ID to ``error``, ``warning`` or ``info``. An
@@ -83,14 +83,14 @@ def apply_overlay(catalog_path: Path, overlay: dict[str, Any]) -> dict[str, Any]
     disable, severity = overlay.get("disable", []), overlay.get("severity", {})
     unknown = sorted((set(disable) | set(severity)) - {rule["id"] for rule in rules})
     if unknown:
-        raise NotebookCatalogError(f"rules.notebook names rule ID(s) not in {catalog_path.name}: {', '.join(unknown)}")
+        raise NotebookCatalogError(f"rules.{section} names rule ID(s) not in {catalog_path.name}: {', '.join(unknown)}")
     bad = {rule_id: label for rule_id, label in severity.items() if label not in SEVERITIES}
     if bad:
         rule_id, label = next(iter(bad.items()))
         raise NotebookCatalogError(
-            f"rules.notebook.severity.{rule_id}: unknown severity {label!r}; use {', '.join(SEVERITIES)}"
+            f"rules.{section}.severity.{rule_id}: unknown severity {label!r}; use {', '.join(SEVERITIES)}"
         )
-    reasons = _reasons(disable)
+    reasons = _reasons(disable, section)
     for rule in rules:
         if rule["id"] in disable:
             rule["disabled"] = True

@@ -206,10 +206,9 @@ _SUBCOMMAND_ALIASES = {
     "data-agent": "data_agent",
     "data_agent": "data_agent",
     "agent": "data_agent",
-    "pql-test": "pql_test",
-    "pql_test": "pql_test",
-    "pql-lint": "pql_lint",
-    "pql_lint": "pql_lint",
+    "pql-test": "pql_test", "pql_test": "pql_test",
+    "pql-lint": "pql_lint", "pql_lint": "pql_lint",
+    "fabric-app": "fabric_app", "fabric_app": "fabric_app", "app": "fabric_app", "rayfin": "fabric_app",
     "skills": "skill",
 }
 
@@ -220,6 +219,7 @@ _CANONICAL_TO_REGISTRY_KEY = {
     "data-agent": "data_agent",
     "pql-test": "pql_test",
     "pql-lint": "pql_lint",
+    "fabric-app": "fabric_app",
 }
 _REGISTRY_KEY_TO_CANONICAL = {v: k for k, v in _CANONICAL_TO_REGISTRY_KEY.items()}
 

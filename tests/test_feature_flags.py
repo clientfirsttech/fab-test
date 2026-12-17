@@ -62,7 +62,7 @@ def test_flag_defaults_follow_each_features_release_step(monkeypatch):
     data_agent flipped on 2026-11-21 after a live run against a deployed agent, notebook on 2026-12-08
     after a live run against fab-test-working-area; sqldb_test is still off.
     """
-    assert flags._FEATURES == {"data_agent": True, "notebook": True, "sqldb_test": False}
+    assert flags._FEATURES == {"data_agent": True, "notebook": True, "fabric_app": False, "sqldb_test": False}
     for name in _FEATURES:
         monkeypatch.delenv(flags.env_var(name))
     assert flags.is_enabled("data_agent")

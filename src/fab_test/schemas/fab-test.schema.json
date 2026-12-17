@@ -90,6 +90,9 @@
         },
         "notebook": {
           "$ref": "#/$defs/notebookOverlay"
+        },
+        "fabric_app": {
+          "$ref": "#/$defs/notebookOverlay"
         }
       }
     },
@@ -221,7 +224,7 @@
     "notebookOverlay": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Notebook overlay: checks are built in and take no settings, so there is no extend or settings.",
+      "description": "Notebook and Fabric App overlay: checks are built in and take no settings, so there is no extend or settings.",
       "properties": {
         "disable": {
           "oneOf": [

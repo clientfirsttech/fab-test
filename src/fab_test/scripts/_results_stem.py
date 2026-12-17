@@ -16,7 +16,14 @@ from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 
+from ._fabric_app_project import app_stem, is_source_project
+
 _SUFFIXED: dict[Path, str] = {}
+
+
+def artifact_stem(artifact: Path) -> str:
+    """The artifact's name without its type. A Rayfin project folder has no type, so ``my.app`` stays whole."""
+    return app_stem(artifact) if is_source_project(artifact) else artifact.stem
 
 
 def _disambiguator(artifact: Path, root: Path) -> str:
@@ -31,15 +38,16 @@ def _disambiguator(artifact: Path, root: Path) -> str:
 def register_stems(artifacts: Iterable[Path], root: Path) -> None:
     """Record which of ``artifacts`` share a stem. Pass the whole scan, never a narrowed subset."""
     found = list(artifacts)
-    counts = Counter(a.stem for a in found)
+    counts = Counter(artifact_stem(a) for a in found)
     for artifact in found:
         key = artifact.resolve()
-        if counts[artifact.stem] > 1:
-            _SUFFIXED[key] = f"{artifact.stem}-{_disambiguator(artifact, root)}"
+        stem = artifact_stem(artifact)
+        if counts[stem] > 1:
+            _SUFFIXED[key] = f"{stem}-{_disambiguator(artifact, root)}"
         else:
             _SUFFIXED.pop(key, None)
 
 
 def results_stem(artifact: Path) -> str:
     """The results folder name for ``artifact``: its stem, suffixed only on a collision."""
-    return _SUFFIXED.get(artifact.resolve(), artifact.stem)
+    return _SUFFIXED.get(artifact.resolve()) or artifact_stem(artifact)

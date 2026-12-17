@@ -1,0 +1,182 @@
+"""`fab-test fabric-app` through the installed console script (Fabric App Static Analysis epic).
+
+Runs the real executable, with ``FAB_TEST_ENABLE_FABRIC_APP=1``, on the Rayfin
+fixtures and on small projects in tmp_path.
+
+    pytest tests/test_fabric_app_command.py
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from fab_test.scripts._metadata import FABRIC_APP_RULES, PACKAGED_METADATA
+from fab_test.scripts._notebook_catalog import is_active, load_catalog
+
+pytestmark = [pytest.mark.fabric_app, pytest.mark.fab_test]
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fabric-artifacts"
+APPS = sorted(path.parent for path in FIXTURES.glob("rayfin-*/FIXTURE.md"))
+IMPLEMENTED = {rule["id"] for rule in load_catalog(PACKAGED_METADATA / FABRIC_APP_RULES) if is_active(rule)}
+CONFIG = "services:\n  auth: {}\n  data: {}\n"
+
+
+def _project(folder, config=CONFIG):
+    (folder / "rayfin").mkdir(parents=True)
+    (folder / "rayfin" / "rayfin.yml").write_text(config, encoding="utf-8")
+    (folder / "package.json").write_text("{}", encoding="utf-8")
+    return folder
+
+
+def _fab_test(cwd, *argv):
+    executable = shutil.which("fab-test")
+    assert executable, "the fab-test console script is not on PATH; put the venv's Scripts first"
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("FAB_TEST_ENABLE_", "GITHUB_"))}
+    env.update(CI="0", TF_BUILD="", FAB_TEST_ENABLE_FABRIC_APP="1")
+    runs = argv[0] not in {"list", "explain", "doctor", "config"}
+    return subprocess.run([executable, *argv, *(["--no-telemetry"] if runs else [])], cwd=cwd, capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", env=env, check=False, timeout=120)
+
+
+def _envelope(cwd, stem):
+    return json.loads((cwd / "fab-test-results" / "fabric_app" / stem / "envelope.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("app", APPS, ids=lambda path: path.name)
+def test_given_a_fixture_should_report_exactly_what_its_fixture_file_expects(tmp_path, app):
+    table = (app / "FIXTURE.md").read_text(encoding="utf-8").split("## Expected findings")[1]
+    expected = set(re.findall(r"^\| ([A-Z]+-\d+) ", table, re.M)) & IMPLEMENTED
+
+    run = _fab_test(tmp_path, "fabric-app", str(app))
+
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert {f["rule"] for f in _envelope(tmp_path, app.name)["findings"]} == expected
+
+
+def test_given_every_fixture_should_find_them_all():
+    assert len(APPS) == 6
+
+
+def test_given_a_repository_that_is_the_project_should_check_it(tmp_path):
+    app = _project(tmp_path / "my.app", CONFIG + "  functions: {enabled: true}\n")
+
+    run = _fab_test(app, "fabric-app", "-v")
+
+    assert run.returncode == 1, run.stdout + run.stderr
+    assert [f["rule"] for f in _envelope(app, "my.app")["findings"]] == ["CFG-07"]
+    assert run.stdout.count("CFG-07") == 1, run.stdout
+
+
+def test_given_a_repository_of_apps_should_skip_installed_and_example_projects(tmp_path):
+    _project(tmp_path / "apps" / "one")
+    _project(tmp_path / "apps" / "two")
+    _project(tmp_path / "node_modules" / "template")
+    _project(tmp_path / ".agents" / "example")
+
+    run = _fab_test(tmp_path, "fabric-app", "--format", "json")
+
+    assert run.returncode == 0, run.stderr
+    assert {a["artifact"] for a in json.loads(run.stdout)["artifacts"]} == {"one", "two"}
+
+
+def test_given_two_apps_with_one_name_should_keep_both_results(tmp_path):
+    _project(tmp_path / "a" / "web")
+    _project(tmp_path / "b" / "web", CONFIG + "publishable_key: pk-abc\n")
+
+    run = _fab_test(tmp_path, "fabric-app")
+
+    envelopes = (tmp_path / "fab-test-results" / "fabric_app").glob("*/envelope.json")
+    statuses = sorted(json.loads(path.read_text(encoding="utf-8"))["status"] for path in envelopes)
+    assert statuses == ["passed", "warning"], run.stdout + run.stderr
+
+
+@pytest.mark.parametrize("target", [
+    ("my-app.AppBackend",), ("--artifact", "my-app"), ("apps/my-app",),
+])
+def test_given_an_app_named_any_way_should_check_that_app_alone(tmp_path, target):
+    _project(tmp_path / "apps" / "my-app")
+    _project(tmp_path / "apps" / "other")
+
+    run = _fab_test(tmp_path, "fabric-app", *target, "--format", "json")
+
+    assert run.returncode == 0, run.stderr
+    assert [a["artifact"] for a in json.loads(run.stdout)["artifacts"]] == ["my-app"]
+
+
+def test_given_every_command_that_discovers_should_find_the_same_apps(tmp_path):
+    _project(tmp_path / "apps" / "one")
+    _project(tmp_path / "node_modules" / "two")
+
+    listed = json.loads(_fab_test(tmp_path, "list", "--format", "json").stdout)
+    preview = _fab_test(tmp_path, "fabric-app", "--dry-run").stdout
+    local = _fab_test(tmp_path, "local", "--dry-run").stdout
+
+    assert "fabric_app" in json.dumps(listed)
+    assert "1 artifact(s)" in preview and "one" in preview
+    assert "one" in local and "two" not in local
+
+
+def test_given_local_should_run_fabric_app_on_a_project_with_no_power_bi_files(tmp_path):
+    _project(tmp_path / "app")
+
+    run = _fab_test(tmp_path, "local")
+
+    assert _envelope(tmp_path, "app")["status"] == "passed", run.stdout + run.stderr
+
+
+def test_given_a_rule_disabled_in_fab_test_yml_should_skip_it_with_the_reason(tmp_path):
+    _project(tmp_path / "app", CONFIG + "publishable_key: pk-abc\n")
+    (tmp_path / "fab-test.yml").write_text(
+        'rules:\n  fabric_app:\n    disable: {CFG-08: "older CLI"}\n', encoding="utf-8")
+
+    run = _fab_test(tmp_path, "fabric-app")
+
+    assert run.returncode == 0, run.stdout + run.stderr
+    rows = [r for r in _envelope(tmp_path, "app")["test_results"] if r["rule"] == "CFG-08"]
+    assert [(r["status"], r["message"]) for r in rows] == [("skip", "disabled: older CLI")]
+
+
+def test_given_workspace_should_refuse_with_what_to_do(tmp_path):
+    run = _fab_test(tmp_path, "fabric-app", "--workspace", "Sales")
+
+    assert run.returncode == 2
+    assert "--workspace isn't supported yet" in run.stderr and ".AppBackend" in run.stderr
+
+
+@pytest.mark.parametrize("target", ["local/app", "Sales.Workspace/app.AppBackend"])
+def test_given_a_target_not_on_disk_should_refuse_and_name_what_works(tmp_path, target):
+    _project(tmp_path / "app")
+
+    run = _fab_test(tmp_path, "fabric-app", target)
+
+    assert run.returncode == 2, run.stdout + run.stderr
+    assert "Use a path" in run.stdout + run.stderr
+
+
+def test_given_no_app_should_name_what_it_looked_for(tmp_path):
+    run = _fab_test(tmp_path, "fabric-app")
+
+    assert run.returncode == 0
+    assert "rayfin/rayfin.yml" in run.stdout, run.stdout
+
+
+def test_given_a_target_that_is_not_an_app_should_not_pass_silently(tmp_path):
+    (tmp_path / "plain").mkdir()
+
+    run = _fab_test(tmp_path, "fabric-app", "plain")
+
+    assert "no Rayfin project" in run.stdout + run.stderr
+
+
+def test_given_a_missing_rules_file_should_fail(tmp_path):
+    _project(tmp_path / "app")
+
+    run = _fab_test(tmp_path, "fabric-app", "--rules-path", "missing.json")
+
+    assert run.returncode == 1
+    assert [f["rule"] for f in _envelope(tmp_path, "app")["findings"]] == ["RULES"]

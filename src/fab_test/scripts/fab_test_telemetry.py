@@ -19,6 +19,7 @@ from fab_test import __version__ as _FAB_TEST_VERSION
 from ._analyzer_envelope import severity_counts
 from ._cli_utils import narrate
 from ._fab_test_context import REPO_ROOT
+from ._fabric_app_project import ITEM_SUFFIX, is_source_project
 from ._git_context import git_command_output, git_context
 from ._results_stem import results_stem
 from ._telemetry import TelemetryDecision, telemetry_decision
@@ -32,6 +33,12 @@ from .lakehouse_logger import LakehouseSink
 # a Fabric type, so its one exception is named here rather than every
 # consumer of this field re-deriving the same override.
 _FLAT_FILE_ARTIFACT_TYPES = {"rdl": "PaginatedReport"}
+
+
+def _artifact_type(artifact: Path) -> str:
+    """The Fabric type. A Rayfin project deploys as an AppBackend, though its folder name has no type."""
+    suffix = (ITEM_SUFFIX if is_source_project(artifact) else artifact.suffix).lstrip(".")
+    return _FLAT_FILE_ARTIFACT_TYPES.get(suffix, suffix)
 
 
 def _telemetry_table(analyzer: str) -> str:
@@ -429,9 +436,7 @@ def _build_telemetry_payload(
     payload = {
         "timestamp": datetime.now(UTC).isoformat(),
         "artifact_name": results_stem(artifact),
-        "artifact_type": _FLAT_FILE_ARTIFACT_TYPES.get(
-            artifact.suffix.lstrip("."), artifact.suffix.lstrip(".")
-        ),
+        "artifact_type": _artifact_type(artifact),
         "commit_sha": ctx.get("commit", ""),
         "workflow_run_id": ctx.get("workflow_run_id", ""),
         "repository": ctx.get("repository", ""),

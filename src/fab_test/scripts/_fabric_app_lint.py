@@ -1,0 +1,96 @@
+"""The fabric-app analyzer: the rule catalog applied to one Fabric App.
+
+A rule that fired has a row per finding; one that was checked and didn't is
+``pass``; one that couldn't be checked is ``skip`` with the reason, never
+``pass``. Planned rules leave no trace.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, NamedTuple
+
+from ._ci import under_ci
+from ._fabric_app_config_rules import Hit, config_hits, quoted
+from ._fabric_app_connectors import TYPE_DEPENDENT, connector_hits, is_connector_name, load_connector_table
+from ._fabric_app_project import config_file, is_source_project
+from ._fabric_app_yaml import RayfinYamlError, load_rayfin_yaml
+from ._notebook_catalog import is_active
+
+UNAPPLIED, UNSUPPORTED, PARSE = "APP.unapplied", "APP.unsupported", "PARSE"
+
+
+class _Checked(NamedTuple):
+    hits: list[Hit]
+    extra: list[dict[str, Any]]  # findings that aren't catalog rules
+    skipped: dict[str, str]  # rule ID -> why it wasn't checked
+
+
+def _unapplied(folder: Path) -> dict[str, Any]:
+    """A deployed item holds no source: a warning, and an error under CI, never a silent pass."""
+    return {"rule": UNAPPLIED, "severity": "error" if under_ci() else "warning", "object": folder.name,
+            "message": "this is a deployed app, so only its rayfin.yml was checked: it holds no source code, packages "
+                       "or lockfile. Run fab-test fabric-app on the source project (the folder with rayfin/rayfin.yml)"}
+
+
+def _check(path: Path, deployed: bool) -> _Checked:
+    config = load_rayfin_yaml(path)
+    for key, first, line in config.duplicates:
+        if not is_connector_name(key):
+            raise RayfinYamlError(f"line {line}: {'.'.join(map(str, key))} is already set on line {first}; keep one")
+    table = load_connector_table()
+    hits, unknown, declared = connector_hits(config, table)
+    skipped = {} if declared else dict.fromkeys((*TYPE_DEPENDENT, "CON-05"), "the app declares no connectors")
+    extra = []
+    for connector in unknown:
+        reason = (f"fab-test doesn't know connector type {quoted(connector.type)} "
+                  f"(its table is from Rayfin {table['rayfin_version']})")
+        skipped.update(dict.fromkeys(TYPE_DEPENDENT, reason))
+        extra.append({"rule": UNSUPPORTED, "severity": "info", "object": f"{path.name}:{config.line(*connector.path)}",
+                      "message": f"{connector.label}: {reason}; check its auth, operations and fields by hand"})
+    return _Checked([*config_hits(config, deployed=deployed), *hits], extra, skipped)
+
+
+def _links(rule: dict[str, Any]) -> dict[str, Any]:
+    return {"source_urls": rule["source_urls"]} if rule.get("source_urls") else {}
+
+
+def analyze(folder: Path, catalog: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """``(findings, test_results)`` for the app in ``folder``."""
+    active = [rule for rule in catalog if is_active(rule)]
+    enabled = {rule["id"]: rule for rule in active if not rule.get("disabled")}
+    path = config_file(folder)
+    deployed = not is_source_project(folder)
+    try:
+        checked = _check(path, deployed)
+    except RayfinYamlError as exc:
+        failure = {"rule": PARSE, "severity": "error", "object": path.name, "message": f"{path.name} {exc}"}
+        checked = _Checked([], [failure], dict.fromkeys(enabled, f"{path.name} could not be read"))
+    findings = ([_unapplied(folder)] if deployed else []) + checked.extra
+    findings += [
+        {"rule": hit.rule, "severity": enabled[hit.rule]["severity"], "object": f"{path.name}:{hit.line}",
+         "message": hit.message, **_links(enabled[hit.rule])}
+        for hit in checked.hits if hit.rule in enabled
+    ]
+    findings = [{**finding, "check": "rules"} for finding in findings]
+    return findings, _rows(active, findings, checked.skipped)
+
+
+def _rows(active: list[dict], findings: list[dict], skipped: dict[str, str]) -> list[dict[str, Any]]:
+    catalog_ids = {rule["id"] for rule in active}
+    rows = [{**f, "status": f["severity"]} for f in findings if f["rule"] not in catalog_ids]
+    for rule in active:
+        hits = [f for f in findings if f["rule"] == rule["id"]]
+        if hits:
+            rows += [{**f, "status": f["severity"]} for f in hits]
+            continue
+        base = {"rule": rule["id"], "severity": rule["severity"], "object": "", **_links(rule)}
+        reason = skipped.get(rule["id"])
+        if rule.get("disabled"):
+            why = rule.get("disabled_reason")
+            rows.append({**base, "message": f"disabled: {why}" if why else rule["description"], "status": "skip"})
+        elif reason:
+            rows.append({**base, "message": reason, "status": "skip"})
+        else:
+            rows.append({**base, "message": rule["description"], "status": "pass"})
+    return rows

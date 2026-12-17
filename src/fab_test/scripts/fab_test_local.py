@@ -40,17 +40,17 @@ from .fab_test_telemetry import _close_telemetry, _detect_origin, _open_telemetr
 # pql_lint is excluded while it is hidden from the advertised surface
 # (see HIDDEN_ANALYZERS): a bundle should not run what the CLI does not
 # offer. It remains fully invocable on its own.
-# A feature-flagged entry (notebook) runs only while its flag is on: see local_analyzers.
-_LOCAL_ANALYZERS = ("bpa", "pbir", "pql_test", "rdl", "notebook")
+# A feature-flagged entry (notebook, fabric_app) runs only while its flag is on: see local_analyzers.
+_LOCAL_ANALYZERS = ("bpa", "pbir", "pql_test", "rdl", "notebook", "fabric_app")
 
 # rdl's artifact is a flat .rdl file, never part of a .pbip pairing --
 # _project_matches_glob has nothing to match it against, so its dry-run
 # preview discovers directly instead of reading it off `projects`.
 _FLAT_FILE_ANALYZERS = frozenset({"rdl"})
 
-# A .Notebook folder is never in a .pbip project either, so its dry-run
-# preview also discovers notebooks directly.
-_NON_PBIP_FOLDER_ANALYZERS = frozenset({"notebook"})
+# A .Notebook folder or a Fabric App is never in a .pbip project either, so
+# their dry-run preview also discovers them directly.
+_NON_PBIP_FOLDER_ANALYZERS = frozenset({"notebook", "fabric_app"})
 
 
 def local_analyzers() -> tuple[str, ...]:

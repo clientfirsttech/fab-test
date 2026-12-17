@@ -48,7 +48,8 @@ _JSON_NAME = {**_BOOTSTRAP_REGISTRY_NAME, "pql_lint": "pqlint"}
 
 # The Fabric item type each artifact glob reads, as artifact_analyzers keys it.
 _GLOB_TYPE = {
-    "*.SemanticModel": "SemanticModel", "*.Report": "Report", "*.rdl": "PaginatedReport", "*.Notebook": "Notebook"
+    "*.SemanticModel": "SemanticModel", "*.Report": "Report", "*.rdl": "PaginatedReport", "*.Notebook": "Notebook",
+    "*.AppBackend": "AppBackend",
 }
 
 

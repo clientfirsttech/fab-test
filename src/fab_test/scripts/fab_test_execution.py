@@ -487,6 +487,10 @@ def _run_one_artifact(
     return (results_stem(artifact), artifact_code)
 
 
+# What an analyzer looks for, when its glob doesn't say it all.
+_SOUGHT = {"fabric_app": "Rayfin project (rayfin/rayfin.yml beside package.json) or *.AppBackend folder"}
+
+
 def _report_no_artifacts(name: str, glob: str, args: argparse.Namespace, *, emit_own_json: bool) -> int:
     """Narrate an empty discovery. Always exits 0 -- nothing matched is not a failure.
 
@@ -504,7 +508,7 @@ def _report_no_artifacts(name: str, glob: str, args: argparse.Namespace, *, emit
         # scan of --artifact-dir turned up would answer a question the
         # caller did not ask.
         narrate(
-            f"  ⚠ fab-test {name}: no {glob} artifact at {target.path}",
+            f"  ⚠ fab-test {name}: no {_SOUGHT.get(name, f'{glob} artifact')} at {target.path}",
             output_format=output_format,
         )
     else:
@@ -513,7 +517,7 @@ def _report_no_artifacts(name: str, glob: str, args: argparse.Namespace, *, emit
         # No `.pbip` clause: pairing enriches a result, and has not decided
         # whether an artifact exists since discovery went suffix-based.
         narrate(
-            f"  ⚠ fab-test {name}: no {glob} artifacts found under {artifact_dir}",
+            f"  ⚠ fab-test {name}: no {_SOUGHT.get(name, f'{glob} artifacts')} found under {artifact_dir}",
             output_format=output_format,
         )
         for line in skipped_checkout_lines(checkouts):

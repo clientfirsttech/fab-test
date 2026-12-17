@@ -290,7 +290,7 @@ def _artifact_summary_line(data: dict[str, Any]) -> str:
 # These wrappers already print their wrapped findings table at -v; repeating
 # it here, truncated, is the duplicate the RDL review found. pbir and bpa
 # predate the shared table and still repeat theirs.
-_WRAPPER_PRINTS_FINDINGS = frozenset({"rdl", "notebook"})
+_WRAPPER_PRINTS_FINDINGS = frozenset({"rdl", "notebook", "fabric_app"})
 
 
 def _print_findings_for_artifact(name: str, stem: str, output_dir: Path) -> None:
