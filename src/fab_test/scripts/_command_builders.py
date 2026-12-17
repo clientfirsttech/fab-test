@@ -535,7 +535,8 @@ def build_fabric_app_command(artifact: Path, args: argparse.Namespace, output_di
     base_ref = getattr(args, "base_ref", None)
     return [sys.executable, "-m", _script_module("invoke_fabric_app"), "--artifact-path", str(artifact),
             "--rules-path", str(rules_path), "--output-path", str(output),
-            *(["--base-ref", base_ref] if base_ref is not None else [])]
+            *(["--base-ref", base_ref] if base_ref is not None else []),
+            *(["--check", ",".join(checks)] if (checks := getattr(args, "fabric_app_checks", None)) else [])]
 
 
 _COMMAND_BUILDERS: dict[str, Any] = {

@@ -96,6 +96,19 @@
         }
       }
     },
+    "fabric_app": {
+      "type": "object",
+      "description": "fab-test fabric-app's settings. --check and FAB_TEST_FABRIC_APP_CHECK win over these.",
+      "additionalProperties": false,
+      "properties": {
+        "check": {
+          "type": "array",
+          "description": "The checks to run, replacing the default of every check.",
+          "minItems": 1,
+          "items": {"enum": ["rules", "secrets"]}
+        }
+      }
+    },
     "telemetry": {
       "type": "object",
       "description": "Where analyzer telemetry is sent. Configuring a complete destination is what enables shipping -- there is no separate on switch. --no-telemetry still refuses, --telemetry still forces, and ENABLE_EVENTHOUSE_LOGGING still applies.",

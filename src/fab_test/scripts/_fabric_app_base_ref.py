@@ -9,22 +9,18 @@ files count, so a local run sees what the pull request will hold.
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import re
 import subprocess
-import sys
 from pathlib import Path
 from typing import NamedTuple
 
 from ._fabric_app_config_rules import Hit, quoted
 from ._fabric_app_package_rules import SEMVER, PackageFile
 from ._fabric_app_project import SKIPPED_DIRS
-from ._feature_flags import is_enabled
 
 RULE = "VER-03"
-FABRIC_APP_ONLY = ("--base-ref",)  # flags no other command takes (decision 3)
 _TIMEOUT = 60
 _NAMED = 3  # changed files named in a message
 _NOT_SOURCE_DIRS = SKIPPED_DIRS | {"__tests__"}
@@ -161,35 +157,3 @@ def ver03_hits(folder: Path, package: PackageFile | None, ref: str | None) -> Ve
     except (BaseRefError, OSError, subprocess.SubprocessError) as exc:
         return Ver03([], {RULE: str(exc)}, str(exc))
 
-
-# --------------------------------------------------------------------------- #
-# The CLI's side
-# --------------------------------------------------------------------------- #
-
-
-def refused_flag(unknown: list[str]) -> str | None:
-    """Why another command can't take a ``fabric-app`` flag, or None: argparse's own message stays for the rest."""
-    if not is_enabled("fabric_app"):
-        return None
-    for token in unknown:
-        flag = token.split("=", 1)[0]
-        if flag in FABRIC_APP_ONLY:
-            return f"{flag} belongs to fab-test fabric-app alone; run fab-test fabric-app {flag} REF"
-    return None
-
-
-def prepare_base_ref(args: argparse.Namespace) -> int | None:
-    """Exit 2 before any check runs when ``--base-ref`` names nothing git can compare with."""
-    ref = getattr(args, "base_ref", None)
-    if ref is None:
-        return None
-    target = getattr(args, "resolved_target", None)
-    where = target.path if target is not None and target.path is not None else Path(args.artifact_dir)
-    if not where.is_dir():
-        where = where.parent if where.parent.is_dir() else Path(args.artifact_dir)
-    try:
-        resolve_base_ref(where, ref)
-    except BaseRefError as exc:
-        print(f"  ✗ fab-test: --base-ref: {exc}", file=sys.stderr)
-        return 2
-    return None

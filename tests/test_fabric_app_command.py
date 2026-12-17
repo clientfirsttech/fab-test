@@ -35,11 +35,11 @@ def _project(folder, config=CONFIG):
     return folder
 
 
-def _fab_test(cwd, *argv):
+def _fab_test(cwd, *argv, extra_env=None):
     executable = shutil.which("fab-test")
     assert executable, "the fab-test console script is not on PATH; put the venv's Scripts first"
     env = {k: v for k, v in os.environ.items() if not k.startswith(("FAB_TEST_ENABLE_", "GITHUB_"))}
-    env.update(CI="0", TF_BUILD="", FAB_TEST_ENABLE_FABRIC_APP="1")
+    env.update(CI="0", TF_BUILD="", FAB_TEST_ENABLE_FABRIC_APP="1", **(extra_env or {}))
     runs = argv[0] not in {"list", "explain", "doctor", "config"}
     if runs:
         seed_gitleaks(cwd / ".fab-test-tools")  # the CLI's root is its working folder; no run downloads gitleaks
@@ -235,4 +235,59 @@ def test_given_base_ref_on_another_command_should_refuse_naming_fabric_app(tmp_p
 
     assert run.returncode == 2, run.stdout + run.stderr
     assert "--base-ref belongs to fab-test fabric-app" in run.stderr
+    assert "unrecognized arguments" not in run.stderr
+
+
+def _selected(cwd, stem="app"):
+    """``(checks, {rule: status})`` from a run's envelope."""
+    envelope = _envelope(cwd, stem)
+    return envelope["checks"], {row["rule"]: row["status"] for row in envelope["test_results"]}
+
+
+@pytest.mark.parametrize(("argv", "env", "config", "checks"), [
+    (["--check", "rules"], {}, None, ["rules"]),
+    ([], {"FAB_TEST_FABRIC_APP_CHECK": "secrets"}, None, ["secrets"]),
+    ([], {}, "fabric_app:\n  check: [secrets]\n", ["secrets"]),
+    (["--check", "rules"], {"FAB_TEST_FABRIC_APP_CHECK": "secrets"}, None, ["rules"]),
+    ([], {"FAB_TEST_FABRIC_APP_CHECK": "rules"}, "fabric_app:\n  check: [secrets]\n", ["rules"]),
+    ([], {}, None, ["rules", "secrets"]),
+], ids=["flag", "environment", "fab-test-yml", "flag-over-environment", "environment-over-file", "default"])
+def test_given_checks_from_the_flag_environment_or_file_should_run_exactly_those(tmp_path, argv, env, config, checks):
+    _project(tmp_path / "app")
+    if config:
+        (tmp_path / "fab-test.yml").write_text(config, encoding="utf-8")
+
+    run = _fab_test(tmp_path, "fabric-app", *argv, extra_env=env)
+
+    assert run.returncode == 0, run.stdout + run.stderr
+    selected, statuses = _selected(tmp_path)
+    assert selected == checks
+    assert (statuses["SEC-03"] == "skip") is ("secrets" not in checks)
+    assert (statuses["CFG-01"] == "skip") is ("rules" not in checks)
+
+
+@pytest.mark.parametrize(("argv", "env", "config", "says"), [
+    (["--check", "rule"], {}, None, "--check: unknown check 'rule' (did you mean 'rules'?)"),
+    ([], {"FAB_TEST_FABRIC_APP_CHECK": "secret"}, None,
+     "FAB_TEST_FABRIC_APP_CHECK: unknown check 'secret' (did you mean 'secrets'?)"),
+    ([], {}, "fabric_app:\n  check: rules\n", "config key 'fabric_app.check' must be a list of checks"),
+], ids=["flag", "environment", "fab-test-yml"])
+def test_given_a_check_that_does_not_exist_should_refuse_before_any_check(tmp_path, argv, env, config, says):
+    _project(tmp_path / "app")
+    if config:
+        (tmp_path / "fab-test.yml").write_text(config, encoding="utf-8")
+
+    run = _fab_test(tmp_path, "fabric-app", *argv, extra_env=env)
+
+    assert run.returncode == 2, run.stdout + run.stderr
+    assert says in run.stderr
+    assert not (tmp_path / "fab-test-results" / "fabric_app").exists()
+
+
+@pytest.mark.parametrize("argv", [["bpa", "--check", "rules"], ["all", "--check=rules"]], ids=["bpa", "all"])
+def test_given_check_on_another_command_should_refuse_naming_fabric_app(tmp_path, argv):
+    run = _fab_test(tmp_path, *argv)
+
+    assert run.returncode == 2, run.stdout + run.stderr
+    assert "--check belongs to fab-test fabric-app" in run.stderr
     assert "unrecognized arguments" not in run.stderr

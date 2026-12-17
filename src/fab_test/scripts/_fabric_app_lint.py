@@ -16,6 +16,7 @@ from ._ci import under_ci
 from ._fabric_app_auth import AUTH_RULES, Auth, auth_hits
 from ._fabric_app_base_ref import Ver03, ver03_hits
 from ._fabric_app_budgets import Measure, budget_hits
+from ._fabric_app_checks import CHECKS, check_of, listed
 from ._fabric_app_config_rules import Hit, config_hits, quoted
 from ._fabric_app_connector_source import SOURCE_CON_RULES, ConnectorSource, connector_source_hits
 from ._fabric_app_connectors import (
@@ -145,6 +146,9 @@ def _source(folder: Path, enabled: dict[str, Any], measure: Measure, scan: Scan,
         return _Checked([], [], {rule: "a deployed app holds no package.json, lockfile or tsconfig"
                                  for rule in enabled
                                  if not rule.startswith(_CONFIG_FAMILIES) or rule in SOURCE_CON_RULES})
+    leaks, leaks_skipped = _gitleaks_findings(folder, enabled, scan)
+    if not any(check_of(rule) == "rules" for rule in enabled):
+        return _Checked([], leaks, leaks_skipped)  # rules not selected: no Node helper, no git
     packages = read_packages(folder)
     package, skipped = package_hits(folder, packages)
     bumped = ver03_hits(folder, packages.root, base_ref) if "VER-03" in enabled else Ver03([], {}, "")
@@ -168,7 +172,6 @@ def _source(folder: Path, enabled: dict[str, Any], measure: Measure, scan: Scan,
     if stopped:
         reason = budgets.unapplied or auth.unapplied or connectors.unapplied
         notices.append(_tool_unapplied(stopped, "Node helper", reason, "rules"))
-    leaks, leaks_skipped = _gitleaks_findings(folder, enabled, scan)
     return _Checked([*package, *bumped.hits, *compiler, *supply.hits, *secrets, *budgets.hits, *auth.hits,
                      *connectors.hits],
                     [*notices, *leaks],
@@ -181,17 +184,21 @@ def _links(rule: dict[str, Any]) -> dict[str, Any]:
 
 
 def analyze(folder: Path, catalog: list[dict[str, Any]], measure: Measure | None = None,
-            scan: Scan | None = None, base_ref: str | None = None
+            scan: Scan | None = None, base_ref: str | None = None, checks: frozenset[str] = frozenset(CHECKS)
             ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """``(findings, test_results)`` for the app in ``folder``. ``measure`` scores functions for BUD-03 and ``scan``
     finds secrets for SEC-03; by default, fab-test's Node helper and its pinned gitleaks. VER-03 compares the
-    version with ``base_ref``'s, and is skipped without one."""
+    version with ``base_ref``'s, and is skipped without one. A rule whose check isn't in ``checks`` is skipped,
+    and its tool never starts."""
     active = [rule for rule in catalog if is_active(rule)]
-    enabled = {rule["id"]: rule for rule in active if not rule.get("disabled")}
+    chosen = {rule["id"]: rule for rule in active if not rule.get("disabled")}
+    enabled = {rule: spec for rule, spec in chosen.items() if check_of(rule) in checks}
+    ordered = [check for check in CHECKS if check in checks]
+    unselected = dict.fromkeys(chosen.keys() - enabled.keys(), f"not selected: this run's checks are {listed(ordered)}")
     path = config_file(folder)
     deployed = not is_source_project(folder)
     try:
-        config = _check(path, deployed)
+        config = _check(path, deployed) if "rules" in checks else _Checked([], [], {})
     except RayfinYamlError as exc:
         failure = {"rule": PARSE, "severity": "error", "object": path.name, "message": f"{path.name} {exc}"}
         reason = f"{path.name} could not be read"
@@ -204,7 +211,7 @@ def analyze(folder: Path, catalog: list[dict[str, Any]], measure: Measure | None
         for hit in [*config.hits, *source.hits] if hit.rule in enabled
     ]
     findings = [{"check": "rules", **finding} for finding in findings]
-    return findings, _rows(active, findings, {**config.skipped, **source.skipped})
+    return findings, _rows(active, findings, {**config.skipped, **source.skipped, **unselected})
 
 
 def _rows(active: list[dict], findings: list[dict], skipped: dict[str, str]) -> list[dict[str, Any]]:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from collections.abc import Callable
 
+from ._fabric_app_checks import CHECK_ENV, CHECKS
 from .fab_test_registry import _DEFAULT_FABRIC_APP_RULES
 
 
@@ -32,3 +33,6 @@ def add_fabric_app_parser(subs: argparse._SubParsersAction, add_common_flags: Ca
     app.add_argument("--base-ref", default=None, metavar="REF",
                      help="Git ref to compare with: VER-03 fails when source changed since REF and package.json's "
                           "version didn't go up (such as origin/main; CI must fetch it). Skipped without it")
+    app.add_argument("--check", default=None, metavar="CHECKS",
+                     help=f"Comma list of checks to run, replacing the default: {', '.join(CHECKS)} "
+                          f"[default: {CHECK_ENV}, then fabric_app.check in fab-test.yml, then every check]")

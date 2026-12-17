@@ -16,6 +16,8 @@ from typing import Any
 
 import yaml
 
+from ._fabric_app_checks import validate_settings
+
 CONFIG_FILENAME = "fab-test.yml"
 
 # The ladder ANALYZER_VERBOSITY, -q, -v and -vv all name. Ordered quietest first.
@@ -68,6 +70,9 @@ _VALID_KEYS: dict[str, type] = {
     # destination is not a finding that looks wrong, it is telemetry that
     # silently lands nowhere.
     "telemetry": dict,
+    # fabric-app's settings (Fabric App Static Analysis decision 3): {"check": [rules, secrets]}.
+    # Validated below, so a wrong check name stops the run before any analyzer starts.
+    "fabric_app": dict,
 }
 
 
@@ -258,6 +263,11 @@ def validate_config(config: dict[str, Any]) -> None:
 
     if "telemetry" in config:
         _validate_telemetry(config["telemetry"])
+
+    if "fabric_app" in config:
+        problem = validate_settings(config["fabric_app"])
+        if problem:
+            raise ConfigError(problem)
 
     rules = config.get("rules")
     if isinstance(rules, dict):

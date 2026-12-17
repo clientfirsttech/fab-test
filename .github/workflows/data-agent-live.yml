@@ -29,6 +29,7 @@ on:
       - "src/fab_test/scripts/_clouds.py"
       - "src/fab_test/scripts/_config.py"
       - "src/fab_test/scripts/_credentials.py"
+      - "src/fab_test/scripts/_fabric_app_checks.py"
       - "src/fab_test/scripts/_fabric_app_project.py"
       - "src/fab_test/scripts/_feature_flags.py"
       - "src/fab_test/scripts/_git_context.py"
