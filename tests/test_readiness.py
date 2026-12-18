@@ -17,6 +17,9 @@ from fab_test.scripts import _readiness as readiness
 from fab_test.scripts._analyzer_tool_bootstrap import probe_executable
 from fab_test.scripts._readiness import check_readiness
 
+# pql-test is Windows-only; these cases test what its readiness checks after that gate, on any runner.
+pytestmark = pytest.mark.usefixtures("pql_test_platform_supported")
+
 # A path guaranteed not to exist, so credential/env-file resolution in this
 # module never picks up a real `.fab-test/.env` or `.env` a developer keeps
 # in their own checkout -- these tests must always pass on any machine.

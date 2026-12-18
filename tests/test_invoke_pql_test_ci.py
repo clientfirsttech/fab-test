@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,7 @@ pytestmark = [pytest.mark.pql_test, pytest.mark.analyzers]
 _ROOT = Path(__file__).resolve().parents[1]
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="pql-test runs on Windows only")
 def test_given_ci_deployed_model_runs_no_tests_should_fail(tmp_path):
     cli = shutil.which("fab-test")
     if cli is None:
