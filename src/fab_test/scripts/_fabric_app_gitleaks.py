@@ -11,6 +11,7 @@ archive path is ever written to disk.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import json
@@ -112,7 +113,8 @@ def _install(target: Path, binary: bytes, cache_root: Path) -> None:
         staging.chmod(0o755)
         os.replace(staging, target)
     except OSError as exc:
-        staging.unlink(missing_ok=True)
+        with contextlib.suppress(OSError):  # on Linux a blocked parent is NotADirectoryError, not FileNotFoundError
+            staging.unlink()
         raise GitleaksUnavailableError(f"fab-test couldn't write its tool cache in {cache_root} "
                                        f"({exc.strerror or type(exc).__name__}); free space or fix its permissions, "
                                        "then run again") from exc
