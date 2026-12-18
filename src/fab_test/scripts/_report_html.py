@@ -26,6 +26,7 @@ import os
 import sys
 import webbrowser
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
@@ -78,11 +79,16 @@ div.msg { font-size: 0.85em; }
 #f-error:checked ~ table tr[data-status]:not([data-status="error"]) { display: none; }
 #f-warning:checked ~ table tr[data-status]:not([data-status="warning"]) { display: none; }
 #f-pass:checked ~ table tr[data-status]:not([data-status="pass"]) { display: none; }
+#f-info:checked ~ table tr[data-status]:not([data-status="info"]) { display: none; }
+#f-off:checked ~ table tr[data-status]:not([data-status="off"]) { display: none; }
 .search-box {
   display: block; width: 100%; max-width: 20rem; margin-bottom: 0.75rem;
   padding: 0.35rem 0.6rem; font-size: 0.85rem;
   border: 1px solid #8886; border-radius: 0.4rem; background: transparent; color: inherit;
 }
+.column-filter-label { display: inline-block; margin: 0 0.9rem 0.75rem 0; font-size: 0.85rem; }
+.column-filter { margin-left: 0.35rem; padding: 0.25rem 0.4rem; border: 1px solid #8886; border-radius: 0.4rem;
+  background: transparent; color: inherit; font-size: 0.85rem; }
 .filter-bar table th { cursor: pointer; user-select: none; }
 .filter-bar table th:hover { background: #8882; }
 .sort-arrow { font-size: 0.85em; }
@@ -165,16 +171,21 @@ _SEARCH_SORT_SCRIPT = """<script>
       emptyMsg.hidden = anyVisible;
     }
 
+    // Search and any column dropdowns decide a row together, in one pass, so neither undoes the other.
     var search = bar.querySelector(".search-box");
-    if (search) {
-      search.addEventListener("input", function () {
-        var query = search.value.toLowerCase();
-        rows.forEach(function (row) {
-          row.style.display = row.textContent.toLowerCase().indexOf(query) === -1 ? "none" : "";
+    var pickers = Array.prototype.slice.call(bar.querySelectorAll("select.column-filter"));
+    function applyFilters() {
+      var query = search ? search.value.toLowerCase() : "";
+      rows.forEach(function (row) {
+        var shown = row.textContent.toLowerCase().indexOf(query) !== -1 && pickers.every(function (picker) {
+          return !picker.value || row.cells[Number(picker.dataset.column)].textContent.trim() === picker.value;
         });
-        refreshEmptyMessage();
+        row.style.display = shown ? "" : "none";
       });
+      refreshEmptyMessage();
     }
+    if (search) search.addEventListener("input", applyFilters);
+    pickers.forEach(function (picker) { picker.addEventListener("change", applyFilters); });
     bar.querySelectorAll('input[name="statusFilter"]').forEach(function (radio) {
       radio.addEventListener("change", refreshEmptyMessage);
     });
@@ -220,6 +231,7 @@ def _table(
     status_index: int | None = None,
     msg_index: int | None = None,
     renderers: dict[int, Callable[[Any], str]] | None = None,
+    buckets: list[str] | None = None,
 ) -> str:
     """Render one findings table. ``class_index`` selects the severity cell.
 
@@ -230,12 +242,13 @@ def _table(
     the function that renders its value as HTML instead of escaped text: an
     evidence ``{label: path}`` dict, a ``{label, href}`` report deep link or a
     rule's ``source_urls`` (``_report_cells``), each given only when some row
-    carries one.
+    carries one. ``buckets``, one per row, sets ``data-status`` directly for
+    a page whose filter isn't a row's status (`fab-test rules`).
     """
     renderers = renderers or {}
     head = "".join(f"<th>{escape(h)}</th>" for h in headers)
     body = []
-    for row in rows:
+    for row_number, row in enumerate(rows):
         row_msg_index = msg_index if msg_index is not None else len(row) - 1
         cells = []
         for index, value in enumerate(row):
@@ -248,7 +261,8 @@ def _table(
         marker = row[status_index] if status_index is not None else row[class_index]
         css_class = _row_class(marker)
         class_attr = f' class="{css_class}"' if css_class else ""
-        data_attr = f' data-status="{_status_bucket(marker)}"' if status_index is not None else ""
+        bucket = buckets[row_number] if buckets is not None else _status_bucket(marker)
+        data_attr = f' data-status="{bucket}"' if status_index is not None else ""
         body.append(f"<tr{class_attr}{data_attr}>{''.join(cells)}</tr>")
     return (
         f"<table><thead><tr>{head}</tr></thead>"
@@ -257,21 +271,43 @@ def _table(
 
 
 def report_table(headers: tuple[str, ...], rows: list[tuple], *, class_index: int, status_index: int,
-                 msg_index: int) -> str:
-    """The filterable table every fab-test report uses, for a page that builds its own rows (PBIR's two rule sets)."""
-    return _filterable_table(headers, rows, class_index=class_index, status_index=status_index, msg_index=msg_index)
+                 msg_index: int, **options: Any) -> str:
+    """The filterable table every fab-test report uses, for a page that builds its own rows (PBIR's two rule sets,
+    `fab-test rules`). ``options`` are `_filterable_table`'s renderers and filters (a `TableFilters`)."""
+    return _filterable_table(headers, rows, class_index=class_index, status_index=status_index, msg_index=msg_index,
+                             **options)
 
 
-def _filter_controls() -> str:
-    """Four radio-input tabs, checked state driving the CSS in ``_STYLE``."""
+def _filter_controls(filters: tuple[tuple[str, str], ...] = _STATUS_FILTERS) -> str:
+    """One radio-input tab per filter, checked state driving the CSS in ``_STYLE``."""
     parts = []
-    for key, label in _STATUS_FILTERS:
+    for key, label in filters:
         checked = " checked" if key == "all" else ""
         parts.append(
             f'<input type="radio" name="statusFilter" id="f-{key}"{checked}>'
             f'<label for="f-{key}">{escape(label)}</label>'
         )
     return "".join(parts)
+
+
+@dataclass(frozen=True)
+class TableFilters:
+    """A page's own filter: its buttons, each row's button (``buckets``), and columns given a dropdown."""
+
+    buttons: tuple[tuple[str, str], ...] = _STATUS_FILTERS
+    buckets: list[str] | None = None
+    columns: tuple[int, ...] = ()
+
+
+def _column_filters(headers: tuple[str, ...], rows: list[tuple], columns: tuple[int, ...]) -> str:
+    """A dropdown per column in ``columns``, starting on All and listing each value in that column once."""
+    pickers = []
+    for column in columns:
+        values = sorted({str(row[column]) for row in rows}, key=str.lower)
+        options = "".join(f'<option value="{escape(v)}">{escape(v)}</option>' for v in values)
+        pickers.append(f'<label class="column-filter-label">{escape(headers[column])}<select class="column-filter" '
+                       f'data-column="{column}"><option value="">All</option>{options}</select></label>')
+    return "".join(pickers)
 
 
 def _filterable_table(
@@ -281,6 +317,7 @@ def _filterable_table(
     status_index: int,
     msg_index: int | None = None,
     renderers: dict[int, Callable[[Any], str]] | None = None,
+    filters: TableFilters = TableFilters(),
 ) -> str:
     """A full test-result table with a status filter, search box, and column sort.
 
@@ -295,10 +332,11 @@ def _filterable_table(
         status_index=status_index,
         msg_index=msg_index,
         renderers=renderers,
+        buckets=filters.buckets,
     )
     return (
         '<div class="filter-bar">'
-        f"{_filter_controls()}"
+        f"{_filter_controls(filters.buttons)}{_column_filters(headers, rows, filters.columns)}"
         '<input type="search" class="search-box" placeholder="Search…" aria-label="Search results">'
         f"{table}"
         '<p class="empty-msg" hidden>No matching rows.</p>'

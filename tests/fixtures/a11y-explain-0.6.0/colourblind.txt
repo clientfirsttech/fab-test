@@ -1,0 +1,5 @@
+
+colourblind
+  Flags when series/categories are only distinguishable by hue, which fails for the ~8% of men with colour vision deficiency.
+  Reference: WCAG 1.4.1
+

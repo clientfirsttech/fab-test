@@ -1,0 +1,5 @@
+
+pageTitles
+  Every page needs a visible title so sighted users and screen readers can orient themselves.
+  Reference: WCAG 2.4.2
+

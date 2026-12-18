@@ -1,0 +1,5 @@
+
+targetSize
+  Interactive elements (slicers, buttons) need a minimum click/tap target size.
+  Reference: WCAG 2.5.5, 2.5.8
+

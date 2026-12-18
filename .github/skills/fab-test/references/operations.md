@@ -129,14 +129,15 @@ differ in whether the analyzer ran:
 | `passed` | Ran, nothing failed | 0 | — |
 | `warning` | Ran nothing, or findings below the fail threshold | 0 | `::warning::` |
 | `skipped` | A prerequisite was absent, so the analyzer never ran | 0 | — |
-| `failed` | Real findings at or above the fail threshold | 1 | `::error::` |
+| `failed` | Error findings or a run-level policy failure | 1 | `::error::` |
 | `error` | The wrapped tool itself failed | 1 | `::error::` |
 | `timeout` | The tool exceeded `ANALYZER_TIMEOUT` | 1 | `::error::` |
 | `dry-run` | `--dry-run`: the plan only, nothing executed | 0 | — |
 
-A run that executed no tests is `warning`, never `passed`: zero tests passing is
-not a pass, and a green check is how a caller comes to believe tests ran when
-none did.
+For `pql-test`, an empty local run is a `warning`, never `passed`: zero tests
+passing is not a pass. A deployed-model run in CI fails if discovery is empty
+or all tests fail to connect; explicitly skipped results remain `skipped`.
+Unsupported platforms are refused with exit code 126.
 
 ## Tool Resolution and Local Caching
 
@@ -154,7 +155,7 @@ The committed `install_url` is useful for local development because it lets a te
 
 Downloaded tools are extracted into a per-user tool cache, outside every checkout, recorded in a marker file, and reused on subsequent runs: `%LOCALAPPDATA%\fab-test\tools` on Windows, `~/Library/Caches/fab-test/tools` on macOS, `$XDG_CACHE_HOME/fab-test/tools` or `~/.cache/fab-test/tools` elsewhere. `FAB_TEST_TOOL_CACHE` overrides the folder, for a CI cache step. A cache inside the checkout would be whatever the checkout holds, so a pull request could add a "cached" executable that a fresh CI checkout would then run; the marker is read only when it names a file inside its own cache folder. Earlier versions cached under `.fab-test-tools/` at the repository root; fab-test no longer reads it, and `fab-test clean-tools` removes it along with the per-user cache.
 
-`fabric-app`'s gitleaks and Node helper are cached per user instead, outside every checkout, so a project can never supply the tools that check it: `%LOCALAPPDATA%\fab-test\tools` on Windows, `~/Library/Caches/fab-test/tools` on macOS, `$XDG_CACHE_HOME/fab-test/tools` or `~/.cache/fab-test/tools` elsewhere. `FAB_TEST_TOOL_CACHE` overrides the folder, for a CI cache step. `fab-test clean-tools` removes both caches.
+`fabric-app`'s gitleaks and Node helper are cached there too, so a project can never supply the tools that check it.
 
 ## Pre-flight Checks
 

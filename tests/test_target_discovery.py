@@ -360,6 +360,7 @@ def test_cli_unparseable_target_exits_2(artifact_tree):
 
 
 @pytest.mark.fab_test
+@pytest.mark.skipif(sys.platform != "win32", reason="pql-test runs on Windows only")
 def test_cli_desktop_target_without_an_instance_exits_127(artifact_tree):
     """local/Sales with nothing running is a missing prerequisite, not a rule failure."""
     result = _run_cli(

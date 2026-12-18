@@ -50,6 +50,7 @@ from ._fabric_app_cli import prepare_base_ref, prepare_checks, refused_flag
 from ._mode import ModeError, resolve_mode
 from ._report_html import open_report_conflict
 from ._rule_overlay import RuleOverlayError, validate_rule_overlays
+from ._rules_command import run_rules
 from ._run_manifest import RunManifest
 from ._run_targets import (
     _manifest_target,
@@ -154,6 +155,7 @@ _ADMIN_COMMAND_HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "doctor": _doctor,
     "list": _list_analyzers,
     "explain": _explain_analyzer,
+    "rules": run_rules,
     "config": _config_show,
     "init": _init,
     "skill": _skill,
