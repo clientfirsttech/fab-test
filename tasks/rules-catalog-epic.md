@@ -1,6 +1,6 @@
 # Rules Catalog Epic
 
-**Status**: 🔄 IN PROGRESS on `plan/rules-catalog`; all six decisions approved 2026-12-17; four tasks done, AIDD-reviewed 2026-12-17 (no blocking, four should-fix fixed); Quality gates open
+**Status**: 🔄 IN PROGRESS on `feature/rules-catalog`; all six decisions approved 2026-12-17; four tasks done, AIDD-reviewed 2026-12-17 (no blocking, four should-fix fixed); Quality gates open
 **Goal**: `fab-test rules` lists every rule fab-test checks, for every artifact type, as this project's config leaves them, in the console or as a page that can be searched and filtered.
 
 ## Overview
