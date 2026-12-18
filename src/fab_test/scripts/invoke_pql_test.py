@@ -345,7 +345,17 @@ def run_pql_test(args: argparse.Namespace) -> int:
     # include a summary block (older pql-test versions or mocked stdout).
     test_summary = test_summary or summarize_results(test_results)
     connection_error = discovery_connection_error(f"{proc.stdout or ''}\n{proc.stderr or ''}")
-    status, message = classify(test_summary, findings, proc.returncode, connection_error)
+    service_run = bool(deployed_model(str(artifact_path)) or getattr(args, "workspace_id", ""))
+    status, message = classify(
+        test_summary,
+        findings,
+        proc.returncode,
+        connection_error,
+        fail_on_no_tests=service_run and any(
+            os.environ.get(name, "").strip().lower() not in ("", "0", "false", "no")
+            for name in ("CI", "GITHUB_ACTIONS", "TF_BUILD")
+        ),
+    )
 
     # pql-test's counts describe tests it discovered from the TMDL, not tests
     # it ran. When none of them executed, reporting any count overstates what

@@ -1,0 +1,5 @@
+
+contrast
+  Text and non-text contrast against its background. Text needs 4.5:1, graphical objects (bars, lines, points) need 3:1.
+  Reference: WCAG 1.4.3, 1.4.11
+

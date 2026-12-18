@@ -51,6 +51,9 @@ thresholds you can tune; see [Tune the rules](#tune-the-rules).
 
 ## Tune the rules
 
+`fab-test rules rdl --all` lists these rules as your `fab-test.yml` leaves
+them: what is off, and what severity you changed.
+
 Tune the packaged rules with a `rules.rdl` overlay in `fab-test.yml`; the
 packaged catalog is never edited or forked. `fab-test init` writes this block
 with every setting commented out at its current value, so tuning a rule means

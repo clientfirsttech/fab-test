@@ -129,14 +129,15 @@ differ in whether the analyzer ran:
 | `passed` | Ran, nothing failed | 0 | — |
 | `warning` | Ran nothing, or findings below the fail threshold | 0 | `::warning::` |
 | `skipped` | A prerequisite was absent, so the analyzer never ran | 0 | — |
-| `failed` | Real findings at or above the fail threshold | 1 | `::error::` |
+| `failed` | Error findings or a run-level policy failure | 1 | `::error::` |
 | `error` | The wrapped tool itself failed | 1 | `::error::` |
 | `timeout` | The tool exceeded `ANALYZER_TIMEOUT` | 1 | `::error::` |
 | `dry-run` | `--dry-run`: the plan only, nothing executed | 0 | — |
 
-A run that executed no tests is `warning`, never `passed`: zero tests passing is
-not a pass, and a green check is how a caller comes to believe tests ran when
-none did.
+For `pql-test`, an empty local run is a `warning`, never `passed`: zero tests
+passing is not a pass. A deployed-model run in CI fails if discovery is empty
+or all tests fail to connect; explicitly skipped results remain `skipped`.
+Unsupported platforms are refused with exit code 126.
 
 ## Tool Resolution and Local Caching
 

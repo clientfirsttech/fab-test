@@ -10,11 +10,13 @@ registry tables and the bootstrapped/cloud/desktop analyzer sets read here.
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 from typing import Any
 
 from ._analyzer_tool_bootstrap import (
     UnsupportedPlatformError,
+    load_analyzer_config,
     probe_executable,
     resolve_executable,
 )
@@ -101,24 +103,26 @@ def preflight_error(name: str, args: argparse.Namespace) -> tuple[str, int] | No
     exit code 127 ("command not found") covers any other resolution failure,
     distinguishing an unconfigured machine from a real rule violation (1).
     """
+    pql_test_platform = _pql_test_platform_issue(name)
+    if pql_test_platform:
+        message, _ = pql_test_platform
+        return f"{message}. Run `fab-test pql-test` on a Windows machine or runner.", 126
     if name == "playwright" and not getattr(args, "plan_only", False):
         return _playwright_preflight_error(args)
     if name == "data_agent" and is_enabled(name):
         return _data_agent_preflight_error(args)
-    if name not in _BOOTSTRAPPED_ANALYZERS or not is_enabled(name):
-        return None
-    try:
-        resolve_tool(name, args)
-    except UnsupportedPlatformError as exc:
-        return str(exc), 126
-    except RuntimeError as exc:
-        message = str(exc)
-        flag = _TOOL_FLAG_HINTS.get(name)
-        if flag:
-            message = f"{message}\n  Or pass {flag} <path> on the command line."
-        return message, 127
-    else:
-        return None
+    if name in _BOOTSTRAPPED_ANALYZERS and is_enabled(name):
+        try:
+            resolve_tool(name, args)
+        except UnsupportedPlatformError as exc:
+            return str(exc), 126
+        except RuntimeError as exc:
+            message = str(exc)
+            flag = _TOOL_FLAG_HINTS.get(name)
+            if flag:
+                message = f"{message}\n  Or pass {flag} <path> on the command line."
+            return message, 127
+    return None
 
 
 def _data_agent_preflight_error(args: argparse.Namespace) -> tuple[str, int] | None:
@@ -164,6 +168,17 @@ def check_readiness(name: str, args: argparse.Namespace | None) -> dict[str, Any
     ``probe_executable``'s bootstrapped-tool path ever has a version, and
     only ``_cloud_readiness`` and a runtime fallback ever say ``warning``).
     """
+    platform_issue = _pql_test_platform_issue(name)
+    if platform_issue:
+        reason, remediation = platform_issue
+        return {
+            "ready": False,
+            "status": "error",
+            "resolved_path": None,
+            "reason": reason,
+            "remediation": remediation,
+            "version": None,
+        }
     result = execution_readiness(_readiness_without_version(name, args), name, args)
     result.setdefault("version", None)
     if result.get("status") in (None, "ready"):
@@ -171,6 +186,20 @@ def check_readiness(name: str, args: argparse.Namespace | None) -> dict[str, Any
         # execution_readiness turned a ready row not-ready after the fact.
         result["status"] = {True: "ready", None: "info"}.get(result["ready"], "error")
     return result
+
+
+def _pql_test_platform_issue(name: str) -> tuple[str, str] | None:
+    """Return the pql-test platform limitation and remedy when it applies."""
+    if name != "pql_test":
+        return None
+    analyzer = load_analyzer_config(ANALYZERS_JSON, name) or {}
+    required_platform = analyzer.get("requires_platform")
+    if not required_platform or sys.platform == required_platform:
+        return None
+    return (
+        f"pql-test is not supported on {sys.platform}; its XMLA driver (pyadomd) is Windows-only",
+        "Run `fab-test pql-test` on a Windows machine or runner.",
+    )
 
 
 def _readiness_without_version(name: str, args: argparse.Namespace | None) -> dict[str, Any]:

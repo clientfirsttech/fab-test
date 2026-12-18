@@ -109,6 +109,23 @@ fab-test notebook --dry-run
 fab-test pql-test --dry-run
 ```
 
+### List the rules fab-test checks
+
+```bash
+fab-test rules                           # every rule that will run, every analyzer; --all adds rules turned off or planned
+fab-test rules rdl --search parameter    # one analyzer; --search matches ID, name or description
+fab-test rules --severity error          # only rules at that severity, after your fab-test.yml
+fab-test rules --open-report             # also write fab-test-results/rules.html and open it
+```
+
+The list applies the `rules:` overlays in `fab-test.yml` as a run would: a rule
+you turned off shows as `off (config)` and a changed severity shows the
+packaged one, as in `error (was warning)`. a11y's checks come from the
+installed pbir-a11y; when it isn't installed, `rules` says so in one line and
+lists the rest. It never installs a tool. `rules.html` holds every rule, with
+All, Errors, Warnings, Info and Off buttons, Analyzer and Artifact type
+dropdowns, a search box and column sort.
+
 ### Run a single analyzer
 
 ```bash
@@ -735,7 +752,7 @@ still delivers, and `run.json`'s `telemetry_error` names only the failed one(s).
     path: fab-test-results/run.json
 ```
 
-The difference from running it on a laptop: no Power BI Desktop instance is open in CI, so `pql-test`'s DAX tests connect to nothing rather than binding to a `desktop` port. That artifact reports status `warning` with `0 tests, 0 passed, 0 failed, 0 skipped`, emits a `::warning::` annotation, and exits 0 — never a failure (see vision.md's "platform gaps degrade to skips"), and never a green `passed` either, so the log cannot be misread as "the DAX tests ran and were fine." BPA and PBIR Inspector are unaffected — they don't depend on Desktop at all.
+`pql-test` requires Windows because its XMLA driver, `pyadomd`, is Windows-only; other platforms refuse before running with exit code 126. In CI, a deployed `pql-test` run fails when discovery returns no tests or all discovered tests fail to connect. This keeps a pipeline from passing silently without checking the model. Explicitly skipped tests retain their `skipped` status. A local Windows run that cannot reach Power BI Desktop remains a warning with zero counts and exit code 0. BPA and PBIR Inspector are unaffected — they don't depend on Desktop at all.
 
 ## Clean up
 

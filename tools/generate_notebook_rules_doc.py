@@ -73,6 +73,9 @@ _FOOTER = """
 
 ## Tune the rules
 
+`fab-test rules notebook --all` lists these rules as your `fab-test.yml` leaves
+them: what is off, and what severity you changed.
+
 Add a `rules.notebook` overlay to `fab-test.yml`. The packaged catalog is never
 edited or forked. `fab-test init` writes this block commented out:
 
