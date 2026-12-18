@@ -20,8 +20,13 @@ one tool in this file that actually reaches every installer's environment.
 `fabric-app`'s Node helper is a third case: the wheel ships only its
 `package.json`, `package-lock.json` and `helper.mjs`
 (`fab_test/node/fabric-app-helper/`). On first use, `npm ci` installs the
-locked packages from the npm registry into `.fab-test-tools/`; the helper
+locked packages from the npm registry into the per-user tool cache; the helper
 loads them in its own Node process, and `fab-test` runs that process.
+
+`fabric-app`'s `types` and `lint` checks run tools `fab-test` neither ships nor
+downloads: the checked project's own TypeScript (`tsc`), ESLint and Biome, from
+that project's `node_modules`, under the licenses that project accepted when it
+installed them. They aren't listed below.
 
 | Tool | Analyzer | License | License text |
 |---|---|---|---|

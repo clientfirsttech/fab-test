@@ -30,7 +30,8 @@ _GENERATED = re.compile(r"^\s*(?://|/\*|\*).*@generated\b", re.MULTILINE)
 _JSX = (".tsx", ".jsx")
 _SKIPPED = SKIPPED_DIRS | {"__tests__"}
 _REACT_NOTE = ("; a React component is one function to the complexity counter, so each JSX conditional counts: "
-               "move branches into smaller components or helpers")
+               "move branches into smaller components or helpers (https://github.com/clientfirsttech/fab-test/blob/"
+               "main/docs/FABRIC-APP-RULES.md#react-components-and-bud-03)")
 
 
 class Budgets(NamedTuple):

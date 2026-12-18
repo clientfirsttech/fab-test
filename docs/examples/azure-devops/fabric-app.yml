@@ -1,0 +1,34 @@
+# Check a Fabric App (Rayfin) project on every pull request, before it deploys.
+# fabric-app runs the project's own tsc, ESLint and Biome from node_modules, which
+# can run code from the pull request, so this pipeline maps no secrets or variable
+# groups into it and leaves no credentials in the checkout. Run it as a branch
+# policy build validation. See docs/FABRIC-APP-RULES.md.
+trigger: none
+
+pr:
+  branches:
+    include: ["*"]
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - checkout: self
+    fetchDepth: 0                     # --base-ref compares with the target branch (VER-03)
+    persistCredentials: false
+  - task: UseNode@1
+    inputs:
+      version: "22.x"
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: "3.12"
+  # The project's own tools, without running its install scripts. Drop
+  # --ignore-scripts if the build needs them.
+  - script: npm ci --ignore-scripts
+    displayName: Install the project's packages
+  - script: pip install "cft-fab-test==1.10.0b11"
+    displayName: Install fab-test
+  - script: fab-test fabric-app --base-ref "origin/$(System.PullRequest.targetBranchName)" --format json
+    displayName: Check the app
+    env:
+      FAB_TEST_ENABLE_FABRIC_APP: "1"   # fabric-app is a preview, off by default

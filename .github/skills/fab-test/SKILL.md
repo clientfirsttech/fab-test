@@ -88,6 +88,10 @@ DataAgentTests {
 
 Everything else (pairing, prompts, suggestions, provider failures, identity, CI, suite safety): [references/data-agent.md](references/data-agent.md).
 
+### Fabric App results
+
+A pass is necessary, not sufficient: say "no fabric-app check found a problem", never "the app is safe"; `APP.unapplied` means a check didn't run. Read [references/flags.md](references/flags.md#fabric-app) before acting on a `fabric_app` envelope.
+
 ### Service mode
 
 ```
@@ -173,6 +177,7 @@ Every analyzer run writes one `fab-test-results/run.json`: read it instead of gl
  fab-test a11y             — pbir-a11y accessibility checks (Report artifacts) — opt-in, not run by `fab-test all`
  fab-test rdl              — RDL static analysis: the active rules for paginated reports (.rdl files) — no external tool
  fab-test notebook         — Notebook static analysis against Fabric's Spark best practices — no external tool [FAB_TEST_ENABLE_NOTEBOOK=0 turns it off]
+ fab-test fabric-app       — Fabric App (Rayfin) project checks: rules, the project's own tsc and linter, gitleaks — preview [FAB_TEST_ENABLE_FABRIC_APP=1 turns it on]
  fab-test pql-test         — pql-test DAX/PQL test runner (SemanticModel artifacts) [alias: pql_test]
  fab-test playwright       — Playwright visual/error validation (Report artifacts)
  fab-test dependencies     — Discover reports that depend on a deployed semantic model
@@ -205,7 +210,7 @@ use the original underscore names regardless of which spelling you invoke.
 | [references/credentials.md](references/credentials.md) | You need to know how `fab-test` resolves an identity, or what `auth status`/`auth login` do |
 | [references/reports.md](references/reports.md) | You're generating or debugging the HTML `--report` output, the per-run index, or its search/sort/filter behavior |
 | [references/configuration.md](references/configuration.md) | You're touching `fab-test.yml`, precedence, telemetry, rule overlays, or metadata-file resolution |
-| [references/flags.md](references/flags.md) | You need the full global flag table or a specific subcommand's flags (`bpa`, `pbir`, `a11y`, `rdl`, `notebook` (rule IDs, exit codes), `pql-test`, `playwright`, `dependencies`, `all`, `local`, `skill`) |
+| [references/flags.md](references/flags.md) | You need the full global flag table or a specific subcommand's flags (`bpa`, `pbir`, `a11y`, `rdl`, `notebook` (rule IDs, exit codes), `fabric-app`, `pql-test`, `playwright`, `dependencies`, `all`, `local`, `skill`) |
 | [references/slicer-contracts.md](references/slicer-contracts.md) | A user wants a report's slicer defaults checked (fixed or calendar-driven), you're building a contract with `fab-test pbir contract init` or checking one with `contract lint`, or a finding's rule starts with `CONTRACT.` |
 | [references/operations.md](references/operations.md) | You need `--dry-run`/verbosity behavior, the on-disk result layout, tool-resolution order, pre-flight checks, or installing this skill for an agent |
 | [references/source-files.md](references/source-files.md) | You're navigating or modifying the `fab-test` implementation itself |

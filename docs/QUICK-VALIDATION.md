@@ -134,6 +134,7 @@ fab-test pbir --inspector-path "/path/to/PBIRInspectorCLI"
 fab-test a11y                            # requires Node.js >= 18 + npm the first time (built from source, then cached)
 fab-test rdl                             # active rules for paginated (.rdl) reports -- no external tool; --verbose lists each finding
 fab-test notebook                        # Fabric notebooks against Spark best practices -- no external tool; rules: docs/NOTEBOOK-RULES.md
+FAB_TEST_ENABLE_FABRIC_APP=1 fab-test fabric-app   # a Fabric App (Rayfin) project, preview -- run npm ci first; see below
 fab-test pql-test --env DEV
 ```
 
@@ -251,6 +252,31 @@ A report with a slicer contract beside it (`<Report>.Report.odcs.yaml`) has its 
 fab-test pbir --artifact SampleModel-DefaultState                 # CONTRACT.* findings name the page, field, actual and expected
 fab-test pbir --artifact SampleModel-DefaultState --as-of 2027-01-15   # what a calendar-driven default will expect then
 ```
+
+### Check a Fabric App (Rayfin) project
+
+A preview, off until `FAB_TEST_ENABLE_FABRIC_APP=1`. A Fabric App runs as the
+signed-in user, so what it leaks or runs, it does with that user's access to
+workspace data. `fab-test fabric-app` checks the project before it deploys, with
+no sign-in or workspace. A pass is necessary, not sufficient: it can't judge
+business logic, authorization design, row-level security or test coverage. See
+[FABRIC-APP-RULES.md](FABRIC-APP-RULES.md) (`docs/FABRIC-APP-RULES.md`) for every
+rule and what the checks can't do.
+
+```bash
+npm ci --ignore-scripts                          # the types and lint checks run the project's own tsc, ESLint and Biome
+export FAB_TEST_ENABLE_FABRIC_APP=1
+fab-test fabric-app --format json                # every check: rules, types, lint, secrets
+fab-test fabric-app --check rules,secrets        # run no project code
+fab-test fabric-app --base-ref origin/main       # also VER-03: source changed, so the version must go up
+```
+
+In a pull-request job, the `types` and `lint` checks run code from the pull
+request, so give the job no secrets and a read-only token. Copy
+[the GitHub Actions snippet](examples/github-actions/fabric-app.yml) or
+[the Azure DevOps snippet](examples/azure-devops/fabric-app.yml). A check that
+can't run (`types` before `npm ci`, for example) adds `APP.unapplied`: a warning
+locally, and an error in CI, so the job fails rather than passing unchecked.
 
 ### Naming what to test
 
