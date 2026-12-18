@@ -120,7 +120,7 @@ A pure function returns every rule from the four catalogs with the config overla
 
 ## rules.html page
 
-✅ Done 2026-12-17: `_rules_page.py`, 17 tests in `tests/test_rules_page.py` (3 in a real browser). `report_table` takes optional filters and per-row buckets; every other report keeps All, Errors, Warnings and Passed. The page holds every rule in scope, whatever `--search`, `--severity` or `--all` show in the console. IDs break only after `_` and `-` (`<wbr>`), at least 16 characters wide: the longest BPA ID is 84 characters with no spaces. Real run: 155 rules, 92 KB, 1.3 s. Full suite: 4653 passed.
+✅ Done 2026-12-17: `_rules_page.py`, 17 tests in `tests/test_rules_page.py` (3 in a real browser). `report_table` takes optional filters and per-row buckets; every other report keeps All, Errors, Warnings and Passed. The page holds every rule in scope, whatever `--search`, `--severity` or `--all` show in the console. IDs break only after `_` and `-` (`<wbr>`), at least 16 characters wide: the longest BPA ID is 84 characters with no spaces. Real run: 155 rules, 92 KB, 1.3 s. Full suite: 4653 passed. Added at the user's request the same day: Analyzer and Artifact type dropdowns (`TableFilters.columns`), applied in the same pass as search so neither undoes the other; 22 page tests. `_report_html.py` is at 787 of its 800-line hard budget.
 
 **Requirements**:
 - Given the catalog, should render every rule with all ten columns, self-contained: no external stylesheet, script, font or fetch

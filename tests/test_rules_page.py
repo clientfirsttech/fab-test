@@ -104,6 +104,25 @@ def test_given_every_other_report_should_keep_its_all_errors_warnings_passed_but
 
 
 @pytest.mark.fab_test
+def test_given_the_page_should_offer_analyzer_and_artifact_type_dropdowns_listing_each_value_once():
+    html = render_rules_page(_sample(), problems=[], heading="", config="")
+
+    pickers = re.findall(r'<label class="column-filter-label">([^<]+)<select class="column-filter" '
+                         r'data-column="(\d+)">(.*?)</select>', html)
+    options = {label: re.findall(r'<option value="([^"]*)">', body) for label, _column, body in pickers}
+    assert [(label, column) for label, column, _body in pickers] == [("Analyzer", "0"), ("Artifact type", "1")]
+    assert options == {"Analyzer": ["", "a11y", "notebook", "rdl"], "Artifact type": ["", "Paginated report"]}
+
+
+@pytest.mark.fab_test
+def test_given_every_other_report_should_have_no_dropdowns():
+    html = report_table(("Rule", "Severity", "Object", "Message", "Status"), [("R", "error", "", "", "error")],
+                        class_index=1, status_index=4, msg_index=3)
+
+    assert re.findall(r"<select\b", html) == []
+
+
+@pytest.mark.fab_test
 def test_given_a_long_id_should_offer_a_line_break_after_each_underscore_and_hyphen_without_changing_its_text():
     html = render_rules_page([_rule("AVOID_BI-DIRECTIONAL_RELATIONSHIPS")], problems=[], heading="", config="")
 
@@ -212,3 +231,34 @@ def test_given_a_click_on_analyzer_should_sort_by_it_and_reverse_on_a_second_cli
     descending = page.locator("table tbody tr td:nth-child(1)").all_inner_texts()
 
     assert ascending == sorted(ascending) and descending == sorted(ascending, reverse=True)
+
+
+@pytest.mark.playwright
+def test_given_an_analyzer_chosen_should_show_only_its_rules_and_all_should_restore_them(page):
+    page.set_content(render_rules_page(_sample(), problems=[], heading="", config=""))
+
+    page.select_option('select[data-column="0"]', "notebook")
+    assert _visible_ids(page) == ["NB-03"]
+    page.select_option('select[data-column="0"]', "")
+    assert len(_visible_ids(page)) == len(_sample())
+
+
+@pytest.mark.playwright
+def test_given_a_dropdown_a_search_and_the_off_filter_should_apply_all_three(page):
+    page.set_content(render_rules_page(_sample(), problems=[], heading="", config=""))
+
+    page.select_option('select[data-column="1"]', "Paginated report")
+    page.click('label[for="f-off"]')
+    assert sorted(_visible_ids(page)) == ["DS-02", "PRM-04"]
+    page.fill(".search-box", "shared")
+    assert _visible_ids(page) == ["DS-02"]
+
+
+@pytest.mark.playwright
+def test_given_a_dropdown_that_leaves_no_rows_should_say_so(page):
+    page.set_content(render_rules_page(_sample(), problems=[], heading="", config=""))
+
+    page.select_option('select[data-column="0"]', "a11y")
+    page.click('label[for="f-error"]')
+
+    assert page.locator(".empty-msg").is_visible()

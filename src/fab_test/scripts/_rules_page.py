@@ -14,7 +14,7 @@ from html import escape
 from pathlib import Path
 
 from ._report_cells import guidance_cell
-from ._report_html import _STYLE, report_table
+from ._report_html import _STYLE, TableFilters, report_table
 from ._rules_catalog import ON, CatalogRule
 
 RULES_PAGE = "rules.html"
@@ -60,8 +60,7 @@ def render_rules_page(rules: list[CatalogRule], problems: list[str], heading: st
         status_index=_SEVERITY_COLUMN,
         msg_index=_DESCRIPTION_COLUMN,
         renderers={_ID_COLUMN: _id_cell, **({len(_HEADERS): guidance_cell} if with_links else {})},
-        filters=_FILTERS,
-        buckets=[_bucket(rule) for rule in rules],
+        filters=TableFilters(_FILTERS, [_bucket(rule) for rule in rules], columns=(0, 1)),  # Analyzer, Artifact type
     )
     notes = "".join(f'<p class="meta">⚠ {escape(problem)}</p>\n' for problem in problems)
     return (
