@@ -109,6 +109,23 @@ fab-test notebook --dry-run
 fab-test pql-test --dry-run
 ```
 
+### List the rules fab-test checks
+
+```bash
+fab-test rules                           # every rule that will run, every analyzer; --all adds rules turned off or planned
+fab-test rules rdl --search parameter    # one analyzer; --search matches ID, name or description
+fab-test rules --severity error          # only rules at that severity, after your fab-test.yml
+fab-test rules --open-report             # also write fab-test-results/rules.html and open it
+```
+
+The list applies the `rules:` overlays in `fab-test.yml` as a run would: a rule
+you turned off shows as `off (config)` and a changed severity shows the
+packaged one, as in `error (was warning)`. a11y's checks come from the
+installed pbir-a11y; when it isn't installed, `rules` says so in one line and
+lists the rest. It never installs a tool. `rules.html` holds every rule, with
+All, Errors, Warnings, Info and Off buttons, Analyzer and Artifact type
+dropdowns, a search box and column sort.
+
 ### Run a single analyzer
 
 ```bash
