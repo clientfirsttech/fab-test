@@ -105,7 +105,7 @@
           "type": "array",
           "description": "The checks to run, replacing the default of every check.",
           "minItems": 1,
-          "items": {"enum": ["rules", "secrets"]}
+          "items": {"enum": ["rules", "types", "lint", "secrets"]}
         }
       }
     },

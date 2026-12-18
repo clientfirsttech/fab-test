@@ -14,7 +14,14 @@ import sys
 import pytest
 
 from fab_test.scripts._config import ConfigError, validate_config
-from fab_test.scripts._fabric_app_checks import CHECKS, CheckError, check_of, parse_checks, resolve_checks
+from fab_test.scripts._fabric_app_checks import (
+    CHECKS,
+    TOOL_CHECKS,
+    CheckError,
+    check_of,
+    parse_checks,
+    resolve_checks,
+)
 from fab_test.scripts._fabric_app_lint import analyze
 from fab_test.scripts._metadata import FABRIC_APP_RULES, PACKAGED_METADATA
 from fab_test.scripts._notebook_catalog import is_active, load_catalog
@@ -65,7 +72,7 @@ def _statuses(rows, rule_ids):
 def test_given_the_catalog_should_give_every_active_rule_to_exactly_one_check():
     owners = {rule: check_of(rule) for rule in ACTIVE}
 
-    assert set(owners.values()) == set(CHECKS)
+    assert set(owners.values()) == set(CHECKS) - set(TOOL_CHECKS)  # types and lint run the project's tools
     assert {rule for rule, check in owners.items() if check == "secrets"} == {"SEC-03"}
 
 
@@ -129,10 +136,11 @@ def test_given_a_comma_list_should_name_those_checks_in_order(text, checks):
 
 
 @pytest.mark.parametrize(("text", "says"), [
-    ("rule", "--check: unknown check 'rule' (did you mean 'rules'?); the checks are rules and secrets"),
-    ("rules,lnit", "--check: unknown check 'lnit'; the checks are rules and secrets"),
-    ("", "--check: name at least one check; the checks are rules and secrets"),
-    (" , ", "--check: name at least one check; the checks are rules and secrets"),
+    ("rule", "--check: unknown check 'rule' (did you mean 'rules'?); the checks are rules, types, lint and secrets"),
+    ("rules,lnit",
+     "--check: unknown check 'lnit' (did you mean 'lint'?); the checks are rules, types, lint and secrets"),
+    ("", "--check: name at least one check; the checks are rules, types, lint and secrets"),
+    (" , ", "--check: name at least one check; the checks are rules, types, lint and secrets"),
 ])
 def test_given_a_name_that_is_not_a_check_should_refuse_naming_the_checks(text, says):
     with pytest.raises(CheckError) as caught:
@@ -156,8 +164,9 @@ def test_given_a_list_of_checks_in_fab_test_yml_should_accept_it_and_run_them_in
 
 @pytest.mark.parametrize(("block", "says"), [
     ({"check": "rules"}, "config key 'fabric_app.check' must be a list of checks, such as [rules], got str"),
-    ({"check": ["rules", "audit"]}, "fabric_app.check: unknown check 'audit'; the checks are rules and secrets"),
-    ({"check": []}, "fabric_app.check: name at least one check; the checks are rules and secrets"),
+    ({"check": ["rules", "audit"]},
+     "fabric_app.check: unknown check 'audit'; the checks are rules, types, lint and secrets"),
+    ({"check": []}, "fabric_app.check: name at least one check; the checks are rules, types, lint and secrets"),
     ({"check": [1]}, "config key 'fabric_app.check' must be a list of checks, such as [rules], got list"),
     ({"chek": ["rules"]}, "unknown config key 'fabric_app.chek' (did you mean 'check'?)"),
 ])

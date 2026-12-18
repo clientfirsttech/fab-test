@@ -133,6 +133,10 @@ class _Reader:
 
     def projects(self) -> list[_Project]:
         """The root tsconfig and every project its references reach."""
+        return [self.project(path) for path in self.paths()]
+
+    def paths(self) -> list[Path]:
+        """The root tsconfig's path and every tsconfig its references reach, root first."""
         start = self.root / "tsconfig.json"
         if not start.is_file():
             raise TsconfigError("the project has no tsconfig.json at its root")
@@ -142,7 +146,7 @@ class _Reader:
             if path in seen:
                 continue
             seen.add(path)
-            found.append(self.project(path))
+            found.append(path)
             data, _text = self.read(path)
             references = data.get("references")
             for reference in references if isinstance(references, list) else []:
@@ -186,3 +190,10 @@ def tsconfig_hits(root: Path, *, uses_rayfin_core: bool) -> tuple[list[Hit], dic
         return [], dict.fromkeys(_RULES, str(exc) if isinstance(exc, TsconfigError) else "tsconfig nests too deeply")
     hits = [hit for project in projects for hit in [_strict(project), *_decorators(project, uses_rayfin_core)] if hit]
     return list(dict.fromkeys(hits)), {}
+
+
+def reference_graph(root: Path) -> list[Path]:
+    """``root``'s tsconfig.json and every tsconfig its ``references`` reach, root first.
+
+    Raises TsconfigError when the root has none or one of them can't be read."""
+    return _Reader(root).paths()

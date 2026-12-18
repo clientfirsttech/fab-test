@@ -28,11 +28,14 @@ from ._fabric_app_connectors import (
 )
 from ._fabric_app_gitleaks import GitleaksUnavailableError, ensure_gitleaks, gitleaks_config, platform_key
 from ._fabric_app_helper import HelperUnavailableError
+from ._fabric_app_node import ToolCheck, skip_rows, tool_unapplied
 from ._fabric_app_package_rules import package_hits, rayfin_specs, read_packages
 from ._fabric_app_project import config_file, is_source_project
+from ._fabric_app_project_lint import lint_check
 from ._fabric_app_secret_rules import secret_hits
 from ._fabric_app_supply_chain import supply_chain_hits
 from ._fabric_app_tsconfig import tsconfig_hits
+from ._fabric_app_types import type_check
 from ._fabric_app_yaml import RayfinYamlError, load_rayfin_yaml
 from ._notebook_catalog import is_active
 from ._tool_cache import user_tool_cache
@@ -75,12 +78,8 @@ def _check(path: Path, deployed: bool) -> _Checked:
 
 
 def _tool_unapplied(rules: list[str], tool: str, reason: str, check: str) -> dict[str, Any]:
-    """A tool can't run here (decision 12): one finding naming every rule it stopped, a warning, and an error under
-    CI."""
-    named = rules[0] if len(rules) == 1 else f"{', '.join(rules[:-1])} and {rules[-1]}"
-    verb = "wasn't" if len(rules) == 1 else "weren't"
-    return {"rule": UNAPPLIED, "severity": "error" if under_ci() else "warning", "object": tool,
-            "message": f"{named} {verb} checked: {reason}", "check": check}
+    """A tool can't run here (decision 12): one finding naming every rule it stopped."""
+    return tool_unapplied(rules, tool, reason, check)
 
 
 def _tools_root() -> Path:
@@ -223,8 +222,28 @@ def analyze(folder: Path, catalog: list[dict[str, Any]], measure: Measure | None
          "message": hit.message, **_links(enabled[hit.rule])}
         for hit in [*config.hits, *source.hits] if hit.rule in enabled
     ]
-    findings = [{"check": "rules", **finding} for finding in findings]
-    return findings, _rows(active, findings, {**config.skipped, **source.skipped, **unselected})
+    tools = _tool_checks(folder, checks, deployed)
+    findings = [{"check": "rules", **finding} for finding in [*findings, *tools.findings]]
+    return findings, _rows(active, findings, {**config.skipped, **source.skipped, **unselected}) + tools.rows
+
+
+_TOOL_CHECKS = {"types": ("tsc", type_check), "lint": ("lint", lint_check)}
+
+
+def _tool_checks(folder: Path, checks: frozenset[str], deployed: bool) -> ToolCheck:
+    """The project's own tsc and linters, for the checks selected; a deployed app has no source to give them."""
+    findings: list[dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
+    for check, (rule, run) in _TOOL_CHECKS.items():
+        if check not in checks:
+            continue
+        if deployed:
+            rows += skip_rows(rule, ["."], "a deployed app holds no source to check", check)
+            continue
+        result = run(folder)
+        findings += result.findings
+        rows += result.rows
+    return ToolCheck(findings, rows)
 
 
 def _rows(active: list[dict], findings: list[dict], skipped: dict[str, str]) -> list[dict[str, Any]]:

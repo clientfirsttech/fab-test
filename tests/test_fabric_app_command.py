@@ -41,7 +41,8 @@ def _fab_test(cwd, *argv, extra_env=None):
     executable = shutil.which("fab-test")
     assert executable, "the fab-test console script is not on PATH; put the venv's Scripts first"
     env = {k: v for k, v in os.environ.items() if not k.startswith(("FAB_TEST_ENABLE_", "GITHUB_"))}
-    env.update(CI="0", TF_BUILD="", FAB_TEST_ENABLE_FABRIC_APP="1", **tool_cache_env(), **(extra_env or {}))
+    env.update(CI="0", TF_BUILD="", FAB_TEST_ENABLE_FABRIC_APP="1", **tool_cache_env())
+    env.update(extra_env or {})
     runs = argv[0] not in {"list", "explain", "doctor", "config"}
     return subprocess.run([executable, *argv, *(["--no-telemetry"] if runs else [])], cwd=cwd, capture_output=True,
                           text=True, encoding="utf-8", errors="replace", env=env, check=False, timeout=120)
@@ -98,7 +99,8 @@ def _expected(app):
 def test_given_a_fixture_should_report_exactly_what_its_fixture_file_expects(runs, app):
     expected, places = _expected(app)
 
-    run = _fab_test(runs, "fabric-app", str(app))
+    # FIXTURE.md lists the catalog rules; the project's own tsc and linters need `npm ci` (live test).
+    run = _fab_test(runs, "fabric-app", str(app), "--check", "rules,secrets")
 
     findings = _envelope(runs, app.name)["findings"]
     found = {}
@@ -308,7 +310,7 @@ def _selected(cwd, stem="app"):
     ([], {}, "fabric_app:\n  check: [secrets]\n", ["secrets"]),
     (["--check", "rules"], {"FAB_TEST_FABRIC_APP_CHECK": "secrets"}, None, ["rules"]),
     ([], {"FAB_TEST_FABRIC_APP_CHECK": "rules"}, "fabric_app:\n  check: [secrets]\n", ["rules"]),
-    ([], {}, None, ["rules", "secrets"]),
+    ([], {}, None, ["rules", "types", "lint", "secrets"]),
 ], ids=["flag", "environment", "fab-test-yml", "flag-over-environment", "environment-over-file", "default"])
 def test_given_checks_from_the_flag_environment_or_file_should_run_exactly_those(tmp_path, argv, env, config, checks):
     _project(tmp_path / "app")
@@ -360,3 +362,61 @@ def test_given_check_on_a_command_that_runs_fabric_app_should_name_the_variable_
     assert run.returncode == 2, run.stdout + run.stderr
     assert (f"or set FAB_TEST_FABRIC_APP_CHECK or fabric_app.check in fab-test.yml to choose the checks {command} "
             "runs") in run.stderr
+
+
+# --------------------------------------------------------------------------- #
+# Checks that can't run (decision 12): the project's own tsc and linter need `npm ci`
+# --------------------------------------------------------------------------- #
+
+
+def _uninstalled(tmp_path):
+    """A Rayfin template as cloned: tsconfig and eslint.config.js, but no node_modules."""
+    source = FIXTURES / "rayfin-todo-app"
+    app = tmp_path / "todo"
+    shutil.copytree(source, app, ignore=shutil.ignore_patterns("node_modules"))
+    return app
+
+
+def test_given_no_node_modules_should_add_one_unapplied_warning_each_for_types_and_lint(tmp_path):
+    app = _uninstalled(tmp_path)
+
+    run = _fab_test(tmp_path, "fabric-app", str(app))
+
+    findings = _envelope(tmp_path, "todo")["findings"]
+    unapplied = {f["check"]: f for f in findings if f["rule"] == "APP.unapplied"}
+    assert sorted(unapplied) == ["lint", "types"]
+    for finding in unapplied.values():
+        assert finding["severity"] == "warning"
+        assert "npm ci in " in finding["message"] and app.name in finding["message"]
+    assert {f["rule"] for f in findings} >= {"CFG-01", "AUTH-01", "VER-02"}, "the pure-Python rules didn't run"
+    assert run.returncode == 0, run.stdout + run.stderr
+
+
+@pytest.mark.parametrize("variable", ["CI", "GITHUB_ACTIONS", "TF_BUILD"])
+def test_given_ci_no_node_modules_should_fail_the_run(tmp_path, variable):
+    app = _uninstalled(tmp_path)
+
+    run = _fab_test(tmp_path, "fabric-app", str(app), extra_env={variable: "true"})
+
+    findings = _envelope(tmp_path, "todo")["findings"]
+    assert [f["severity"] for f in findings if f["rule"] == "APP.unapplied"] == ["error", "error"]
+    assert run.returncode == 1, run.stdout + run.stderr
+
+
+@pytest.mark.parametrize(("value", "code"), [("false", 0), ("0", 0)])
+def test_given_ci_turned_off_should_treat_it_as_local(tmp_path, value, code):
+    app = _uninstalled(tmp_path)
+
+    run = _fab_test(tmp_path, "fabric-app", str(app), extra_env={"CI": value})
+
+    assert run.returncode == code, run.stdout + run.stderr
+
+
+def test_given_check_rules_should_add_nothing_for_types_or_lint(tmp_path):
+    app = _uninstalled(tmp_path)
+
+    _fab_test(tmp_path, "fabric-app", str(app), "--check", "rules")
+
+    envelope = _envelope(tmp_path, "todo")
+    assert not [f for f in envelope["findings"] if f.get("check") in ("types", "lint")]
+    assert not [r for r in envelope["test_results"] if r.get("check") in ("types", "lint")]

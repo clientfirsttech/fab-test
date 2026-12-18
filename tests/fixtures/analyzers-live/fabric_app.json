@@ -131,10 +131,150 @@
      "VER-04",
      "warning",
      "package.json:1"
+    ],
+    [
+     "biome:lint/a11y/useButtonType",
+     "error",
+     "packages/frontend/src/ErrorFallback.tsx:30:9"
+    ],
+    [
+     "biome:lint/a11y/useSemanticElements",
+     "error",
+     "packages/frontend/src/Welcome.tsx:432:21"
+    ],
+    [
+     "biome:lint/complexity/noImportantStyles",
+     "warning",
+     "packages/frontend/src/Welcome.css:645:32"
+    ],
+    [
+     "biome:lint/complexity/noImportantStyles",
+     "warning",
+     "packages/frontend/src/Welcome.css:651:20"
+    ],
+    [
+     "biome:lint/complexity/noImportantStyles",
+     "warning",
+     "packages/frontend/src/Welcome.css:803:21"
+    ],
+    [
+     "biome:lint/complexity/noImportantStyles",
+     "warning",
+     "packages/frontend/src/Welcome.css:804:22"
+    ],
+    [
+     "biome:lint/style/noDescendingSpecificity",
+     "warning",
+     "packages/frontend/src/Welcome.css:352:1"
+    ],
+    [
+     "biome:lint/style/noDescendingSpecificity",
+     "warning",
+     "packages/frontend/src/Welcome.css:367:1"
+    ],
+    [
+     "biome:lint/style/noDescendingSpecificity",
+     "warning",
+     "packages/frontend/src/Welcome.css:36:1"
+    ],
+    [
+     "biome:lint/style/noDescendingSpecificity",
+     "warning",
+     "packages/frontend/src/Welcome.css:392:1"
+    ],
+    [
+     "biome:lint/style/noDescendingSpecificity",
+     "warning",
+     "packages/frontend/src/Welcome.css:408:1"
+    ],
+    [
+     "biome:lint/style/noDescendingSpecificity",
+     "warning",
+     "packages/frontend/src/Welcome.css:432:1"
+    ],
+    [
+     "biome:lint/style/noDescendingSpecificity",
+     "warning",
+     "packages/frontend/src/Welcome.css:444:1"
+    ],
+    [
+     "biome:lint/style/noDescendingSpecificity",
+     "warning",
+     "packages/frontend/src/Welcome.css:473:1"
+    ],
+    [
+     "biome:lint/style/noDescendingSpecificity",
+     "warning",
+     "packages/frontend/src/Welcome.css:481:1"
+    ],
+    [
+     "biome:lint/style/noDescendingSpecificity",
+     "warning",
+     "packages/frontend/src/Welcome.css:515:1"
+    ],
+    [
+     "biome:lint/style/noDescendingSpecificity",
+     "warning",
+     "packages/frontend/src/Welcome.css:52:1"
+    ],
+    [
+     "biome:lint/style/noDescendingSpecificity",
+     "warning",
+     "packages/frontend/src/Welcome.css:537:1"
+    ],
+    [
+     "biome:lint/style/noDescendingSpecificity",
+     "warning",
+     "packages/frontend/src/Welcome.css:547:1"
+    ],
+    [
+     "biome:lint/style/noDescendingSpecificity",
+     "warning",
+     "packages/frontend/src/Welcome.css:584:1"
+    ],
+    [
+     "biome:lint/style/noDescendingSpecificity",
+     "warning",
+     "packages/frontend/src/Welcome.css:591:1"
+    ],
+    [
+     "biome:lint/style/noDescendingSpecificity",
+     "warning",
+     "packages/frontend/src/Welcome.css:595:1"
+    ],
+    [
+     "biome:lint/style/noNonNullAssertion",
+     "warning",
+     "packages/frontend/src/main.tsx:17:12"
+    ],
+    [
+     "biome:lint/style/useImportType",
+     "warning",
+     "packages/frontend/src/components/auth-gate.component.tsx:8:8"
+    ],
+    [
+     "biome:lint/style/useImportType",
+     "warning",
+     "packages/frontend/src/hooks/use-auth.tsx:19:8"
+    ],
+    [
+     "biome:lint/style/useNodejsImportProtocol",
+     "info",
+     "packages/frontend/vite.config.ts:14:25"
+    ],
+    [
+     "biome:lint/style/useNodejsImportProtocol",
+     "info",
+     "packages/frontend/vitest.config.ts:10:25"
+    ],
+    [
+     "biome:lint/style/useTemplate",
+     "info",
+     "packages/frontend/vite.config.ts:104:27"
     ]
    ],
    "rayfin_version": "1.36.2",
-   "status": "warning"
+   "status": "failed"
   },
   "rayfin-blank-app": {
    "findings": [
@@ -565,6 +705,11 @@
      "VER-04",
      "warning",
      "package.json:1"
+    ],
+    [
+     "eslint:react-refresh/only-export-components",
+     "warning",
+     "src/hooks/AuthContext.tsx:98:17"
     ]
    ],
    "rayfin_version": "2.1.0",
@@ -641,6 +786,11 @@
      "VER-04",
      "warning",
      "package.json:1"
+    ],
+    [
+     "eslint:react-refresh/only-export-components",
+     "warning",
+     "src/hooks/AuthContext.tsx:95:17"
     ]
    ],
    "rayfin_version": "1.36.2",

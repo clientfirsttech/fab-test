@@ -345,6 +345,8 @@ BUD-01 to BUD-03 per decision 6.
 
 ## Type check
 
+**Progress (2026-12-18)**: built (`_fabric_app_types.py`, shared runner `_fabric_app_node.py`). Every requirement below has a test in `tests/test_fabric_app_types.py` (a stand-in tsc that is a real Node process; the tree-hash test and its planted-write control included). The copy's `node_modules` is mirrored, not linked whole: npm links workspace packages by absolute path, so a wholesale link made `@rayfin-app/shared` resolve to the real package, whose `dist` doesn't exist, and `tsc -b` failed with TS2307 on `rayfin-blank-app`; each entry now links back except workspace packages, which link to their copies (Windows: junctions for folders, a copy for loose files, since file symlinks need a privilege). Links are removed before the copy is, so cleanup can't reach the project's packages. Real tsc on all six installed fixtures: no diagnostics, nothing written into them (`tests/test_fabric_app_live.py`).
+
 Run the project's own `tsc -b` in a temporary copy of the project (its `node_modules` linked, not copied), since build mode rejects `--noEmit` on Rayfin's template (TS6310) and otherwise writes `.tsbuildinfo` into the project.
 
 **Requirements**:
@@ -359,6 +361,8 @@ Run the project's own `tsc -b` in a temporary copy of the project (its `node_mod
 ---
 
 ## Project lint
+
+**Progress (2026-12-18)**: built (`_fabric_app_project_lint.py`); every requirement below has a test in `tests/test_fabric_app_project_lint.py`. Packages are the root and each npm workspace (`read_packages`); a linter binary is looked up from the package's folder up to the project root, as Node resolves it. Real linters on the installed fixtures match each `FIXTURE.md`: `rayfin-biome-app`'s two Biome a11y errors and 26 warnings and notes, and the to-do apps' one `react-refresh/only-export-components` warning.
 
 Wrap the project's ESLint (`--format json`) and Biome (`--reporter=sarif`) per decision 4.
 
@@ -391,6 +395,8 @@ SEC-03 via gitleaks per decision 7.
 ## Checks that can't run
 
 Decision 12, shared by every check above.
+
+**Progress (2026-12-18)**: the `types` and `lint` cases built with those checks: `tests/test_fabric_app_command.py` runs an uninstalled `rayfin-todo-app` copy through the CLI (one warning each naming `npm ci`, the pure-Python rules still run; an error and exit 1 under `CI`, `GITHUB_ACTIONS` or `TF_BUILD`; local under `CI=false` or `CI=0`; nothing for either under `--check rules`). The shared CI test is `_ci.under_ci`.
 
 **Requirements**:
 - Given a project without `node_modules` and the default checks, should add one `APP.unapplied` warning each for `types` and `lint`, naming `npm ci` in the project folder, and run every pure-Python rule
@@ -436,7 +442,7 @@ All three callers, per vision.md's Definition of Done, plus a page on why the ch
 Always last; nothing follows it.
 
 **Progress (2026-12-18, interim run, not closed)**: run on `dev-rayfin-app` after merging `dev`, on Windows. Passed: `ruff check .`; the non-Playwright suite with coverage (5207 passed, 87%) and the Playwright half appended (229 passed, 89.66%, floor 80%), the ratchets and `test_analyzer_contract_parity.py` among them; the same suite with `GITHUB_ACTIONS=true CI=true` (5207 passed); every `tests/test_fabric_app_*.py` with `FAB_TEST_REQUIRE_TOOLS=1` (490 passed, none skipped). Through the CLI: all six `rayfin-*` fixtures match their `FIXTURE.md` for every built rule (the ESLint and Biome rows wait for Project lint); a failing copy with a planted `client_secret` in `rayfin.yml` and a `ghp_` token in `src/` fails with CFG-05 and SEC-03, and neither value appears in any output (control: both found in the copy). `local` runs fabric-app on all six; `all` does with `fabric_app` added to a project's `fab_test_all`. New `tests/test_fabric_app_live.py` (Live CI, Linux job) runs the real helper and gitleaks on the fixtures against a recording and pins the `--workspace` refusal.
-Still open before this section can close (`all --workspace` built since, 2026-12-18): the `types` and `lint` checks; Documentation; and the network-isolation probe on Linux, which the user is to confirm. Seen on Windows: Python's TLS can't verify github.com until Windows' own TLS has fetched the USERTrust ECC root, so a first gitleaks download can fail with "certificate is not trusted" (`SEC-03` reported `APP.unapplied`, as designed); each project process also downloads gitleaks separately when the cache is empty.
+Still open before this section can close (`all --workspace`, `types` and `lint` built since, 2026-12-18): Documentation; and the network-isolation probe on Linux, which the user is to confirm. Seen on Windows: Python's TLS can't verify github.com until Windows' own TLS has fetched the USERTrust ECC root, so a first gitleaks download can fail with "certificate is not trusted" (`SEC-03` reported `APP.unapplied`, as designed); each project process also downloads gitleaks separately when the cache is empty.
 
 **Requirements**:
 - Given the finished epic, should pass `ruff check .` over the whole repo, the complexity and module-budget ratchets (with `ruff` installed), `tests/test_quality_ratchets.py`, `tests/test_analyzer_contract_parity.py`, the coverage floor on the full suite (`-n auto -m "not playwright" --cov`, then `-m playwright --cov --cov-append --cov-fail-under=80`), and the CI-environment run with `GITHUB_ACTIONS=true CI=true` (vision.md, Definition of Done)

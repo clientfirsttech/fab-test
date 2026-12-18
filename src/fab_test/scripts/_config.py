@@ -70,7 +70,7 @@ _VALID_KEYS: dict[str, type] = {
     # destination is not a finding that looks wrong, it is telemetry that
     # silently lands nowhere.
     "telemetry": dict,
-    # fabric-app's settings (Fabric App Static Analysis decision 3): {"check": [rules, secrets]}.
+    # fabric-app's settings (Fabric App Static Analysis decision 3): {"check": [rules, types, lint, secrets]}.
     # Validated below, so a wrong check name stops the run before any analyzer starts.
     "fabric_app": dict,
 }

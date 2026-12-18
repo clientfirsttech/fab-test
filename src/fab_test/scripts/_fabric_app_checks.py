@@ -1,9 +1,9 @@
 """fabric-app's checks: the names ``--check`` takes and the rules each one owns (decision 3).
 
-``rules`` is every catalog rule fab-test applies itself; ``secrets`` is
-gitleaks (SEC-03). ``types`` and ``lint`` join with the tasks that run the
-project's ``tsc`` and linter: until then they aren't names, so nobody selects
-a check that would pass with nothing checked.
+``rules`` is every catalog rule fab-test applies itself; ``types`` is the
+project's own ``tsc`` and ``lint`` its ESLint and Biome (``_fabric_app_types.py``,
+``_fabric_app_project_lint.py``), which own no catalog rule; ``secrets`` is
+gitleaks (SEC-03).
 """
 
 from __future__ import annotations
@@ -12,10 +12,11 @@ import difflib
 from collections.abc import Iterable
 from typing import Any
 
-CHECKS = ("rules", "secrets")
+CHECKS = ("rules", "types", "lint", "secrets")
 DEFAULT_CHECKS = CHECKS
 CHECK_ENV = "FAB_TEST_FABRIC_APP_CHECK"
 _OWNED = {"SEC-03": "secrets"}  # every other catalog rule belongs to rules
+TOOL_CHECKS = ("types", "lint")  # run the project's own tools; they own no catalog rule
 _SETTINGS = ("check",)
 
 

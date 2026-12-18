@@ -1,7 +1,8 @@
 """Live fabric-app: the real Node helper and gitleaks on every Rayfin fixture, compared with a recording.
 
-Runs the installed CLI on ``fabric-artifacts/`` with the analyzer's flag on, downloading gitleaks and
-installing the helper as a first run does, and checks:
+Copies every ``rayfin-*`` fixture, installs it with ``npm ci --ignore-scripts`` as a pipeline would, and runs
+the CLI on the copies with the analyzer's flag on, downloading gitleaks and installing the helper as a first run
+does, so the project's own tsc, ESLint and Biome run too. It checks:
 
 - every ``rayfin-*`` fixture is analyzed, with every default check applied (no ``APP.unapplied``: a tool
   that couldn't run is a failure here, not a warning);
@@ -25,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -42,7 +44,7 @@ _WORKSPACE = os.environ.get("FAB_TEST_LIVE_WORKSPACE", "")
 _RECORD = os.environ.get("FAB_TEST_LIVE_RECORD") == "1"
 _FIXTURE = Path(__file__).parent / "fixtures" / "analyzers-live" / "fabric_app.json"
 _ENV = {**os.environ, "FAB_TEST_ENABLE_FABRIC_APP": "1"}  # off by default until the epic releases
-_DEFAULT_CHECKS = ["rules", "secrets"]
+_DEFAULT_CHECKS = ["rules", "types", "lint", "secrets"]
 
 pytestmark.append(pytest.mark.skipif(
     not (_WORKSPACE and _credentials_present()),
@@ -57,12 +59,37 @@ def _fab_test(*args: str) -> subprocess.CompletedProcess:
                           check=False)
 
 
+def _npm_ci(app: Path) -> str:
+    """Install a fixture as its pipeline would, without install scripts; '' on success, else npm's words."""
+    npm = shutil.which("npm")
+    assert npm, "npm isn't on PATH; the live job sets up Node"
+    proc = subprocess.run([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error"], cwd=app,
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
+                          timeout=600)
+    return "" if proc.returncode == 0 else f"{app.name}: npm ci exit {proc.returncode}\n{proc.stderr[-1500:]}"
+
+
 @pytest.fixture(scope="module")
-def local_run():
-    """One run over fabric-artifacts/: {project: {status, rayfin_version, checks, findings}}."""
+def installed():
+    """Every rayfin-* fixture copied and `npm ci`-installed, so its own tsc, ESLint and Biome can run."""
+    root = Path(tempfile.mkdtemp(prefix="ft-apps-"))
+    try:
+        apps = [shutil.copytree(path, root / path.name, ignore=shutil.ignore_patterns("node_modules"))
+                for path in sorted((_ROOT / "fabric-artifacts").glob("rayfin-*")) if path.is_dir()]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            failures = [message for message in pool.map(_npm_ci, apps) if message]
+        assert not failures, "\n".join(failures)
+        yield root
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+@pytest.fixture(scope="module")
+def local_run(installed):
+    """One run over the installed fixtures: {project: {status, rayfin_version, checks, findings}}."""
     output = Path(tempfile.mkdtemp(prefix="ft-app-"))
     try:
-        proc = _fab_test("--artifact-dir", "fabric-artifacts", "-q", "--output-dir", str(output))
+        proc = _fab_test("--artifact-dir", str(installed), "-q", "--output-dir", str(output))
         assert proc.returncode in (0, 1), f"not findings but a failure\n{_tail(proc)}"
         items = {}
         for path in sorted((output / "fabric_app").glob("*/envelope.json")):
