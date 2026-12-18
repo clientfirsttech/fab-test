@@ -74,10 +74,12 @@ So listing a11y means running Node and parsing text: one call for the names, the
 
 ## a11y categories
 
+✅ Done 2026-12-17: `a11y_rules()` in `_a11y_rules.py`, 13 tests in `tests/test_a11y_rules.py` against output recorded from v0.6.0. The WCAG reference goes in Category, not Learn more: it's text (`WCAG 1.4.3, 1.4.11`), not a link. Each `explain` call loads pbir-a11y in a fresh Node, 1-1.7 s on Windows; the 11 run at once, about 4 s cold and 1 s warm. A guard (`RULE_SOURCES`) makes every analyzer command say where its rules come from; `pql_lint` is marked as a tool whose listing isn't built yet.
+
 Read pbir-a11y's categories at run time (decision 2).
 
 **Requirements**:
-- Given the pinned pbir-a11y installed, should list each category `explain` names, with its summary as Description and its WCAG reference as Learn more
+- Given the pinned pbir-a11y installed, should list each category `explain` names, with its summary as Description and its WCAG reference as Category
 - Given a category row, should show Analyzer `a11y`, Artifact type Report, Severity "per finding", State On and Origin pbir-a11y
 - Given pbir-a11y not installed, or `explain` failing, timing out or printing text that can't be parsed, should print one line pointing to `fab-test doctor`, list the other analyzers' rules and exit 0
 - Given recorded `explain` output from v0.6.0, should parse it in a unit test, and a live test should run the real tool where Live CI has Node

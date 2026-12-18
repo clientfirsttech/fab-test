@@ -1,0 +1,5 @@
+
+visualTitles
+  Every visual needs a visible, non-empty title — not just an alt text description.
+  Reference: WCAG 1.3.1
+

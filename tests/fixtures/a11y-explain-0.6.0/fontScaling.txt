@@ -1,0 +1,4 @@
+
+fontScaling
+  Minimum font size across titles, labels and axes so text stays legible when projected or scaled.
+
