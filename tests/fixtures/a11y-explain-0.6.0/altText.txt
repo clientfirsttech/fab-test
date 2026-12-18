@@ -1,0 +1,5 @@
+
+altText
+  Every visual needs meaningful alt text describing what it shows and the key insight, not a placeholder or empty string.
+  Reference: WCAG 1.1.1
+

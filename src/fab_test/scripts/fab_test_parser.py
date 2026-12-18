@@ -24,6 +24,7 @@ from ._fab_test_context import (
 )
 from ._feature_flags import add_disabled_stubs, is_enabled
 from ._flagged_parsers import add_flagged_parsers
+from ._rules_parser import add_rules_parser
 from ._service_flags import add_service_flags, add_workspace_flag
 from ._skill_parser import add_skill_parser
 from ._slicer_contract_run import add_contract_flags
@@ -35,9 +36,7 @@ from .fab_test_registry import (
     _DEFAULT_RDL_RULES,
     _DEFAULT_TE_PATH,
 )
-from .fab_test_registry import (
-    ANALYZER_REGISTRY as _ANALYZER_REGISTRY,
-)
+from .fab_test_registry import ANALYZER_REGISTRY as _ANALYZER_REGISTRY
 from .fab_test_registry import (
     HIDDEN_ANALYZERS as _HIDDEN_ANALYZERS,
 )
@@ -1018,6 +1017,7 @@ _SUBPARSER_BUILDERS = (
     add_skill_parser,
     _add_list_subparser,
     _add_explain_subparser,
+    add_rules_parser,
     _add_help_subparser,
 )
 
