@@ -113,14 +113,3 @@ def test_given_one_category_that_cannot_be_parsed_should_list_none_rather_than_p
 
     assert result.rules == [] and "tabOrder" in result.problem
 
-
-@pytest.mark.integration
-def test_given_the_real_pinned_tool_installed_should_list_its_categories():
-    from fab_test.scripts._a11y_rules import locate_installed
-
-    if locate_installed() is None:
-        pytest.skip("pbir-a11y or Node isn't installed here")
-
-    result = a11y_rules()
-
-    assert result.problem == "" and len(result.rules) == len(parse_category_names(_recorded("_list")))

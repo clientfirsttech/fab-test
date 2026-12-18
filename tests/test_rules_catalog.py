@@ -188,6 +188,23 @@ def test_given_a_pbir_extend_file_should_add_its_rules_with_the_file_as_origin(t
     assert (rules["TEAM_P"].origin, rules["P1"].origin) == (str(extra), "packaged")
 
 
+def test_given_an_extend_rule_marked_disabled_should_be_off_by_config_not_by_the_package(tmp_path):
+    files = _rule_files(tmp_path, pbir=[_pbir_rule("P1")])
+    extra = tmp_path / "team-pbir.json"
+    extra.write_text(json.dumps({"rules": [_pbir_rule("TEAM_OFF", disabled=True)]}), encoding="utf-8")
+
+    rules = _by_id(effective_catalog({"pbir": {"extend": str(extra)}}, files))
+
+    assert rules["TEAM_OFF"].state == "off (config)"
+
+
+def test_given_source_urls_as_one_string_should_keep_it_as_one_link(tmp_path):
+    rule = {**_catalog_rule("N1"), "source_urls": "https://learn.microsoft.com/one"}
+    files = _rule_files(tmp_path, notebook=[rule])
+
+    assert _by_id(effective_catalog({}, files))["N1"].learn_more == ("https://learn.microsoft.com/one",)
+
+
 def test_given_an_overlay_naming_an_unknown_rule_should_raise_the_error_a_run_raises(tmp_path):
     files = _rule_files(tmp_path, bpa=[_bpa_rule("B1")])
 

@@ -9,6 +9,7 @@ instead of rows, so the command still exits 0 with everything else listed.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import shutil
 import sys
@@ -168,13 +169,22 @@ def _write_page(args: argparse.Namespace, catalog: list[CatalogRule], problems: 
 
 
 def _announce_page(args: argparse.Namespace, page: str) -> None:
-    """Open the page under --open-report (which prints the path itself when it can't), else print the path."""
+    """Print the page's path once. Under --open-report, `open_report_in_browser` prints it itself whenever it
+    can't open a browser (CI included), so this prints nothing more. Under --format json the path is already
+    in the document, so any such line goes to stderr and stdout stays one JSON document."""
     from ._report_html import open_report_in_browser, resolve_open_report
 
     if not page:
         return
-    if not (resolve_open_report(args) and open_report_in_browser(page)):
-        print(f"Report: {page}")
+    if not resolve_open_report(args):
+        if args.output_format != "json":
+            print(f"Report: {page}")
+        return
+    if args.output_format == "json":
+        with contextlib.redirect_stdout(sys.stderr):
+            open_report_in_browser(page)
+    else:
+        open_report_in_browser(page)
 
 
 def run_rules(args: argparse.Namespace) -> int:
@@ -192,6 +202,7 @@ def run_rules(args: argparse.Namespace) -> int:
         document = {"config": _config_line(args.config), "rules": [asdict(rule) for rule in shown],
                     "problems": problems, **({"report": page} if page else {})}
         print(json.dumps(document, indent=2))
+        _announce_page(args, page)
         return 0
     print(count_line(catalog, len(shown)))
     if not args.quiet:

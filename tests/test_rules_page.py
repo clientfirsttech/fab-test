@@ -173,7 +173,20 @@ def test_given_open_report_under_ci_should_write_the_page_and_print_its_path_wit
     result = _cli("rules", "rdl", "--open-report", "--output-dir", str(tmp_path), env=env)
 
     assert result.returncode == 0 and (tmp_path / RULES_PAGE).is_file()
-    assert f"Report: {tmp_path / RULES_PAGE}" in result.stdout
+    path_lines = [line.strip() for line in result.stdout.splitlines() if str(tmp_path / RULES_PAGE) in line]
+    assert path_lines == [f"Report: {tmp_path / RULES_PAGE}"]
+
+
+@pytest.mark.fab_test
+def test_given_open_report_with_format_json_under_ci_should_keep_stdout_one_json_document(tmp_path):
+    env = {**os.environ, "CI": "true"}
+
+    result = _cli("rules", "rdl", "--open-report", "--format", "json", "--output-dir", str(tmp_path), env=env)
+
+    import json
+
+    assert json.loads(result.stdout)["report"] == str(tmp_path / RULES_PAGE)
+    assert f"Report: {tmp_path / RULES_PAGE}" in result.stderr
 
 
 @pytest.mark.fab_test

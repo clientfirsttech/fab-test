@@ -115,6 +115,20 @@ def _state(packaged: dict[str, Any], resolved: dict[str, Any] | None) -> str:
     return ON
 
 
+def _urls(value: Any) -> tuple[str, ...]:
+    """``source_urls`` as a tuple; one string is one link, not one entry per character."""
+    if isinstance(value, str):
+        return (value,) if value else ()
+    return tuple(str(url) for url in value) if isinstance(value, (list, tuple)) else ()
+
+
+def _extend_state(rule: dict[str, Any]) -> str:
+    """An extend file is the project's own: a rule it turns off is off by config, never by the package."""
+    if rule.get("status") == PLANNED:
+        return PLANNED
+    return OFF_CONFIG if rule.get("disabled") else ON
+
+
 def _entry(analyzer: str, shape: _Shape, rule: dict[str, Any], **values: Any) -> CatalogRule:
     return CatalogRule(
         analyzer=analyzer,
@@ -123,7 +137,7 @@ def _entry(analyzer: str, shape: _Shape, rule: dict[str, Any], **values: Any) ->
         name=str(rule.get(shape.name_key) or ""),
         category=str(rule.get(shape.category_key) or "") if shape.category_key else "",
         description=str(rule.get(shape.description_key) or ""),
-        learn_more=tuple(rule.get("source_urls") or ()),
+        learn_more=_urls(rule.get("source_urls")),
         disabled_reason=str(rule.get("disabled_reason") or ""),
         **values,
     )
@@ -150,7 +164,7 @@ def _analyzer_rules(analyzer: str, overlay: dict[str, Any], rule_file: Path) -> 
     extend_origin = str(overlay.get("extend") or "")
     entries.extend(
         _entry(analyzer, shape, rule, severity=shape.severity(rule), packaged_severity=shape.severity(rule),
-               state=_state(rule, rule), origin=extend_origin)
+               state=_extend_state(rule), origin=extend_origin)
         for rule in extended
     )
     return entries

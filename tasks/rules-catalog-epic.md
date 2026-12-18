@@ -1,6 +1,6 @@
 # Rules Catalog Epic
 
-**Status**: 📋 PLANNED 2026-12-17 on `plan/rules-catalog`; all six decisions approved 2026-12-17
+**Status**: 🔄 IN PROGRESS on `plan/rules-catalog`; all six decisions approved 2026-12-17; four tasks done, AIDD-reviewed 2026-12-17 (no blocking, four should-fix fixed); Documentation and Quality gates open
 **Goal**: `fab-test rules` lists every rule fab-test checks, for every artifact type, as this project's config leaves them, in the console or as a page that can be searched and filtered.
 
 ## Overview
@@ -114,7 +114,7 @@ A pure function returns every rule from the four catalogs with the config overla
 - Given `--format json`, should print the full rows, every column, with no console decoration
 - Given `-q`, should print only the count line, as other commands do under `-q`
 - Given an overlay error, should exit 2 with the run's message
-- Given `fab-test help` and the README command list, should list `rules`
+- Given `fab-test help`, should list `rules` (the README list moved to the Documentation task, 2026-12-17 review)
 
 ---
 
@@ -134,7 +134,7 @@ A pure function returns every rule from the four catalogs with the config overla
 ## Documentation
 
 **Requirements**:
-- Given README and QUICK-VALIDATION, should show `fab-test rules` and `--open-report` with one example search
+- Given README and QUICK-VALIDATION, should show `fab-test rules` and `--open-report` with one example search, and README's command list should name `rules`
 - Given `docs/RDL-RULES.md` and `docs/NOTEBOOK-RULES.md`, should point to `fab-test rules` for the rules as configured in a project
 - Given the fab-test skill, should mention the command, keeping both skill copies identical
 - Given CHANGELOG, should record the command under the next prerelease
