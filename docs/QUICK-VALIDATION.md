@@ -567,9 +567,11 @@ from source on first use rather than downloading a pre-built binary:
     path: fab-test-results/run.json
 ```
 
-The first run builds and caches pbir-a11y under `.fab-test-tools/`; cache
-that directory (`actions/cache@v4`, keyed on the analyzers.json checksum)
-if the job runs often enough for the ~10s build to matter. `a11y` is not in
+The first run builds and caches pbir-a11y in fab-test's per-user tool cache;
+to keep it between jobs, set `FAB_TEST_TOOL_CACHE` to a folder outside the
+checkout (such as `${{ runner.temp }}/fab-test-tools`) and cache that folder
+(`actions/cache@v4`, keyed on the analyzers.json checksum) if the job runs
+often enough for the ~10s build to matter. `a11y` is not in
 `fab_test_all`, so this step is additive to an existing pipeline — nothing
 already green starts failing because this snippet was added elsewhere in
 the same workflow. See [THIRD-PARTY.md](../THIRD-PARTY.md) before using

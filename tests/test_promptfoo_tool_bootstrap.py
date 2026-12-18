@@ -29,6 +29,7 @@ from fab_test.scripts._analyzer_tool_bootstrap import (
     probe_executable,
     resolve_executable,
 )
+from fab_test.scripts._tool_cache import user_tool_cache
 
 _ANALYZER = "data_agent"
 _ARM64_LIMITATION = "promptfoo needs @libsql/win32-arm64-msvc, which is not published."
@@ -97,7 +98,7 @@ def test_resolve_executable_installs_the_package_and_resolves_its_bin(tmp_path, 
 
     assert resolved.name == "entrypoint.js"
     assert "promptfoo ok" in resolved.read_text(encoding="utf-8")
-    assert (repo_root / ".fab-test-tools") in resolved.parents
+    assert (user_tool_cache()) in resolved.parents
 
 
 @pytest.mark.fab_test
@@ -142,7 +143,7 @@ def test_npm_package_failure_leaves_no_partial_cache(tmp_path, repo_root, monkey
     with pytest.raises(RuntimeError, match="npm install"):
         resolve_executable(_ANALYZER, _metadata(repo_root), repo_root)
 
-    cache_dir = repo_root / ".fab-test-tools" / _ANALYZER / bootstrap._current_platform() / "1.0.0"
+    cache_dir = user_tool_cache() / _ANALYZER / bootstrap._current_platform() / "1.0.0"
     assert not (cache_dir / "extracted").exists()
     assert not (cache_dir / "resolved-executable.txt").exists()
 
@@ -172,7 +173,7 @@ def test_probe_reports_the_install_that_would_run(repo_root, monkeypatch):
     assert result["ready"] is False
     assert result["reason"] == "not yet installed"
     assert "promptfoo@0.124.0" in result["remediation"]
-    assert not (repo_root / ".fab-test-tools").exists()
+    assert not user_tool_cache().exists()
 
 
 @pytest.mark.fab_test

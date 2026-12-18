@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from fab_test.scripts._analyzer_tool_bootstrap import probe_executable, resolve_executable
+from fab_test.scripts._tool_cache import user_tool_cache
 
 ANALYZER = "pbir_inspector"
 
@@ -73,7 +74,7 @@ def test_given_only_the_fallback_runtime_should_download_and_say_the_fallback(tm
     resolved = resolve_executable(ANALYZER, metadata, repo_root)
 
     assert resolved.read_text(encoding="utf-8") == "3.4.0"
-    assert repo_root / ".fab-test-tools" / ANALYZER / "win32" / "3.4.0" in resolved.parents
+    assert user_tool_cache() / ANALYZER / "win32" / "3.4.0" in resolved.parents
     err = capsys.readouterr().err
     assert "using fallback version 3.4.0" in err
     assert ".NET 10+ runtime not found (installed: 8.x)" in err

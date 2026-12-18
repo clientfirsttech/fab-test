@@ -21,6 +21,7 @@ from fab_test.scripts._analyzer_tool_bootstrap import (
     _verify_checksum,
     resolve_executable,
 )
+from fab_test.scripts._tool_cache import user_tool_cache
 
 # --------------------------------------------------------------------------- #
 # Tool bootstrap with zip archives
@@ -427,8 +428,7 @@ def test_resolve_executable_checksum_mismatch_raises_before_extraction(
     with pytest.raises(RuntimeError, match="checksum mismatch"):
         resolve_executable(analyzer_name, metadata, repo_root)
 
-    extracted = repo_root / ".fab-test-tools" / analyzer_name / "extracted"
-    assert not extracted.exists(), "archive must not be extracted on checksum mismatch"
+    assert not list(user_tool_cache().rglob("extracted")), "archive must not be extracted on checksum mismatch"
 
 
 @pytest.mark.fab_test
@@ -518,7 +518,7 @@ def test_resolve_executable_caches_under_a_version_keyed_path(tmp_path, monkeypa
         resolved = resolve_executable(analyzer_name, metadata, repo_root)
 
     assert resolved.exists()
-    expected_cache_dir = repo_root / ".fab-test-tools" / analyzer_name / "win32" / "3.4.0"
+    expected_cache_dir = user_tool_cache() / analyzer_name / "win32" / "3.4.0"
     assert expected_cache_dir in resolved.parents
 
 
@@ -543,7 +543,7 @@ def test_a_version_bump_ignores_the_old_cache_and_redownloads(tmp_path, monkeypa
     with unittest.mock.patch("sys.platform", "win32"):
         first = resolve_executable(analyzer_name, metadata, repo_root)
     assert first.exists()
-    old_cache_dir = repo_root / ".fab-test-tools" / analyzer_name / "win32" / "3.4.0"
+    old_cache_dir = user_tool_cache() / analyzer_name / "win32" / "3.4.0"
     assert old_cache_dir.exists()
 
     # Ship a newer version, pointing at a different archive.
@@ -556,7 +556,7 @@ def test_a_version_bump_ignores_the_old_cache_and_redownloads(tmp_path, monkeypa
 
     assert second.exists()
     assert second != first, "a version bump must not resolve the stale cached executable"
-    new_cache_dir = repo_root / ".fab-test-tools" / analyzer_name / "win32" / "3.5.0"
+    new_cache_dir = user_tool_cache() / analyzer_name / "win32" / "3.5.0"
     assert new_cache_dir in second.parents
     # The old version's cache is left alone -- clean-tools removes it, not a fresh resolve.
     assert old_cache_dir.exists()
@@ -628,7 +628,7 @@ def test_no_declared_version_uses_the_pre_epic_unversioned_cache_path(tmp_path, 
     with unittest.mock.patch("sys.platform", "win32"):
         resolved = resolve_executable(analyzer_name, metadata, repo_root)
 
-    unversioned_cache_dir = repo_root / ".fab-test-tools" / analyzer_name / "win32"
+    unversioned_cache_dir = user_tool_cache() / analyzer_name / "win32"
     assert unversioned_cache_dir in resolved.parents
     # No stray version-named segment directly under the platform directory.
     assert resolved.relative_to(unversioned_cache_dir).parts[0] == "extracted"
