@@ -1,6 +1,6 @@
 # Rules Catalog Epic
 
-**Status**: 🔄 IN PROGRESS on `feature/rules-catalog`; all six decisions approved 2026-12-17; four tasks done, AIDD-reviewed 2026-12-17 (no blocking, four should-fix fixed); Quality gates open
+**Status**: ✅ IMPLEMENTED on `feature/rules-catalog`; all six decisions approved 2026-12-17; four tasks done, AIDD-reviewed 2026-12-17 (no blocking, four should-fix fixed); quality gates passed 2026-12-17
 **Goal**: `fab-test rules` lists every rule fab-test checks, for every artifact type, as this project's config leaves them, in the console or as a page that can be searched and filtered.
 
 ## Overview
@@ -144,6 +144,8 @@ A pure function returns every rule from the four catalogs with the config overla
 ---
 
 ## Quality gates
+
+✅ Done 2026-12-17 on `bda6c6e`: ruff clean, complexity ratchet, dependency audit (no known vulnerabilities), suite 4661 passed, Playwright 229 passed, coverage 89.82%. Installed `fab-test 1.10.0b11`: `rules --all --format json` lists bpa 72, pbir 21, rdl 35 and notebook 16, matching the four catalogs, plus 11 a11y categories, no problems; this repo has no config, so rules are as packaged. `rules rdl --all` shows 35 (1 planned); `--open-report` under CI prints the path once; `rules pql-lint` exits 2 with its reason. The render-time measurement in decision 4 is moot at 155 rules (92 KB page).
 
 Always last; nothing follows it.
 
