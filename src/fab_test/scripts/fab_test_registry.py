@@ -49,13 +49,17 @@ def _script_module(script_name: str) -> str:
     return f"fab_test.scripts.{script_name}"
 
 
-# Default tool locations (match analyzers.json registry)
-_DEFAULT_TE_PATH = str(REPO_ROOT / "TabularEditor" / "TabularEditor.exe")
+# What a tool flag defaults to: the pinned download in the per-user tool cache,
+# never a path inside the repository, where a pull request could commit the
+# tool. A real run resolves the tool before building its command, so this
+# placeholder only shows where nothing was resolved (--explain).
+_TOOL_CACHE_DEFAULT = "<pinned download in the per-user tool cache>"
+_DEFAULT_TE_PATH = _TOOL_CACHE_DEFAULT
 # Resolved through metadata_path so an install outside a checkout falls back
 # to the copy in the wheel. The repository copy still wins where one exists.
 _DEFAULT_BPA_RULES = str(metadata_path(BPA_RULES, REPO_ROOT))
-_DEFAULT_INSPECTOR_PATH = str(REPO_ROOT / "PBIR-Inspector" / "PBIRInspectorCLI")
-_DEFAULT_A11Y_PATH = str(REPO_ROOT / "pbir-a11y" / "dist" / "cli.js")
+_DEFAULT_INSPECTOR_PATH = _TOOL_CACHE_DEFAULT
+_DEFAULT_A11Y_PATH = _TOOL_CACHE_DEFAULT
 _DEFAULT_PBIR_RULES = str(metadata_path(PBIR_RULES, REPO_ROOT))
 _DEFAULT_RDL_RULES = str(metadata_path(RDL_RULES, REPO_ROOT))
 _DEFAULT_NOTEBOOK_RULES = str(metadata_path(NOTEBOOK_RULES, REPO_ROOT))

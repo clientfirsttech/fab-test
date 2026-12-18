@@ -60,7 +60,6 @@ def _metadata(repo_root: Path, version: str = "1.0.0", **extra) -> Path:
     metadata.parent.mkdir(parents=True, exist_ok=True)
     tool_install = {
         "env_var": "PROMPTFOO_PATH",
-        "default_path": "",
         "install_url_env_var": "PROMPTFOO_INSTALL_URL",
         "archive_type": "npm_package",
         "package": "promptfoo",

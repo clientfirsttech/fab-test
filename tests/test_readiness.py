@@ -42,7 +42,7 @@ def test_probe_ready_when_explicit_path_resolves(tmp_path):
     _write_metadata(
         metadata,
         "tabular_editor_bpa",
-        {"env_var": "TABULAR_EDITOR_PATH", "default_path": ""},
+        {"env_var": "TABULAR_EDITOR_PATH"},
     )
 
     result = probe_executable(
@@ -64,7 +64,7 @@ def test_probe_ready_when_env_var_path_resolves(tmp_path, monkeypatch):
     existing = repo_root / "PBIRInspectorCLI"
     existing.write_text("binary", encoding="utf-8")
     _write_metadata(
-        metadata, "pbir_inspector", {"env_var": "PBIR_INSPECTOR_PATH", "default_path": ""}
+        metadata, "pbir_inspector", {"env_var": "PBIR_INSPECTOR_PATH"}
     )
     monkeypatch.setenv("PBIR_INSPECTOR_PATH", str(existing))
 
@@ -86,7 +86,6 @@ def test_probe_reports_would_download_without_downloading(tmp_path, monkeypatch)
         "tabular_editor_bpa",
         {
             "env_var": "TABULAR_EDITOR_PATH",
-            "default_path": "./TabularEditor/TabularEditor.exe",
             "install_url_env_var": "TABULAR_EDITOR_INSTALL_URL",
             "install_url": "https://cdn.tabulareditor.com/files/TabularEditor.2.28.0.zip",
         },

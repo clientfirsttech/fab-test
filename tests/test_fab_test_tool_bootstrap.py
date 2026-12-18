@@ -44,7 +44,6 @@ def test_resolve_executable_downloads_and_extracts_zip(tmp_path, monkeypatch):
                     analyzer_name: {
                         "tool_install": {
                             "env_var": "PBIR_INSPECTOR_PATH",
-                            "default_path": "./PBIR-Inspector/PBIRInspectorCLI",
                             "install_url_env_var": "PBIR_INSPECTOR_INSTALL_URL",
                             "archive_type": "zip",
                             "executable_subpath": "PBIRInspectorCLI",
@@ -88,7 +87,6 @@ def test_resolve_executable_prefers_existing_path(tmp_path, monkeypatch):
                     analyzer_name: {
                         "tool_install": {
                             "env_var": "PBIR_INSPECTOR_PATH",
-                            "default_path": "./PBIR-Inspector/PBIRInspectorCLI",
                             "install_url_env_var": "PBIR_INSPECTOR_INSTALL_URL",
                             "archive_type": "zip",
                             "executable_subpath": "PBIRInspectorCLI",
@@ -132,7 +130,6 @@ def test_resolve_executable_uses_committed_install_url(tmp_path, monkeypatch):
                     analyzer_name: {
                         "tool_install": {
                             "env_var": "PBIR_INSPECTOR_PATH",
-                            "default_path": "./PBIR-Inspector/PBIRInspectorCLI",
                             "install_url_env_var": "PBIR_INSPECTOR_INSTALL_URL",
                             "install_url": zip_path.as_uri(),
                             "archive_type": "zip",
@@ -189,7 +186,6 @@ def test_resolve_executable_env_install_url_wins_over_committed(tmp_path, monkey
                     analyzer_name: {
                         "tool_install": {
                             "env_var": "PBIR_INSPECTOR_PATH",
-                            "default_path": "./PBIR-Inspector/PBIRInspectorCLI",
                             "install_url_env_var": "PBIR_INSPECTOR_INSTALL_URL",
                             "install_url": committed_zip.as_uri(),
                             "archive_type": "zip",
@@ -242,7 +238,6 @@ def test_resolve_executable_selects_platform_specific_url_and_subpath(tmp_path, 
                     analyzer_name: {
                         "tool_install": {
                             "env_var": "PBIR_INSPECTOR_PATH",
-                            "default_path": "./PBIR-Inspector/PBIRInspectorCLI",
                             "install_url_env_var": "PBIR_INSPECTOR_INSTALL_URL",
                             "install_urls": platform_assets,
                             "archive_type": "zip",
@@ -291,7 +286,6 @@ def test_resolve_executable_requires_platform_mismatch_raises(tmp_path, monkeypa
                     analyzer_name: {
                         "tool_install": {
                             "env_var": "PBIR_INSPECTOR_PATH",
-                            "default_path": "./PBIR-Inspector/PBIRInspectorCLI",
                             "requires_platform": "linux",
                         }
                     }
@@ -369,7 +363,6 @@ def test_resolve_executable_verifies_checksum_before_extraction(tmp_path, monkey
                     analyzer_name: {
                         "tool_install": {
                             "env_var": "PBIR_INSPECTOR_PATH",
-                            "default_path": "./PBIR-Inspector/PBIRInspectorCLI",
                             "install_url_env_var": "PBIR_INSPECTOR_INSTALL_URL",
                             "install_sha256": digest,
                             "archive_type": "zip",
@@ -411,7 +404,6 @@ def test_resolve_executable_checksum_mismatch_raises_before_extraction(
                     analyzer_name: {
                         "tool_install": {
                             "env_var": "PBIR_INSPECTOR_PATH",
-                            "default_path": "./PBIR-Inspector/PBIRInspectorCLI",
                             "install_url_env_var": "PBIR_INSPECTOR_INSTALL_URL",
                             "install_sha256": "0" * 64,
                             "archive_type": "zip",
@@ -452,7 +444,6 @@ def test_resolve_executable_no_install_sha256_skips_verification(tmp_path, monke
                     analyzer_name: {
                         "tool_install": {
                             "env_var": "PBIR_INSPECTOR_PATH",
-                            "default_path": "./PBIR-Inspector/PBIRInspectorCLI",
                             "install_url_env_var": "PBIR_INSPECTOR_INSTALL_URL",
                             "archive_type": "zip",
                             "executable_subpath": "PBIRInspectorCLI",
@@ -484,7 +475,6 @@ def _metadata_with_version(repo_root: Path, analyzer_name: str, install_url: str
                     analyzer_name: {
                         "tool_install": {
                             "env_var": "PBIR_INSPECTOR_PATH",
-                            "default_path": "./PBIR-Inspector/PBIRInspectorCLI",
                             "install_url_env_var": "PBIR_INSPECTOR_INSTALL_URL",
                             "install_url": install_url,
                             "archive_type": "zip",
@@ -712,9 +702,9 @@ def test_probe_executable_cli_argument_never_gets_a_shadow_note(tmp_path, monkey
 def _metadata_with_runtime(
     repo_root: Path, analyzer_name: str, executable: Path, requires_runtime: dict
 ) -> Path:
-    """A tool that already resolves locally (an explicit binary on disk), so any
-    not-ready result can only come from the runtime check, not from a missing
-    executable."""
+    """A tool that already resolves locally (``PBIR_INSPECTOR_PATH`` names a binary on
+    disk; ``executable`` is that binary), so any not-ready result can only come from
+    the runtime check, not from a missing executable."""
     metadata = repo_root / ".github" / "metadata" / "analyzers.json"
     metadata.parent.mkdir(parents=True, exist_ok=True)
     metadata.write_text(
@@ -724,7 +714,6 @@ def _metadata_with_runtime(
                     analyzer_name: {
                         "tool_install": {
                             "env_var": "PBIR_INSPECTOR_PATH",
-                            "default_path": str(executable),
                             "requires_runtime": requires_runtime,
                         }
                     }
@@ -751,7 +740,7 @@ def test_probe_executable_not_ready_when_runtime_missing_from_path(tmp_path, mon
         repo_root, "pbir_inspector", executable, {"name": "dotnet", "min_major": 8}
     )
 
-    monkeypatch.delenv("PBIR_INSPECTOR_PATH", raising=False)
+    monkeypatch.setenv("PBIR_INSPECTOR_PATH", str(executable))
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))  # no dotnet anywhere
 
     result = probe_executable("pbir_inspector", metadata, repo_root)
@@ -775,7 +764,7 @@ def test_probe_executable_not_ready_when_installed_runtime_is_too_old(tmp_path, 
         repo_root, "pbir_inspector", executable, {"name": "dotnet", "min_major": 8}
     )
 
-    monkeypatch.delenv("PBIR_INSPECTOR_PATH", raising=False)
+    monkeypatch.setenv("PBIR_INSPECTOR_PATH", str(executable))
 
     class _Result:
         stdout = "Microsoft.NETCore.App 6.0.30 [/x]\nMicrosoft.AspNetCore.App 6.0.30 [/x]\n"
@@ -810,7 +799,7 @@ def test_probe_executable_ready_when_declared_runtime_is_installed(tmp_path, mon
         repo_root, "pbir_inspector", executable, {"name": "dotnet", "min_major": 8}
     )
 
-    monkeypatch.delenv("PBIR_INSPECTOR_PATH", raising=False)
+    monkeypatch.setenv("PBIR_INSPECTOR_PATH", str(executable))
 
     class _Result:
         stdout = "Microsoft.NETCore.App 8.0.8 [/x]\n"

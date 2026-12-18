@@ -91,7 +91,7 @@ ANALYZER = "fake_tool"  # never a real analyzer, so nothing here can collide wit
 VERSION = "9.9.9"
 
 
-def _install(tmp_path):
+def _install(tmp_path, **extra):
     """A repository whose analyzers.json installs ``fake_tool`` from a local zip; returns ``(repo, metadata)``."""
     repo = tmp_path / "repo"
     tool = tmp_path / "tool" / "faketool"
@@ -104,7 +104,7 @@ def _install(tmp_path):
     metadata.parent.mkdir(parents=True)
     metadata.write_text(json.dumps({"analyzer_registry": {ANALYZER: {"tool_install": {
         "env_var": "FAKE_TOOL_PATH", "install_url": archive.as_uri(), "archive_type": "zip",
-        "executable_subpath": "faketool", "version": VERSION}}}}), encoding="utf-8")
+        "executable_subpath": "faketool", "version": VERSION, **extra}}}}), encoding="utf-8")
     return repo, metadata
 
 
@@ -167,3 +167,18 @@ def test_given_a_download_should_record_the_executable_relative_to_its_cache(tmp
 
     marker = (_tool_dir(cache) / "resolved-executable.txt").read_text(encoding="utf-8")
     assert marker == "extracted/faketool"
+
+
+def test_given_a_tool_at_its_default_path_in_the_checkout_should_never_run_it(tmp_path, cache):
+    """``default_path`` named a file inside the repository, so a pull request could commit the tool CI runs."""
+    repo, metadata = _install(tmp_path, default_path="./FakeTool/faketool.exe")
+    planted = repo / "FakeTool" / "faketool.exe"
+    planted.parent.mkdir()
+    planted.write_text("not the tool", encoding="utf-8")
+
+    resolved = resolve_executable(ANALYZER, metadata, repo)
+    probed = probe_executable(ANALYZER, metadata, repo)
+
+    assert resolved != planted.resolve()
+    assert _tool_dir(cache) in resolved.parents
+    assert probed["resolved_path"] == str(resolved)

@@ -12,7 +12,8 @@ whatever the checkout holds, so a pull request could force-add a "cached"
 executable there and a fresh CI checkout would run it. Each tool gets a
 subfolder keyed by analyzer, platform and version. A marker file records the
 resolved executable relative to that folder, and a marker naming anything
-outside it is ignored.
+outside it is ignored. For the same reason no tool is ever looked up inside
+the checkout: a caller's own copy is named by a CLI flag or an env var.
 """
 
 from __future__ import annotations
@@ -248,19 +249,18 @@ def _usable(path: Path) -> bool:
     return path.exists() and path.is_file()
 
 
-def _local_candidates(
-    tool_install: dict[str, Any], repo_root: Path, explicit_path: str | None
-) -> list[tuple[str, Path]]:
-    """Ordered non-download candidates: CLI argument, env var, default path."""
+def _local_candidates(tool_install: dict[str, Any], explicit_path: str | None) -> list[tuple[str, Path]]:
+    """Ordered non-download candidates: CLI argument, then env var.
+
+    Never a path inside the repository (the old ``default_path``): a pull
+    request could commit the executable there, and CI would run it.
+    """
     env_var = tool_install.get("env_var", "")
-    default_path = tool_install.get("default_path", "")
     candidates: list[tuple[str, Path]] = []
     if explicit_path:
         candidates.append(("CLI argument", Path(explicit_path)))
     if env_var and _env(env_var).strip():
         candidates.append((f"env var {env_var}", Path(_env(env_var).strip())))
-    if default_path and default_path.strip():
-        candidates.append(("default path", repo_root / default_path.strip()))
     return candidates
 
 
@@ -293,7 +293,7 @@ def _shadow_note(source: str, tool_install: dict[str, Any]) -> tuple[str, str | 
     a declared pin.
 
     A CLI argument is a per-invocation choice, not a silent trap, so it never
-    gets this note -- only an env var or a ``default_path`` file, which sit
+    gets this note -- only an env var, which sits
     unnoticed indefinitely and never receive a version bump shipped in
     ``analyzers.json``.
     """
@@ -305,12 +305,6 @@ def _shadow_note(source: str, tool_install: dict[str, Any]) -> tuple[str, str | 
         return (
             f" (shadows pinned {version}; won't receive automatic updates)",
             f"Unset {var_name} to use the pinned {version} instead.",
-        )
-    if source == "default path":
-        default_path = tool_install.get("default_path", "")
-        return (
-            f" (shadows pinned {version}; won't receive automatic updates)",
-            f"Remove or move {default_path} to use the pinned {version} instead.",
         )
     return "", None
 
@@ -411,13 +405,14 @@ def probe_executable(
     config = load_analyzer_config(metadata_path, analyzer_name) or {}
     tool_install = config.get("tool_install") or {}
     selected, fallback = select_tool_install(tool_install)
-    if fallback and _resolves_locally(tool_install, repo_root, explicit_path):
+    del repo_root  # kept for callers; no tool is looked up inside the checkout
+    if fallback and _resolves_locally(tool_install, explicit_path):
         selected, fallback = tool_install, None  # a binary of the caller's own isn't the fallback
-    return _with_fallback_note(_probe(analyzer_name, selected, repo_root, explicit_path), fallback)
+    return _with_fallback_note(_probe(analyzer_name, selected, explicit_path), fallback)
 
 
-def _resolves_locally(tool_install: dict[str, Any], repo_root: Path, explicit_path: str | None) -> bool:
-    return any(_usable(path) for _source, path in _local_candidates(tool_install, repo_root, explicit_path))
+def _resolves_locally(tool_install: dict[str, Any], explicit_path: str | None) -> bool:
+    return any(_usable(path) for _source, path in _local_candidates(tool_install, explicit_path))
 
 
 def _with_fallback_note(result: dict[str, Any], fallback: dict[str, str] | None) -> dict[str, Any]:
@@ -435,9 +430,7 @@ def _with_fallback_note(result: dict[str, Any], fallback: dict[str, str] | None)
     return noted
 
 
-def _probe(
-    analyzer_name: str, tool_install: dict[str, Any], repo_root: Path, explicit_path: str | None
-) -> dict[str, Any]:
+def _probe(analyzer_name: str, tool_install: dict[str, Any], explicit_path: str | None) -> dict[str, Any]:
     """``probe_executable`` for an already-selected ``tool_install``."""
     env_var = tool_install.get("env_var", "")
     install_url_env_var = tool_install.get("install_url_env_var", "")
@@ -463,7 +456,7 @@ def _probe(
 
     committed_install_url = _platform_specific(tool_install, "install_url", platform)
 
-    for source, path in _local_candidates(tool_install, repo_root, explicit_path):
+    for source, path in _local_candidates(tool_install, explicit_path):
         if _usable(path):
             suffix, remediation = _shadow_note(source, tool_install)
             return {
@@ -520,18 +513,18 @@ def resolve_executable(
     Resolution order:
       1. ``explicit_path`` if provided and exists.
       2. Path from ``tool_install.env_var`` if set and exists.
-      3. ``tool_install.default_path`` relative to repo root if exists.
-      4. Cached resolved executable in the per-user tool cache, ``<analyzer>/<platform>/<version>``.
-      5. Download from ``tool_install.install_url_env_var`` URL, extract zip,
+      3. Cached resolved executable in the per-user tool cache, ``<analyzer>/<platform>/<version>``.
+      4. Download from ``tool_install.install_url_env_var`` URL, extract zip,
          locate executable, cache the result.
-      6. Download from ``tool_install.install_url`` (committed fallback) URL,
+      5. Download from ``tool_install.install_url`` (committed fallback) URL,
          extract zip, locate executable, cache the result.
-      7. Raise ``RuntimeError`` with instructions.
+      6. Raise ``RuntimeError`` with instructions.
 
     Args:
         analyzer_name: Registry name of the analyzer.
         metadata_path: Path to ``analyzers.json``.
-        repo_root: Repository root used to resolve ``default_path``.
+        repo_root: Unused, kept for callers: no tool is looked up inside the
+            repository, where a pull request could commit one.
         explicit_path: Optional override path (e.g. from CLI flag).
 
     Returns:
@@ -547,7 +540,8 @@ def resolve_executable(
     platform = _current_platform()
     _require_supported_platform(analyzer_name, tool_install, platform)
 
-    for _source, path in _local_candidates(tool_install, repo_root, explicit_path):
+    del repo_root  # kept for callers; no tool is looked up inside the checkout
+    for _source, path in _local_candidates(tool_install, explicit_path):
         if _usable(path):
             return path.resolve()
 
