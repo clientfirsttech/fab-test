@@ -10,7 +10,7 @@ Usage:
     python invoke_tabular_editor_bpa.py \
         --tmdl-path "fabric-artifacts/SalesModel.SemanticModel" \
         --bpa-rules-path ".github/metadata/rules/BPARules.json" \
-        --tabular-editor-path "./TabularEditor/TabularEditor.exe" \
+        --tabular-editor-path "C:/Tools/TabularEditor/TabularEditor.exe" \
         --output-path "./fab-test-results/bpa/SalesModel/envelope.json" \
         --native-output-path "./fab-test-results/bpa/SalesModel/native.xml"
 """

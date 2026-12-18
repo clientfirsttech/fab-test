@@ -27,7 +27,6 @@ def _downloadable_tool(tmp_path: Path, monkeypatch) -> tuple[Path, Path]:
                     "pbir_inspector": {
                         "tool_install": {
                             "env_var": "PBIR_INSPECTOR_PATH",
-                            "default_path": "./PBIR-Inspector/PBIRInspectorCLI",
                             "install_url_env_var": "PBIR_INSPECTOR_INSTALL_URL",
                             "archive_type": "zip",
                             "executable_subpath": "PBIRInspectorCLI",

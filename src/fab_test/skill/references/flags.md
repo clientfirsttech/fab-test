@@ -104,7 +104,7 @@ Discovery walks `--artifact-dir` recursively — see [Discovery](targeting-and-d
 
 | Flag | Env var | Default |
 |------|---------|---------|
-| `--tabular-editor-path PATH` | `TABULAR_EDITOR_PATH` | `TabularEditor/TabularEditor.exe` |
+| `--tabular-editor-path PATH` | `TABULAR_EDITOR_PATH` | the pinned download, cached in the per-user tool cache |
 | `--bpa-rules-path PATH` | — | resolved via the metadata layers (`.fab-test/metadata/rules/BPARules.json` > `.github/metadata/...` > packaged) |
 
 ```bash
@@ -118,7 +118,7 @@ fab-test bpa
 
 | Flag | Env var | Default |
 |------|---------|---------|
-| `--inspector-path PATH` | `PBIR_INSPECTOR_PATH` | `PBIR-Inspector/PBIRInspectorCLI` |
+| `--inspector-path PATH` | `PBIR_INSPECTOR_PATH` | the pinned download, cached in the per-user tool cache |
 | `--rules-path PATH` | — | resolved via the metadata layers (`.fab-test/metadata/rules/pbi-inspector-custom-rules.json` > `.github/metadata/...` > packaged) |
 | `--contract FILE` | — | none: each report pairs with the `*.odcs.yaml` under `--artifact-dir` whose `fabTestReport` is its `.platform` logicalId. A named file applies to every report in the run |
 | `--as-of YYYY-MM-DD` | — | today; the date calendar-driven slicer defaults resolve against |
@@ -136,7 +136,7 @@ Accessibility checks for `.Report` artifacts — contrast, alt text, tab order, 
 
 | Flag | Env var | Default |
 |------|---------|---------|
-| `--a11y-path PATH` | `PBIR_A11Y_PATH` | `pbir-a11y/dist/cli.js`, or the cached build in the per-user tool cache once one exists |
+| `--a11y-path PATH` | `PBIR_A11Y_PATH` | the pinned build, cached in the per-user tool cache |
 | `--fail-on SEVERITY` | — | Forwarded to pbir-a11y's own `--fail-on` (`warn`\|`fail`; pbir-a11y's own default is `fail`, so a warning is reported but does not fail the run unless tightened) |
 
 ```bash

@@ -66,7 +66,6 @@ def _metadata_for_npm_build(
                     analyzer_name: {
                         "tool_install": {
                             "env_var": "PBIR_A11Y_PATH",
-                            "default_path": "",
                             "install_url_env_var": "PBIR_A11Y_INSTALL_URL",
                             "install_url": install_url,
                             "archive_type": "npm_build",

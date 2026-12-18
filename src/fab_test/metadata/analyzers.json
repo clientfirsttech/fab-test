@@ -46,7 +46,6 @@
       "reference": "https://www.kerski.tech/making-your-power-bi-teams-more-analytic-with-fabric-4-static-report-analysis/",
       "tool_install": {
         "env_var": "PBIR_INSPECTOR_PATH",
-        "default_path": "./PBIR-Inspector/PBIRInspectorCLI",
         "install_url_env_var": "PBIR_INSPECTOR_INSTALL_URL",
         "install_urls": {
           "linux": "https://github.com/NatVanG/fab-inspector/releases/download/v4.0.1/linux-x64-FabInspCLI.zip",
@@ -110,7 +109,6 @@
       "reference": "https://github.com/Juls-BI/pbir-a11y",
       "tool_install": {
         "env_var": "PBIR_A11Y_PATH",
-        "default_path": "./pbir-a11y/dist/cli.js",
         "install_url_env_var": "PBIR_A11Y_INSTALL_URL",
         "install_url": "https://github.com/Juls-BI/pbir-a11y/archive/refs/tags/v0.6.0.zip",
         "archive_type": "npm_build",
@@ -144,7 +142,6 @@
       "reference": "https://pypi.org/project/pql-test/",
       "tool_install": {
         "env_var": "PQL_TEST_PATH",
-        "default_path": "",
         "install_url_env_var": "PQL_TEST_INSTALL_URL",
         "archive_type": "zip",
         "requires_platform": null,
@@ -180,7 +177,6 @@
       "reference": "https://github.com/promptfoo/promptfoo",
       "tool_install": {
         "env_var": "PROMPTFOO_PATH",
-        "default_path": "",
         "install_url_env_var": "PROMPTFOO_INSTALL_URL",
         "archive_type": "npm_package",
         "package": "promptfoo",
@@ -204,7 +200,6 @@
       "reference": "https://www.kerski.tech/making-your-power-bi-teams-more-analytic-with-fabric-5-semantic-model-analysis/",
       "tool_install": {
         "env_var": "TABULAR_EDITOR_PATH",
-        "default_path": "./TabularEditor/TabularEditor.exe",
         "install_url_env_var": "TABULAR_EDITOR_INSTALL_URL",
         "install_url": "https://cdn.tabulareditor.com/files/TabularEditor.2.29.0.zip",
         "archive_type": "zip",

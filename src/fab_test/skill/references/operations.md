@@ -142,12 +142,13 @@ none did.
 
 External binaries are resolved in this order:
 
-1. CLI flag (`--tabular-editor-path`, `--inspector-path`)
-2. Environment variable (`TABULAR_EDITOR_PATH`, `PBIR_INSPECTOR_PATH`)
-3. Default relative path (`./TabularEditor/TabularEditor.exe`, `./PBIR-Inspector/PBIRInspectorCLI`)
-4. Cached executable in the per-user tool cache (`<cache>/<analyzer>/<platform>/<version>/`)
-5. Install URL from environment variable (`TABULAR_EDITOR_INSTALL_URL`, `PBIR_INSPECTOR_INSTALL_URL`)
-6. Committed install URL from `analyzers.json` (`tool_install.install_url`)
+1. CLI flag (`--tabular-editor-path`, `--inspector-path`, `--a11y-path`)
+2. Environment variable (`TABULAR_EDITOR_PATH`, `PBIR_INSPECTOR_PATH`, `PBIR_A11Y_PATH`)
+3. Cached executable in the per-user tool cache (`<cache>/<analyzer>/<platform>/<version>/`)
+4. Install URL from environment variable (`TABULAR_EDITOR_INSTALL_URL`, `PBIR_INSPECTOR_INSTALL_URL`)
+5. Committed install URL from `analyzers.json` (`tool_install.install_url`)
+
+No tool is looked up inside the repository. Earlier versions also tried a path relative to the repository root (`./TabularEditor/TabularEditor.exe`, `./PBIR-Inspector/PBIRInspectorCLI`, `./pbir-a11y/dist/cli.js`), so a pull request could commit an executable there and CI would run it. A copy of your own is named with the flag or the environment variable.
 
 The committed `install_url` is useful for local development because it lets a team share a local tool URL (for example, `file:///shared/tools/TabularEditor.zip`) without requiring every developer to set environment variables. CI can still override it with the env var.
 
