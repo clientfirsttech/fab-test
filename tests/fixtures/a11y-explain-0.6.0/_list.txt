@@ -1,0 +1,17 @@
+
+Available rule categories:
+
+  contrast
+  colourblind
+  altText
+  clutter
+  pageTitles
+  visualTitles
+  axisTitles
+  fontScaling
+  tabOrder
+  targetSize
+  customVisuals
+
+Run `pbir-a11y explain <rule>` for details on one.
+

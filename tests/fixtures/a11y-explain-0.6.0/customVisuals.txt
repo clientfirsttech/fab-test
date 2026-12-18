@@ -1,0 +1,4 @@
+
+customVisuals
+  Advisory only: flags third-party custom visuals, since their internal accessibility can't be verified by static parsing.
+

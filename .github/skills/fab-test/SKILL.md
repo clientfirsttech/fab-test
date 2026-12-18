@@ -1,6 +1,6 @@
 ---
 name: fab-test
-description: fab-test CLI reference for running Fabric artifact analyzers locally and against a workspace (fab-test 1.10.0b10). Covers all subcommands, flags, results, slicer contracts, and Data Agent test suites (writing, editing, running), and how fab-test differs from pytest. Use when invoking, troubleshooting, or extending artifact validation.
+description: fab-test CLI reference for running Fabric artifact analyzers locally and against a workspace (fab-test 1.10.0b11). Covers all subcommands, flags, results, slicer contracts, and Data Agent test suites (writing, editing, running), and how fab-test differs from pytest. Use when invoking, troubleshooting, or extending artifact validation.
 ---
 
 # fab-test
@@ -36,7 +36,7 @@ Discovery matches on folder suffix (`*.SemanticModel`, `*.Report`), never on con
 
 ```bash
 pip install -e .                          # from a checkout
-pip install "cft-fab-test==1.10.0b10"    # from PyPI (a beta: or pip install --pre cft-fab-test); the command is fab-test
+pip install "cft-fab-test==1.10.0b11"      # from PyPI (a beta: or pip install --pre cft-fab-test); the command is fab-test
 pip install "cft-fab-test[playwright]" && playwright install chromium   # before the first playwright run; Linux CI: --with-deps chromium
 ```
 
@@ -154,6 +154,7 @@ fab-test doctor --local                  # readiness for the local Desktop workf
 fab-test doctor --workspace "Sales Dev"  # readiness for a service run against this workspace
 fab-test list                            # subcommands and how many artifacts match (respects --artifact-dir)
 fab-test explain bpa                     # the command fab-test bpa would run; never spawns it
+fab-test rules rdl --search parameter    # every rule as fab-test.yml leaves it; --all adds off/planned; --open-report writes rules.html
 ```
 
 `doctor` and `list` take `--format json`; the shapes are in [references/discoverability.md](references/discoverability.md).
@@ -182,6 +183,7 @@ Every analyzer run writes one `fab-test-results/run.json`: read it instead of gl
  fab-test doctor --local   — Check readiness for the local Desktop workflow specifically
  fab-test list             — List subcommands with artifact glob, matched count, and required tool
  fab-test explain ANALYZER — Show the resolved command for one analyzer without running it
+ fab-test rules [ANALYZER] — List every rule fab-test checks, as this project's config leaves them; --report/--open-report write rules.html
  fab-test config --show    — Print every effective setting with its value and origin
  fab-test config --validate — Confirm fab-test.yml's keys and types are valid
  fab-test init             — Scaffold fab-test.yml, .fab-test/.gitignore, and .fab-test/.env.example; append .fab-test-tools/ and fab-test-results/ to the root .gitignore

@@ -16,7 +16,7 @@ every command in this README are unchanged.
 
 ### From PyPI (beta)
 
-The current release is the beta `1.10.0b10`. pip skips pre-releases unless you
+The current release is the beta `1.10.0b11`. pip skips pre-releases unless you
 pass `--pre` or name the version, so a bare `pip install cft-fab-test` finds
 nothing until the first final release.
 
@@ -24,7 +24,7 @@ nothing until the first final release.
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 
-pip install --pre cft-fab-test          # or pin it: "cft-fab-test==1.10.0b10"
+pip install --pre cft-fab-test          # or pin it: "cft-fab-test==1.10.0b11"
 
 fab-test --version
 ```
@@ -211,6 +211,13 @@ pytest -m analyzers
 ```bash
 # Discover which artifacts would be analyzed
 fab-test bpa --dry-run
+
+# List every rule fab-test checks, as your fab-test.yml leaves them: what is
+# turned off, and severities you changed. --open-report writes a searchable,
+# filterable fab-test-results/rules.html and opens it. Runs nothing.
+fab-test rules
+fab-test rules rdl --search parameter
+fab-test rules --open-report
 
 # Run BPA against SemanticModel artifacts
 fab-test bpa --tabular-editor-path "/path/to/TabularEditor.exe"
