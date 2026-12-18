@@ -1,0 +1,142 @@
+# Rules Catalog Epic
+
+**Status**: 📋 PLANNED 2026-12-17 on `plan/rules-catalog`; all six decisions approved 2026-12-17
+**Goal**: `fab-test rules` lists every rule fab-test checks, for every artifact type, as this project's config leaves them, in the console or as a page that can be searched and filtered.
+
+## Overview
+
+fab-test ships 144 rules in four catalogs: 72 for semantic models (`BPARules.json`), 21 for reports (`pbi-inspector-custom-rules.json`), 35 for paginated reports (`rdl-rules.json`) and 16 for notebooks (`notebook-rules.json`). To see them today, a person opens the JSON files or the RDL and notebook docs, and none of these shows what the project's config changes: `rules.<analyzer>.disable`, `.severity` and `.extend`, which `_rule_overlay.py` applies at run time. A rule turned off in `pyproject.toml` still looks active in the JSON file.
+
+`fab-test rules` reads the same catalogs and applies the same overlays a run would. It runs no check and reads no artifact. Only the a11y rows need a tool: they come from the installed pbir-a11y, and the rest of the list prints without it.
+
+```
+fab-test rules                        # every enabled rule, every analyzer, in the console
+fab-test rules rdl                    # one analyzer
+fab-test rules --search visual        # ID, name or description contains "visual"
+fab-test rules --severity error       # only errors
+fab-test rules --all                  # disabled and planned rules too
+fab-test rules --format json          # for scripts
+fab-test rules --open-report          # write rules.html under --output-dir, then open it
+```
+
+The positional analyzer has the same form as `fab-test explain bpa` and `fab-test help bpa`. `rules` is a read-only reference command like `list` and `explain`, not an authoring command, so the `<analyzer> <noun> <verb>` grammar doesn't apply (`aidd-command-grammar`).
+
+### Columns
+
+| Column | Source | Console |
+|--------|--------|---------|
+| Analyzer | `bpa`, `pbir`, `a11y`, `rdl`, `notebook` | ✓ |
+| Artifact type | Semantic model, Report, Paginated report, Notebook | |
+| ID | rule ID (`NO_R_VISUALS`, `ACC-01`, `NB-08`) | ✓ |
+| Name | rule name | ✓ (wrapped, never cut) |
+| Category | BPA's `Category`; empty elsewhere | |
+| Severity | after config, with the packaged value when config changed it: `error (was warning)` | ✓ |
+| State | On, Off (config), Off (packaged), Planned (RDL and notebook `status`) | ✓ |
+| Origin | Packaged, or the path of the `extend` file it came from | |
+| Description | rule description | |
+| Learn more | `source_urls` (RDL, notebook) | |
+
+The console table uses `_table_style.py` like every other fab-test table: `TABLE_FORMAT`, `table_padding` to fit the terminal, and `wrap` for Name, as `findings_table` does. The console prints a count line first ("144 rules: 128 on, 12 off, 4 planned") and the config file it read, so a reader knows which settings it applied.
+
+The page reuses `_filterable_table`, so search and column sort work as they do in every report. Its filter buttons are All, Errors, Warnings, Info and Off. Today's buttons are fixed to Errors, Warnings and Passed, so the table takes the filter set as an argument.
+
+## Decisions
+
+Approved by the user 2026-12-17; decision 2 after the a11y probe the same day.
+
+1. **Show rules as this project's config leaves them.** Packaged values show only where config changed them, as `(was …)`. A bad overlay, such as an unknown rule ID, exits 2 with the same message a run prints, since a run would fail the same way.
+2. **a11y: ask pbir-a11y at run time.** When the tool is installed, `fab-test rules` runs `pbir-a11y explain` for the category names and `explain <category>` for each summary and WCAG reference, and lists them with Severity "per finding" and State On. When it isn't installed, or its output can't be read, it prints one line pointing to `fab-test doctor` and the tool's link, and still exits 0. Requested `explain --json` upstream ([Juls-BI/pbir-a11y#3](https://github.com/Juls-BI/pbir-a11y/issues/3)); switch to it once a pinned release has it.
+3. **Test-based analyzers are out of scope.** playwright, pql-test and data-agent run tests the user writes, so there is nothing packaged to list.
+4. **Console shows enabled rules by default; `--all` adds Off and Planned.** The page always contains every rule, starting on All, with Off as one of the filter buttons.
+5. **`rules.html` goes under `--output-dir`** (`fab-test-results/` by default), beside run results, so a CI job can upload it the same way. `--open-report` writes and opens it; `--report` writes it without opening.
+6. **Exit 0 whenever the list prints**, even if it's empty after filters.
+
+---
+
+## a11y probe
+
+✅ Done 2026-12-17: read the source of the pinned release, `v0.6.0`, downloaded from `install_url`. The local clone in `~/Git/pbir-a11y` is at `v0.4.0` and wasn't used.
+
+**Result**: pbir-a11y can list its checks without a report, but only as plain text.
+- `pbir-a11y explain` with no argument prints the 11 category names: contrast, colourblind, altText, clutter, pageTitles, visualTitles, axisTitles, fontScaling, tabOrder, targetSize, customVisuals.
+- `pbir-a11y explain <category>` prints a one-paragraph summary and, for 8 of them, the WCAG criteria (e.g. `WCAG 1.4.3, 1.4.11`).
+- Both read a static table in `src/commands/explain.ts` (`RULE_DOCS`), not the rules engine. There is no `--json`.
+- A category has no fixed severity: each issue carries its own (fail or warn), and `--fail-on` decides what fails. Nothing in fab-test's config turns a category off.
+- The lists in the tool don't quite agree: `explain` lists `colourblind`, which `check --category` doesn't accept; the engine's `Category` type has `other` and no `customVisuals`.
+
+So listing a11y means running Node and parsing text: one call for the names, then one per category for its summary (12 Node starts).
+
+**Requirements**:
+- Given the pinned pbir-a11y, should record whether it lists its categories without a report, and how ✅
+- Given the answer, should update decision 2 with the evidence ✅
+
+---
+
+## a11y categories
+
+Read pbir-a11y's categories at run time (decision 2).
+
+**Requirements**:
+- Given the pinned pbir-a11y installed, should list each category `explain` names, with its summary as Description and its WCAG reference as Learn more
+- Given a category row, should show Analyzer `a11y`, Artifact type Report, Severity "per finding", State On and Origin pbir-a11y
+- Given pbir-a11y not installed, or `explain` failing, timing out or printing text that can't be parsed, should print one line pointing to `fab-test doctor`, list the other analyzers' rules and exit 0
+- Given recorded `explain` output from v0.6.0, should parse it in a unit test, and a live test should run the real tool where Live CI has Node
+
+---
+
+## Effective catalog
+
+A pure function returns every rule from the four catalogs with the config overlay applied.
+
+**Requirements**:
+- Given the packaged catalogs and no config, should return 144 rules from the four catalogs, each with analyzer, artifact type, ID, name, severity, state, origin and description
+- Given BPA's numeric severity (1/2/3) and PBIR's `logType`, should report `info`/`warning`/`error`, the labels config already uses
+- Given `rules.bpa.disable` naming a rule, should mark that rule Off (config), not drop it
+- Given `rules.pbir.severity` changing a rule, should show the new severity and the packaged one
+- Given `rules.rdl.extend` naming a file, should add its rules with that file as their origin
+- Given an overlay naming an unknown rule, should raise the same `RuleOverlayError` a run raises
+- Given an RDL or notebook rule with `status: planned`, should mark it Planned
+
+---
+
+## fab-test rules command
+
+**Requirements**:
+- Given `fab-test rules`, should print enabled rules sorted by analyzer, then ID, with a count line and the config path first
+- Given an analyzer name, `--search`, `--severity` or `--all`, should narrow or widen the list; `--search` matches ID, name and description, ignoring case
+- Given an unknown analyzer name, should exit 2 and list the valid ones
+- Given `--format json`, should print the full rows, every column, with no console decoration
+- Given `-q`, should print only the count line, as other commands do under `-q`
+- Given an overlay error, should exit 2 with the run's message
+- Given `fab-test help` and the README command list, should list `rules`
+
+---
+
+## rules.html page
+
+**Requirements**:
+- Given the catalog, should render every rule with all ten columns, self-contained: no external stylesheet, script, font or fetch
+- Given the filter bar, should offer All, Errors, Warnings, Info and Off, and every existing report should still show All, Errors, Warnings and Passed
+- Given `--open-report`, should write `rules.html` under `--output-dir` and open it, unless running under CI, as other reports do
+- Given a write failure, should warn and exit 2, since writing the page was the command's whole job
+- Given a real browser, should narrow to one rule when its ID is typed, combine search with the Off filter, and sort by Analyzer when its header is clicked
+
+---
+
+## Documentation
+
+**Requirements**:
+- Given README and QUICK-VALIDATION, should show `fab-test rules` and `--open-report` with one example search
+- Given `docs/RDL-RULES.md` and `docs/NOTEBOOK-RULES.md`, should point to `fab-test rules` for the rules as configured in a project
+- Given the fab-test skill, should mention the command, keeping both skill copies identical
+- Given CHANGELOG, should record the command under the next prerelease
+
+---
+
+## Quality gates
+
+Always last; nothing follows it.
+
+**Requirements**:
+- Given the finished epic, should pass `ruff check .` over the whole repo, the complexity and module-budget ratchets, and the coverage floor on the full suite, run as CI runs them (vision.md, Definition of Done)
+- Given the installed console script in this repo, should run `fab-test rules`, `fab-test rules rdl --all` and `fab-test rules --open-report`, and confirm the counts match the four catalogs and the repo's own config
