@@ -23,7 +23,9 @@ _HEADERS = ("Analyzer", "Artifact type", "ID", "Name", "Category", "Severity", "
 _FILTERS = (("all", "All"), ("error", "Errors"), ("warning", "Warnings"), ("info", "Info"), ("off", "Off"))
 _ID_COLUMN, _SEVERITY_COLUMN, _DESCRIPTION_COLUMN = 2, 5, 8
 # BPA IDs run long with no spaces; without a break point the longest one sets the column's width.
-_STYLE_EXTRA = "span.rule-id { overflow-wrap: anywhere; }\n"
+# Lines break only at the <wbr> after _ and -, never mid-word, and the column keeps room for a
+# whole segment such as "RELATIONSHIPS" -- breaking anywhere let the browser squeeze it to one letter.
+_STYLE_EXTRA = "span.rule-id { display: inline-block; min-width: 16ch; }\n"
 
 
 def _id_cell(rule_id: object) -> str:
