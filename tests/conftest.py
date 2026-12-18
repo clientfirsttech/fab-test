@@ -283,6 +283,15 @@ def _no_real_az(monkeypatch):
     monkeypatch.setattr(_credentials, "_cli_credential", refuse)
 
 
+@pytest.fixture
+def pql_test_platform_supported(monkeypatch):
+    """Lift pql-test's Windows-only gate so a test of what comes after it (workspace, credentials,
+    Desktop) gets the same answer on a Linux runner. The gate itself: `test_pql_test_platform.py`."""
+    from fab_test.scripts import _readiness
+
+    monkeypatch.setattr(_readiness, "_pql_test_platform_issue", lambda name: None)
+
+
 @pytest.fixture(autouse=True)
 def _default_verbosity(monkeypatch):
     """Start every test at the default verbosity. An analyzer's main() run in-process with -v or -q sets

@@ -750,7 +750,7 @@ still delivers, and `run.json`'s `telemetry_error` names only the failed one(s).
     path: fab-test-results/run.json
 ```
 
-The difference from running it on a laptop: no Power BI Desktop instance is open in CI, so `pql-test`'s DAX tests connect to nothing rather than binding to a `desktop` port. That artifact reports status `warning` with `0 tests, 0 passed, 0 failed, 0 skipped`, emits a `::warning::` annotation, and exits 0 — never a failure (see vision.md's "platform gaps degrade to skips"), and never a green `passed` either, so the log cannot be misread as "the DAX tests ran and were fine." BPA and PBIR Inspector are unaffected — they don't depend on Desktop at all.
+`pql-test` requires Windows because its XMLA driver, `pyadomd`, is Windows-only; other platforms refuse before running with exit code 126. In CI, a deployed `pql-test` run fails when discovery returns no tests or all discovered tests fail to connect. This keeps a pipeline from passing silently without checking the model. Explicitly skipped tests retain their `skipped` status. A local Windows run that cannot reach Power BI Desktop remains a warning with zero counts and exit code 0. BPA and PBIR Inspector are unaffected — they don't depend on Desktop at all.
 
 ## Clean up
 

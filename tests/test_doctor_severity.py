@@ -19,6 +19,9 @@ from fab_test.scripts import _credentials
 from fab_test.scripts import _readiness as readiness
 from fab_test.scripts._admin_output import _print_doctor
 
+# pql-test is Windows-only; these cases test what its readiness checks after that gate, on any runner.
+pytestmark = pytest.mark.usefixtures("pql_test_platform_supported")
+
 _WS = "798dfd00-0081-45d3-a7a7-f74f62e57277"
 _STATUSES = {"ready", "warning", "info", "error"}
 

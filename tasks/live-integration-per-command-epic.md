@@ -19,7 +19,7 @@ Inventory 2026-11-23. "Real" means the real CLI and tools with nothing patched.
 | Command | Live test in a `fabric-demo` workflow | Gap |
 |---|---|---|
 | playwright | `test_playwright_{generation,result}_parity_live.py` (live-ci) | none |
-| pql-test | `test_pql_test_live.py` (live-ci), added by this epic | Linux run unverified |
+| pql-test | `test_pql_test_live.py` (live-ci Windows job; `pyadomd` is Windows-only) | Linux is refused with exit 126; CI fails if a deployed run executes no tests |
 | data-agent | `test_data_agent_live.py` (data-agent-live), added by this epic | none |
 | pbir (local rules) | `test_{slicer_rules,bookmark_navigators,pbir_filter_pane_rules}_live.py` (live-ci, added by this epic; they skipped in build.yml without .NET 10) | — |
 | pbir, a11y, bpa, rdl | `test_analyzers_live.py` (live-ci; bpa in its Windows job), added by this epic | pbir contracts under `--workspace`: Service Mode Parity epic |
@@ -40,6 +40,12 @@ Inventory 2026-11-23. "Real" means the real CLI and tools with nothing patched.
 
 `tests/test_pql_test_live.py` against `SampleModel-PQLAssert` in `fab-test-working-area`: a `--dry-run` listing, then every one of the 86 tests must pass or fail as recorded in `tests/fixtures/pql-test-live/` (78 pass, 8 fail on purpose, pql-test 0.2.1). Live-verified locally; flipping one recorded outcome fails the test, naming it. Runs in `live-ci.yml`.
 
+**Requirements**:
+- Given a deployed `pql-test` run in CI, should fail with an actionable error when test discovery returns an empty result or every discovered test fails to connect.
+- Given every discovered test is explicitly skipped, should retain the existing `skipped` status.
+- Given a `pql-test` run on a platform without its XMLA driver, should refuse before starting the tool with exit code 126 and name the supported platform.
+- Given a local model with no tests outside CI, should retain the warning behavior rather than fail.
+
 ## Every Live Test Runs In CI ✅
 
 `tests/test_live_tests_run_in_ci.py` fails when a `tests/*_live.py` file is not named by a `fabric-demo` workflow. It found the three PBIR Inspector rule files, which now run in `live-ci.yml`.
@@ -58,8 +64,8 @@ Inventory 2026-11-23. "Real" means the real CLI and tools with nothing patched.
 
 **Requirements**:
 - Given the `fabric-demo` principal, should see `fab-test-working-area` (Member or Contributor), where analyzer and Playwright parity fixtures now live.
-- Given `live-ci.yml` in its Linux container, should run `test_pql_test_live.py` and `test_analyzers_live.py` green (a11y needs Node; pbir needs the .NET 10 set up there), and the Windows job should run bpa's.
-- Given `live-ci.yml`, should run `test_pql_test_live.py` green. pql-test's `pyadomd` is Windows-only; if service mode can't query XMLA on Linux, move the test to a Windows job (decision 5's job).
+- Given `live-ci.yml` in its Linux container, should run `test_analyzers_live.py` green (a11y needs Node; pbir needs the .NET 10 set up there).
+- Given `live-ci.yml`'s Windows job, should run the bpa and pql-test live checks; pql-test's `pyadomd` XMLA driver is Windows-only.
 
 ## dependencies, all
 
