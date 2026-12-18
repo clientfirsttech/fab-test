@@ -137,6 +137,8 @@ def _print_doctor(rows: list[dict[str, Any]], output_format: str = "text", stric
         print(f"{icon} {r['analyzer']}: {reason}{location}")
         if r.get("service"):
             print(f"   {r['service']}")
+        for part in r.get("details", []):  # fabric-app: one line per part its checks need
+            print(f"   {_DOCTOR_MARKS[part['status']][0]} {part['part']}: {part['text']}")
         if r["status"] != "ready" and r["remediation"]:
             # Yellow, not red: this is the actionable half, and colouring it
             # the same as the failure would flatten the distinction.

@@ -38,6 +38,7 @@ from ._feature_flags import is_enabled, not_enabled_message
 from ._metadata import (
     ANALYZERS,
     BPA_RULES,
+    FABRIC_APP_RULES,
     NOTEBOOK_RULES,
     PBIR_RULES,
     RDL_RULES,
@@ -64,6 +65,7 @@ from .fab_test_local import _local_readiness, local_analyzers
 from .fab_test_parser import _SUBCOMMAND_ALIASES, _aliases_for, _canonical_name
 from .fab_test_registry import (
     _DEFAULT_BPA_RULES,
+    _DEFAULT_FABRIC_APP_RULES,
     _DEFAULT_NOTEBOOK_RULES,
     _DEFAULT_PBIR_RULES,
     _DEFAULT_RDL_RULES,
@@ -230,8 +232,8 @@ def _ruleset_rows() -> list[dict[str, Any]]:
     """
     rows = []
     sections = [("rules.bpa", BPA_RULES), ("rules.pbir", PBIR_RULES), ("rules.rdl", RDL_RULES)]
-    if is_enabled("notebook"):
-        sections.append(("rules.notebook", NOTEBOOK_RULES))
+    flagged = (("notebook", NOTEBOOK_RULES), ("fabric_app", FABRIC_APP_RULES))
+    sections += [(f"rules.{name}", path) for name, path in flagged if is_enabled(name)]
     for key, relative in sections:
         resolved, origin = resolve_metadata(relative, REPO_ROOT)
         rows.append({"key": key, "value": str(resolved), "origin": origin})
@@ -490,6 +492,7 @@ def _explain_analyzer(args: argparse.Namespace) -> int:
         "pbir": _DEFAULT_PBIR_RULES,
         "rdl": _DEFAULT_RDL_RULES,
         "notebook": _DEFAULT_NOTEBOOK_RULES,
+        "fabric_app": _DEFAULT_FABRIC_APP_RULES,
     }.get(name)
     rules_path = (
         getattr(args, "bpa_rules_path", None)

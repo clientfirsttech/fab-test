@@ -1,0 +1,34 @@
+# Check a Fabric App (Rayfin) project on every pull request, before it deploys.
+# fabric-app runs the project's own tsc, ESLint and Biome from node_modules, which
+# can run code from the pull request, so this job gets a read-only token, no
+# secrets, and no credentials left in the checkout. See docs/FABRIC-APP-RULES.md.
+name: fabric-app
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  fabric-app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0              # --base-ref compares with the target branch (VER-03)
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The project's own tools, without running its install scripts. Drop
+      # --ignore-scripts if the build needs them.
+      - run: npm ci --ignore-scripts
+      - run: pip install "cft-fab-test==1.10.0b11"
+      - name: Check the app
+        env:
+          FAB_TEST_ENABLE_FABRIC_APP: "1"   # fabric-app is a preview, off by default
+          BASE_REF: ${{ github.base_ref }}
+        run: fab-test fabric-app --base-ref "origin/$BASE_REF" --format json

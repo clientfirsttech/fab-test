@@ -1,0 +1,43 @@
+id: fab-app-capacity
+name: fab_app_capacity
+version: 1.0.0
+services:
+  auth:
+    enabled: true
+    fabric:
+      enabled: true
+      externalEntraExchange: true
+    password:
+      enabled: false
+    allowedRedirectUris:
+      - http://localhost:5173
+      - http://127.0.0.1:5173
+      - https://sample-app-0000000000-region.webapp.fabricapps.net
+  data:
+    enabled: false
+    path: packages/data
+    buildCommand: npm run build
+  staticHosting:
+    enabled: true
+    path: packages/frontend
+    folder: dist
+    buildCommand: npm run build:fabric
+    indexDocument: index.html
+    assetAccess: protected
+    embedded:
+      only: false
+  storage:
+    enabled: false
+  functions:
+    enabled: false
+connectors:
+  - name: samplemodel-pqlassert
+    type: fabric-semanticmodel
+    config:
+      workspaceId: 11111111-1111-4111-8111-111111111111
+      itemId: 22222222-2222-4222-8222-222222222222
+    auth:
+      type: delegated
+    version: "1"
+    operations:
+      - name: executeQuery

@@ -33,7 +33,7 @@ def _isolated_tool_cache(request, tmp_path_factory, monkeypatch):
 
 
 # pytest markers that belong to the analyzer contract tier.
-_ANALYZER_MARKERS = {"bpa", "pbir", "pql_test", "pql_lint", "rdl", "data_agent", "notebook"}
+_ANALYZER_MARKERS = {"bpa", "pbir", "pql_test", "pql_lint", "rdl", "data_agent", "notebook", "fabric_app"}
 
 # Artifact glob per marker — used by zero-artifact detection.
 _MARKER_SUFFIX = {
@@ -44,6 +44,7 @@ _MARKER_SUFFIX = {
     "rdl": "*.rdl",
     "data_agent": "*.DataAgent",
     "notebook": "*.Notebook",
+    "fabric_app": "*.AppBackend",
 }
 
 
@@ -58,6 +59,21 @@ _reporter: AnalyzerReporter = AnalyzerReporter()
 def analyzer_reporter() -> AnalyzerReporter:
     """Session-scoped reporter shared by all analyzer integration tests."""
     return _reporter
+
+
+@pytest.fixture(autouse=True)
+def _fabric_app_rules_without_tools(request, monkeypatch):
+    """fabric-app rule tests never start Node or gitleaks: BUD-03 scores no functions and SEC-03 finds nothing unless
+    a test passes its own ``measure`` or ``scan``.
+
+    The tools' own tests (test_fabric_app_helper.py, test_fabric_app_secret_scan.py) and the CLI runs over the
+    fixtures use the real ones.
+    """
+    if request.node.get_closest_marker("fabric_app"):
+        from fab_test.scripts import _fabric_app_lint
+
+        monkeypatch.setattr(_fabric_app_lint, "_measure_with_helper", lambda _files: {})
+        monkeypatch.setattr(_fabric_app_lint, "_scan_with_gitleaks", lambda _folder: [])
 
 
 # --------------------------------------------------------------------------- #

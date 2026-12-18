@@ -487,6 +487,10 @@ def _run_one_artifact(
     return (results_stem(artifact), artifact_code)
 
 
+# What an analyzer looks for, when its glob doesn't say it all.
+_SOUGHT = {"fabric_app": "Rayfin project (rayfin/rayfin.yml beside package.json) or *.AppBackend folder"}
+
+
 def _report_no_artifacts(name: str, glob: str, args: argparse.Namespace, *, emit_own_json: bool) -> int:
     """Narrate an empty discovery. Always exits 0 -- nothing matched is not a failure.
 
@@ -504,7 +508,7 @@ def _report_no_artifacts(name: str, glob: str, args: argparse.Namespace, *, emit
         # scan of --artifact-dir turned up would answer a question the
         # caller did not ask.
         narrate(
-            f"  ⚠ fab-test {name}: no {glob} artifact at {target.path}",
+            f"  ⚠ fab-test {name}: no {_SOUGHT.get(name, f'{glob} artifact')} at {target.path}",
             output_format=output_format,
         )
     else:
@@ -513,7 +517,7 @@ def _report_no_artifacts(name: str, glob: str, args: argparse.Namespace, *, emit
         # No `.pbip` clause: pairing enriches a result, and has not decided
         # whether an artifact exists since discovery went suffix-based.
         narrate(
-            f"  ⚠ fab-test {name}: no {glob} artifacts found under {artifact_dir}",
+            f"  ⚠ fab-test {name}: no {_SOUGHT.get(name, f'{glob} artifacts')} found under {artifact_dir}",
             output_format=output_format,
         )
         for line in skipped_checkout_lines(checkouts):
@@ -659,7 +663,32 @@ def _analyzer_sub_env(args: argparse.Namespace, output_format: str) -> dict[str,
     return sub_env
 
 
+def _fabric_app_workspace(args: argparse.Namespace, output_dir: Path, manifest: RunManifest | None) -> int:
+    """fabric-app under `all --workspace`: one APP.unapplied for the workspace (``_fabric_app_service.py``)."""
+    from ._fabric_app_service import workspace_unapplied
+
+    result = workspace_unapplied(args, output_dir, manifest, report=_resolve_report(args))
+    if result is None:
+        return 0
+    return _print_summary("fabric_app", [result], output_dir=output_dir, verbosity=_verbosity_env(args),
+                          output_format=getattr(args, "output_format", "text"),
+                          show_reports=getattr(args, "analyzer", None) != "all", args=args)
+
+
 def _run_analyzer(
+    name: str,
+    args: argparse.Namespace,
+    output_dir: Path,
+    manifest: RunManifest | None = None,
+    telemetry: Any = None,
+) -> int:
+    """Run one analyzer: fabric-app under `all --workspace` reports what it couldn't check, the rest discover."""
+    if name == "fabric_app" and getattr(args, "mode", "local") == "service":  # no deployed-app check yet
+        return _fabric_app_workspace(args, output_dir, manifest)
+    return _run_discovered(name, args, output_dir, manifest, telemetry)
+
+
+def _run_discovered(
     name: str,
     args: argparse.Namespace,
     output_dir: Path,

@@ -60,8 +60,9 @@ def test_doctor_json_format_has_stable_keys():
     assert summary["analyzers"][-1]["analyzer"] == "telemetry"
     for entry in summary["analyzers"]:
         # `service` is the optional per-analyzer service-readiness line
-        # (Service Targeting epic), present only for service-capable analyzers.
-        assert set(entry.keys()) - {"service"} == _DOCTOR_KEYS, f"key mismatch: {entry.keys()}"
+        # (Service Targeting epic), present only for service-capable analyzers;
+        # `details` is fabric-app's one line per part its checks need.
+        assert set(entry.keys()) - {"service", "details"} == _DOCTOR_KEYS, f"key mismatch: {entry.keys()}"
 
 
 @pytest.mark.fab_test

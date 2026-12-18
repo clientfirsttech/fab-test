@@ -245,6 +245,11 @@ fab-test rdl
 # says why it matters. FAB_TEST_ENABLE_NOTEBOOK=0 turns the command off.
 fab-test notebook
 
+# Check a Fabric App (Rayfin) project before it deploys -- preview, off until
+# FAB_TEST_ENABLE_FABRIC_APP=1. Run `npm ci` first so the types and lint checks
+# have the project's own tsc, ESLint and Biome. See "Checking a Fabric App" below.
+FAB_TEST_ENABLE_FABRIC_APP=1 fab-test fabric-app
+
 # Run pql-test DAX tests
 fab-test pql-test --env DEV
 
@@ -587,6 +592,41 @@ a failure names the values that caused it.
 explicitly, for the rare case you need to -- never required for `--artifact`
 or local discovery. See [the fab-test skill's playwright flags reference](https://github.com/clientfirsttech/fab-test/blob/main/.github/skills/fab-test/references/flags.md) for the full behavior.
 
+### Checking a Fabric App (Rayfin) project
+
+`fab-test fabric-app` checks a Rayfin project's `rayfin.yml`, source and
+packages, and runs the project's own TypeScript compiler and linter, before the
+app deploys. It's a preview: set `FAB_TEST_ENABLE_FABRIC_APP=1` to turn it on.
+
+```bash
+npm ci                                          # the types and lint checks use the project's own tools
+FAB_TEST_ENABLE_FABRIC_APP=1 fab-test fabric-app
+FAB_TEST_ENABLE_FABRIC_APP=1 fab-test fabric-app --check rules,secrets   # run no project code
+FAB_TEST_ENABLE_FABRIC_APP=1 fab-test fabric-app --base-ref origin/main  # also check the version was bumped (VER-03)
+```
+
+- **Why it matters.** A Fabric App runs as the signed-in user, so a leaked
+  secret, an XSS sink or a compromised package acts with that user's access to
+  workspace data.
+- **What it gives you.** A check with no sign-in or workspace, where Rayfin has
+  none of its own; the same verdict for the same commit; and the failures that
+  deploy cleanly and then show an empty page (a connector that isn't wired in,
+  a query that names a connection that doesn't exist). A check that can't run,
+  such as `types` before `npm ci`, says so: a warning locally, an error in CI,
+  never a false pass.
+- **What it doesn't do.** A pass is necessary, not sufficient. Static checks
+  can't judge business logic, authorization design, row-level security,
+  test coverage or performance: tests written first and a person's review,
+  including of AI-generated code, still are.
+
+The `types` and `lint` checks run code from the project (`eslint.config.*` is
+JavaScript), so a run is as trusting as `npm run lint`. On a pull request, run it
+with no secrets and a read-only token: copy
+[docs/examples/github-actions/fabric-app.yml](https://github.com/clientfirsttech/fab-test/blob/main/docs/examples/github-actions/fabric-app.yml)
+or [the Azure DevOps one](https://github.com/clientfirsttech/fab-test/blob/main/docs/examples/azure-devops/fabric-app.yml).
+Every rule, its fix and its source, and why there's no allowlist:
+[docs/FABRIC-APP-RULES.md](https://github.com/clientfirsttech/fab-test/blob/main/docs/FABRIC-APP-RULES.md).
+
 ### Naming what to test
 
 Every analyzer subcommand takes an optional target. Omit it and `fab-test` discovers everything matching, as before. The grammar is the one `pql-test` and the Fabric CLI already use, so a target pasted from either works here unchanged.
@@ -611,7 +651,7 @@ Not every analyzer accepts every form. Run `fab-test list` for the Scopes column
 
 ### Testing what's deployed
 
-`bpa`, `pbir`, `a11y`, `rdl`, and `notebook` can test what is deployed in a workspace instead of what is on disk. They export each item's definition read-only, analyze it like a local folder, and delete the export afterwards. `pql-test` connects to the deployed model directly and downloads nothing.
+`bpa`, `pbir`, `a11y`, `rdl`, and `notebook` can test what is deployed in a workspace instead of what is on disk. They export each item's definition read-only, analyze it like a local folder, and delete the export afterwards. `pql-test` connects to the deployed model directly and downloads nothing. `fabric-app` can't check a deployed app yet: with it turned on, `fab-test all --workspace` reports one `APP.unapplied` finding for it (an error in CI) instead of passing.
 
 ```bash
 fab-test bpa "Sales Dev.Workspace/Sales.SemanticModel"   # one deployed model

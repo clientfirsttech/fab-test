@@ -1,0 +1,15 @@
+{
+  "name": "fab-test-fabric-app-helper",
+  "version": "1.0.0",
+  "private": true,
+  "description": "fab-test's pinned Node helper for fabric-app: parses TypeScript and JavaScript, never imports it",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "tsmetrics-core": "1.4.1",
+    "typescript": "4.9.5"
+  }
+}

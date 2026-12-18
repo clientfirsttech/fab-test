@@ -132,6 +132,9 @@ include = ["fab_test*"]
     "metadata/rules/*.json",
     "skill/*.md",
     "skill/references/*.md",
+    # fabric-app's Node helper: installed from this lockfile with `npm ci` on first use.
+    "node/fabric-app-helper/*.json",
+    "node/fabric-app-helper/*.mjs",
 ]
 
 [tool.coverage.run]

@@ -90,6 +90,22 @@
         },
         "notebook": {
           "$ref": "#/$defs/notebookOverlay"
+        },
+        "fabric_app": {
+          "$ref": "#/$defs/notebookOverlay"
+        }
+      }
+    },
+    "fabric_app": {
+      "type": "object",
+      "description": "fab-test fabric-app's settings. --check and FAB_TEST_FABRIC_APP_CHECK win over these. What each check runs and why: docs/FABRIC-APP-RULES.md.",
+      "additionalProperties": false,
+      "properties": {
+        "check": {
+          "type": "array",
+          "description": "The checks to run, replacing the default of every check.",
+          "minItems": 1,
+          "items": {"enum": ["rules", "types", "lint", "secrets"]}
         }
       }
     },
@@ -221,7 +237,7 @@
     "notebookOverlay": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Notebook overlay: checks are built in and take no settings, so there is no extend or settings.",
+      "description": "Notebook and Fabric App overlay: checks are built in and take no settings, so there is no extend or settings.",
       "properties": {
         "disable": {
           "oneOf": [

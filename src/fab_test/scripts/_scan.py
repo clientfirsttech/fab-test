@@ -22,7 +22,7 @@ that: `rglob` has no way to say "do not descend".
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -204,6 +204,32 @@ def find_files_by_suffix(
         files.extend(current / name for name in filenames if name.endswith(suffix))
 
     return sorted(set(files))
+
+
+def find_matching_dirs(
+    root: Path, matches: Callable[[Path], bool], *, excluded_paths: Iterable[Path] = ()
+) -> list[Path]:
+    """Return the folders ``matches`` accepts, ``root`` included, pruned like `scan`.
+
+    For an artifact known by the files it holds instead of its name: a Rayfin
+    project is often the repository itself. A match is not descended into. Also
+    prunes ``.agents``, where Rayfin keeps example projects.
+    """
+    root = root.resolve()
+    if not root.is_dir():
+        return []
+    if matches(root):
+        return [root]
+    pruned = {path.resolve() for path in excluded_paths}
+    found: list[Path] = []
+    for dirpath, dirnames, _filenames in _walk(root):
+        children = [Path(dirpath) / name for name in sorted(dirnames)
+                    if name not in EXCLUDED_DIR_NAMES and name != ".agents"]
+        children = [child for child in children if child not in pruned and not _is_nested_checkout(child, root)]
+        matched = [child for child in children if matches(child)]
+        found += matched
+        dirnames[:] = [child.name for child in children if child not in matched]
+    return found
 
 
 def find_rdl_files(

@@ -16,6 +16,8 @@ from typing import Any
 
 import yaml
 
+from ._fabric_app_checks import validate_settings
+
 CONFIG_FILENAME = "fab-test.yml"
 
 # The ladder ANALYZER_VERBOSITY, -q, -v and -vv all name. Ordered quietest first.
@@ -68,6 +70,9 @@ _VALID_KEYS: dict[str, type] = {
     # destination is not a finding that looks wrong, it is telemetry that
     # silently lands nowhere.
     "telemetry": dict,
+    # fabric-app's settings (Fabric App Static Analysis decision 3): {"check": [rules, types, lint, secrets]}.
+    # Validated below, so a wrong check name stops the run before any analyzer starts.
+    "fabric_app": dict,
 }
 
 
@@ -130,19 +135,21 @@ def merged_file_config(
     return {**pyproject_config, **yaml_config}, warnings
 
 
-_RULE_OVERLAY_ANALYZERS = ("bpa", "pbir", "rdl", "notebook")
+_RULE_OVERLAY_ANALYZERS = ("bpa", "pbir", "rdl", "notebook", "fabric_app")
 _RULE_OVERLAY_KEYS: dict[str, type] = {"disable": list, "severity": dict, "extend": str}
 # Per-rule parameter overrides exist only for fab-test's own RDL catalog; BPA
 # and PBIR thresholds live inside upstream rule expressions.
 _RDL_OVERLAY_KEYS: dict[str, Any] = {**_RULE_OVERLAY_KEYS, "disable": (list, dict), "settings": dict}
-# fab-test's notebook checks are built in (no extend) and take no thresholds (no settings).
+# fab-test's notebook and fabric-app checks are built in (no extend) and take no thresholds (no settings).
 _NOTEBOOK_OVERLAY_KEYS: dict[str, Any] = {"disable": (list, dict), "severity": dict}
 
 
 def _validate_rule_overlay(analyzer: str, overlay: Any) -> None:
     """Validate one `rules.<analyzer>` overlay's keys, types, and item shapes."""
     path = f"rules.{analyzer}"
-    allowed = {"rdl": _RDL_OVERLAY_KEYS, "notebook": _NOTEBOOK_OVERLAY_KEYS}.get(analyzer, _RULE_OVERLAY_KEYS)
+    allowed = {
+        "rdl": _RDL_OVERLAY_KEYS, "notebook": _NOTEBOOK_OVERLAY_KEYS, "fabric_app": _NOTEBOOK_OVERLAY_KEYS,
+    }.get(analyzer, _RULE_OVERLAY_KEYS)
     if not isinstance(overlay, dict):
         raise ConfigError(f"config key '{path}' must be of type dict, got {type(overlay).__name__}")
     for key, value in overlay.items():
@@ -256,6 +263,11 @@ def validate_config(config: dict[str, Any]) -> None:
 
     if "telemetry" in config:
         _validate_telemetry(config["telemetry"])
+
+    if "fabric_app" in config:
+        problem = validate_settings(config["fabric_app"])
+        if problem:
+            raise ConfigError(problem)
 
     rules = config.get("rules")
     if isinstance(rules, dict):

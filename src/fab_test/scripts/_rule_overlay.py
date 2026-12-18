@@ -275,8 +275,17 @@ def apply_notebook_overlay(upstream_path: Path, overlay: dict[str, Any]) -> dict
         raise RuleOverlayError(str(exc)) from exc
 
 
+def apply_fabric_app_overlay(upstream_path: Path, overlay: dict[str, Any]) -> dict[str, Any]:
+    """Apply ``rules.fabric_app``, whose catalog has the notebook catalog's shape."""
+    try:
+        return _apply_notebook_catalog_overlay(upstream_path, overlay, "fabric_app")
+    except NotebookCatalogError as exc:
+        raise RuleOverlayError(str(exc)) from exc
+
+
 _APPLY = {
-    "bpa": apply_overlay, "pbir": apply_pbir_overlay, "rdl": apply_rdl_overlay, "notebook": apply_notebook_overlay
+    "bpa": apply_overlay, "pbir": apply_pbir_overlay, "rdl": apply_rdl_overlay, "notebook": apply_notebook_overlay,
+    "fabric_app": apply_fabric_app_overlay,
 }
 
 

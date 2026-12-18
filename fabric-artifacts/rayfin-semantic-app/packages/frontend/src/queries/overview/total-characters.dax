@@ -1,0 +1,3 @@
+// The total across the whole model.
+EVALUATE
+ROW("Characters", [Number of Characters])

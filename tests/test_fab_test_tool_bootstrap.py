@@ -741,9 +741,7 @@ def test_probe_executable_not_ready_when_runtime_missing_from_path(tmp_path, mon
     )
 
     monkeypatch.setenv("PBIR_INSPECTOR_PATH", str(executable))
-    monkeypatch.setattr(
-        "fab_test.scripts._analyzer_tool_bootstrap.shutil.which", lambda _name: None
-    )
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))  # no dotnet anywhere
 
     result = probe_executable("pbir_inspector", metadata, repo_root)
 

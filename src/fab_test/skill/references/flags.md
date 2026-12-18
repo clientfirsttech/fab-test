@@ -209,6 +209,58 @@ fab-test notebook --workspace Dev --format json
 
 Tune a rule with a `rules.notebook` overlay in `fab-test.yml` (`disable`, optionally with a reason, and `severity`; nothing else): see [Rule Overlays](configuration.md#rule-overlays). Under `fab-test all` the notebook catalog resolves through the metadata layers; `all` has no notebook rules-path flag.
 
+### fabric-app
+
+Checks a Fabric App (Rayfin) project before it deploys. A preview: `FAB_TEST_ENABLE_FABRIC_APP=1` turns it on, and it is not in `fab-test all`'s default list. Every rule, its fix and its source, what the checks can't judge, and why there's no allowlist: `docs/FABRIC-APP-RULES.md`. Linux, macOS and Windows; Node.js 20 or later for the helper-based rules.
+
+**Acting on a result.** A Fabric App runs as the signed-in user, so a leaked secret, an XSS sink or a compromised package acts with that user's access to workspace data. `fab-test fabric-app` checks the project before it deploys, with no sign-in or workspace, and catches what deploys cleanly then shows an empty page. A pass is necessary, not sufficient: static checks can't judge business logic, authorization design, row-level security, test coverage or performance.
+
+```
+FabricApp {
+  (status passed) => say "no fabric-app check found a problem"; never "the app is safe" or "ready to ship"
+  (APP.unapplied) => a check didn't run: name it and its fix (npm ci, install Node.js); never report the run as a pass
+  (types or lint selected) => the project's own tsc, ESLint and Biome run, with its config: as trusting as npm run lint
+  (an untrusted pull request) => run it with no secrets and a read-only token, or --check rules,secrets
+  (an eslint:, biome: or tsc: finding) => fix the code or the project's own lint/tsconfig, never rules.fabric_app
+  (asked to silence a rule) => fix the file; there is no allowlist; rules.fabric_app.disable only with a reason the person gives
+  (the person asks whether the app is done) => the gate is a floor: tests first, a person's review (AI-generated code included), threat modeling of auth and data paths
+}
+```
+
+```
+FabricAppLint {
+  input: a project root (the parent of rayfin/rayfin.yml with a package.json beside it); *.AppBackend folders are listed, never checked as source
+  checks: rules (CFG CON AUTH SEC-01 SEC-02 DEP VER TS BUD) | types (the project's tsc) | lint (the project's ESLint and/or Biome) | secrets (gitleaks, SEC-03)
+  default: every check; --check, then FAB_TEST_FABRIC_APP_CHECK, then fabric_app.check in fab-test.yml narrow it
+  types | lint => run from the project's node_modules with its own config: project code runs, as with npm run lint
+  finding: {rule, severity, object: "src/App.tsx:42" | "src/App.tsx:42:7" (tsc, ESLint, Biome), message: "<what> -- <why>; <fix>", source_urls}
+  rule ids: catalog IDs | tsc:TSnnnn | eslint:<rule> | biome:<rule> | APP.unapplied
+  test_results: one row per catalog rule, plus tsc and lint rows => pass | skip (reason) | the finding's severity
+  (a selected check can't run: no node_modules, no Node.js, no gitleaks) => APP.unapplied: warning locally, error under CI; its rows skip
+  (fab-test all --workspace, fabric-app on) => one APP.unapplied for the workspace; local folders are not analyzed as its apps
+  (an error finding, or APP.unapplied under CI) => exit 1
+  (no --base-ref) => VER-03 skips
+  (rules.fabric_app names an unknown rule ID, including eslint:/biome:/tsc: ones) => exit 2 before any project is read
+}
+```
+
+| Flag | Default |
+|------|---------|
+| `--check CHECKS` | `FAB_TEST_FABRIC_APP_CHECK`, then `fabric_app.check` in `fab-test.yml`, then `rules,types,lint,secrets` |
+| `--base-ref REF` | none: VER-03 skips. CI must fetch the ref (`fetch-depth: 0`) |
+| `--rules-path PATH` | resolved via the metadata layers (`.fab-test/metadata/rules/fabric-app-rules.json` > `.github/metadata/...` > packaged) |
+
+```bash
+export FAB_TEST_ENABLE_FABRIC_APP=1
+npm ci --ignore-scripts                         # types and lint need the project's own tools
+fab-test fabric-app                             # every Rayfin project under the working directory
+fab-test fabric-app my-app --format json        # one project by folder name
+fab-test fabric-app --check rules,secrets       # run no project code
+fab-test fabric-app --base-ref origin/main -v   # VER-03, and a findings table
+```
+
+Tune catalog rules with a `rules.fabric_app` overlay (`disable` with a reason, `severity`): see [Rule Overlays](configuration.md#rule-overlays). `eslint:` and `biome:` findings are tuned in the project's own lint config, `tsc:` ones in its `tsconfig.json`, and a SEC-03 finding by its fingerprint in `.gitleaksignore`. Pull-request snippets that give the job no secrets and a read-only token: `docs/examples/github-actions/fabric-app.yml`, `docs/examples/azure-devops/fabric-app.yml`.
+
 ### pql-test
 
 | Flag | Env var | Description |

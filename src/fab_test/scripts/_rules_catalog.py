@@ -19,6 +19,7 @@ from typing import Any
 
 from ._rule_overlay import (
     RuleOverlayError,
+    apply_fabric_app_overlay,
     apply_notebook_overlay,
     apply_overlay,
     apply_pbir_overlay,
@@ -28,7 +29,8 @@ from ._rule_overlay import (
 PACKAGED = "packaged"
 ON, OFF_CONFIG, OFF_PACKAGED, PLANNED = "on", "off (config)", "off (packaged)", "planned"
 
-ARTIFACT_TYPES = {"bpa": "Semantic model", "pbir": "Report", "rdl": "Paginated report", "notebook": "Notebook"}
+ARTIFACT_TYPES = {"bpa": "Semantic model", "pbir": "Report", "rdl": "Paginated report", "notebook": "Notebook",
+                  "fabric_app": "Fabric App"}
 
 # Where each analyzer command's rules come from. Every key of
 # ANALYZER_REGISTRY must appear here (tests/test_rules_catalog.py), so a new
@@ -47,6 +49,7 @@ RULE_SOURCES: dict[str, RuleSource] = {
     "pbir": RuleSource(CATALOG),
     "rdl": RuleSource(CATALOG),
     "notebook": RuleSource(CATALOG),
+    "fabric_app": RuleSource(CATALOG),
     "a11y": RuleSource(TOOL, "pbir-a11y lists its checks with `explain`"),
     # pqlint keeps its rules and has no way to list them; NONE keeps it out of the list without a warning.
     "pql_lint": RuleSource(NONE, "runs pqlint, which keeps its rules to itself"),
@@ -98,6 +101,7 @@ _SHAPES = {
     "pbir": _Shape(apply_pbir_overlay, "id", lambda r: str(r.get("logType") or "warning")),
     "rdl": _Shape(apply_rdl_overlay, "id", lambda r: str(r.get("severity") or "warning")),
     "notebook": _Shape(apply_notebook_overlay, "id", lambda r: str(r.get("severity") or "warning")),
+    "fabric_app": _Shape(apply_fabric_app_overlay, "id", lambda r: str(r.get("severity") or "warning")),
 }
 
 
@@ -171,7 +175,7 @@ def _analyzer_rules(analyzer: str, overlay: dict[str, Any], rule_file: Path) -> 
 
 
 def effective_catalog(rules_config: dict[str, Any], rule_files: dict[str, Path]) -> list[CatalogRule]:
-    """Every rule in ``rule_files`` (keyed bpa/pbir/rdl/notebook) with ``rules_config``
+    """Every rule in ``rule_files`` (keyed bpa/pbir/rdl/notebook/fabric_app) with ``rules_config``
     -- the config's ``rules`` section -- applied, sorted by analyzer then ID.
 
     Raises RuleOverlayError for an overlay a run would refuse.

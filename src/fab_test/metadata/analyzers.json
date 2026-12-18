@@ -16,6 +16,35 @@
       "exit_code_success": 0,
       "native_output": {"extension": "json", "format": "JSON"}
     },
+    "fabric_app": {
+      "type": "static",
+      "implementation": "python",
+      "command": "python",
+      "args": ["scripts/invoke_fabric_app.py", "--artifact-path", "{artifact_path}", "--rules-path", "{rules_path}", "--output-path", "{output_path}"],
+      "description": "fab-test's own Fabric App static analysis of a Rayfin project or a committed .AppBackend item: rayfin.yml, packages, lockfile, tsconfig and source, with fab-test's pinned Node helper and gitleaks",
+      "exit_code_success": 0,
+      "native_output": {"extension": "json", "format": "JSON"},
+      "toolchain": {
+        "gitleaks": {
+          "version": "8.30.1",
+          "url_template": "https://github.com/gitleaks/gitleaks/releases/download/v{version}/gitleaks_{version}_{platform}.{ext}",
+          "sha256": {
+            "darwin_arm64": "b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5",
+            "darwin_x64": "dfe101a4db2255fc85120ac7f3d25e4342c3c20cf749f2c20a18081af1952709",
+            "linux_arm64": "e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080",
+            "linux_x64": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+            "windows_arm64": "b95f5e4f5c425cedca7ee203d9afd29597e692c4924a12ed42f970537c72cc0f",
+            "windows_x64": "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e"
+          },
+          "release_source": {"type": "github_release", "repo": "gitleaks/gitleaks", "allow_prerelease": false}
+        },
+        "tsmetrics-core": {
+          "version": "1.4.1",
+          "pinned_in": "src/fab_test/node/fabric-app-helper/package.json",
+          "release_source": {"type": "npm", "package": "tsmetrics-core"}
+        }
+      }
+    },
     "notebook": {
       "type": "static",
       "implementation": "python",
@@ -247,6 +276,12 @@
       "dynamic": [
         "prompt_eval"
       ]
+    },
+    "AppBackend": {
+      "static": [
+        "fabric_app"
+      ],
+      "dynamic": []
     },
     "Notebook": {
       "static": [

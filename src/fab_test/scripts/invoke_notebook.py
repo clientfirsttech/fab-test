@@ -25,6 +25,7 @@ from ._analyzer_envelope import (
     severity_counts,
     write_envelope,
 )
+from ._ci import under_ci
 from ._metadata import NOTEBOOK_RULES, default_repo_root, metadata_path
 from ._notebook_catalog import load_catalog
 from ._notebook_lint import Finding, analyze, build_test_results
@@ -33,7 +34,6 @@ from ._report_html import attach_report
 from ._table_style import findings_table
 
 _VERBOSITY_LEVELS = {"summary": 0, "default": 1, "verbose": 2, "debug": 3}
-_CI_VARIABLES = ("CI", "GITHUB_ACTIONS", "TF_BUILD")
 
 
 def _verbosity() -> int:
@@ -110,17 +110,12 @@ def _log_findings(level: int, findings: list[dict]) -> None:
     log(findings_table(findings, width))
 
 
-def _under_ci() -> bool:
-    """A CI variable that is on: ``CI=false`` and ``CI=0`` are not CI."""
-    return any(os.environ.get(name, "").strip().lower() not in ("", "0", "false", "no") for name in _CI_VARIABLES)
-
-
 def _failure_severity(rule: str, service_export: bool) -> str:
     """An export Fabric shaped that the checker can't read: a warning, an error under CI, never a pass.
 
     A local notebook or a rules file that can't be read is its author's to fix, so it stays an error.
     """
-    return "warning" if rule == "PARSE" and service_export and not _under_ci() else "error"
+    return "warning" if rule == "PARSE" and service_export and not under_ci() else "error"
 
 
 def run_notebook(args: argparse.Namespace) -> int:

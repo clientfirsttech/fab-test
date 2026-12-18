@@ -18,6 +18,7 @@ import os
 _FEATURES: dict[str, bool] = {
     "data_agent": True,  # on 2026-11-21 after a live run; FAB_TEST_ENABLE_DATA_AGENT=0 turns it off
     "notebook": True,  # on 2026-12-08 after a live run; FAB_TEST_ENABLE_NOTEBOOK=0 turns it off
+    "fabric_app": False,  # off until the Fabric App Static Analysis epic releases
     "sqldb_test": False,
 }
 
@@ -27,6 +28,7 @@ _FEATURES: dict[str, bool] = {
 FEATURE_SPELLINGS: dict[str, tuple[str, ...]] = {
     "data_agent": ("data-agent", "agent", "data_agent"),
     "notebook": ("notebook",),
+    "fabric_app": ("fabric-app", "fabric_app", "app", "rayfin"),
     "sqldb_test": ("sqldb-test", "sqldb_test"),
 }
 

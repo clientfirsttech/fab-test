@@ -1,0 +1,7 @@
+// One row per alignment.
+EVALUATE
+SUMMARIZECOLUMNS(
+    'AlignmentDim'[Alignment],
+    "Characters", [Number of Characters]
+)
+ORDER BY [Characters] DESC, 'AlignmentDim'[Alignment] ASC

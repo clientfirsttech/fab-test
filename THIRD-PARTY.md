@@ -17,12 +17,26 @@ one tool in this file that actually reaches every installer's environment.
 `invoke_pql_test.py` still calls its installed console-script entry point
 (`pql-test.exe`) as an external process rather than importing its code.
 
+`fabric-app`'s Node helper is a third case: the wheel ships only its
+`package.json`, `package-lock.json` and `helper.mjs`
+(`fab_test/node/fabric-app-helper/`). On first use, `npm ci` installs the
+locked packages from the npm registry into the per-user tool cache; the helper
+loads them in its own Node process, and `fab-test` runs that process.
+
+`fabric-app`'s `types` and `lint` checks run tools `fab-test` neither ships nor
+downloads: the checked project's own TypeScript (`tsc`), ESLint and Biome, from
+that project's `node_modules`, under the licenses that project accepted when it
+installed them. They aren't listed below.
+
 | Tool | Analyzer | License | License text |
 |---|---|---|---|
 | [Tabular Editor 2](https://github.com/TabularEditor/TabularEditor) | `bpa` | MIT | [TabularEditor/TabularEditor license](https://github.com/TabularEditor/TabularEditor/blob/master/LICENSE) |
 | [fab-inspector](https://github.com/NatVanG/fab-inspector) (PBIR Inspector) | `pbir` | MIT | [NatVanG/fab-inspector license](https://github.com/NatVanG/fab-inspector/blob/main/LICENSE) |
 | [pbir-a11y](https://github.com/Juls-BI/pbir-a11y) | `a11y` | PolyForm Shield 1.0.0 | [Juls-BI/pbir-a11y license](https://github.com/Juls-BI/pbir-a11y/blob/main/LICENSE) |
 | [promptfoo](https://github.com/promptfoo/promptfoo) | `data_agent` | MIT | [promptfoo/promptfoo license](https://github.com/promptfoo/promptfoo/blob/main/LICENSE) |
+| [gitleaks](https://github.com/gitleaks/gitleaks) 8.30.1 | `fabric_app` | MIT | [gitleaks/gitleaks license](https://github.com/gitleaks/gitleaks/blob/master/LICENSE) |
+| [tsmetrics-core](https://github.com/kisstkondoros/tsmetrics-core) 1.4.1 | `fabric_app` (helper) | MIT | [kisstkondoros/tsmetrics-core](https://github.com/kisstkondoros/tsmetrics-core) (the npm package declares MIT) |
+| [TypeScript](https://github.com/microsoft/TypeScript) 4.9.5 | `fabric_app` (helper) | Apache-2.0 | [microsoft/TypeScript license](https://github.com/microsoft/TypeScript/blob/main/LICENSE.txt) |
 | [pql-test](https://pypi.org/project/pql-test/) | `pql_test` | GNU Affero General Public License v3.0 only (AGPL-3.0-only) | Bundled at `pql_test-<version>.dist-info/licenses/LICENSE.txt` in any `fab-test` install |
 
 ## pbir-a11y: PolyForm Shield 1.0.0
