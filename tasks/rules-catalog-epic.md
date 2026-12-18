@@ -86,6 +86,8 @@ Read pbir-a11y's categories at run time (decision 2).
 
 ## Effective catalog
 
+✅ Done 2026-12-17: `effective_catalog()` in `_rules_catalog.py`, 22 tests in `tests/test_rules_catalog.py`. On the packaged catalogs with no config: 144 rules, 142 on, 1 off (packaged, a PBIR rule), 1 planned (RDL).
+
 A pure function returns every rule from the four catalogs with the config overlay applied.
 
 **Requirements**:
