@@ -8,8 +8,10 @@ installing the helper as a first run does, and checks:
 - every project's findings (rule, severity, object) and Rayfin version match
   tests/fixtures/analyzers-live/fabric_app.json. The fixtures carry defects on purpose, so a rule that
   stops seeing one fails here;
-- ``--workspace`` is still refused. Service mode is its own epic (tasks/fabric-app-service-mode-epic.md);
-  when it ships this test fails, and should become the local/service agreement test_analyzers_live.py has.
+- ``--workspace`` is still refused, and ``all --workspace`` with fabric-app opted in reports one
+  ``APP.unapplied`` for the workspace (an error under CI) while every other analyzer still runs. Service mode
+  is its own epic (tasks/fabric-app-service-mode-epic.md); when it ships these fail, and should become the
+  local/service agreement test_analyzers_live.py has.
 
 Opt-in like the other live tests: skips unless FAB_TEST_LIVE_WORKSPACE is set (`.github/workflows/live-ci.yml`
 sets it). To re-record after an intended change, run with FAB_TEST_LIVE_RECORD=1 and review the fixture diff.
@@ -26,6 +28,9 @@ import tempfile
 from pathlib import Path
 
 import pytest
+
+from fab_test.scripts._ci import under_ci
+from fab_test.scripts._metadata import ANALYZERS, PACKAGED_METADATA
 
 from .test_analyzers_live import _differences, _tail
 from .test_playwright_generation_parity_live import _credentials_present
@@ -104,3 +109,36 @@ def test_workspace_is_refused_until_service_mode_ships():
     proc = _fab_test("--workspace", _WORKSPACE, "--dry-run")
     assert proc.returncode == 2, _tail(proc)
     assert "--workspace isn't supported yet" in proc.stderr, _tail(proc)
+
+
+def _all_workspace(project: Path, analyzers: list[str], *args: str) -> subprocess.CompletedProcess:
+    """`all --workspace` from a project whose analyzers.json override puts ``analyzers`` in `all`."""
+    metadata = project / ".fab-test" / "metadata"
+    metadata.mkdir(parents=True)
+    config = json.loads((PACKAGED_METADATA / ANALYZERS).read_text(encoding="utf-8"))
+    config["fab_test_all"] = analyzers
+    (metadata / ANALYZERS).write_text(json.dumps(config), encoding="utf-8")
+    return subprocess.run([sys.executable, "-m", "fab_test.scripts.fab_test", "all", "--workspace", _WORKSPACE, *args],
+                          cwd=project, env=_ENV, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          check=False)
+
+
+def test_all_workspace_reports_one_unapplied_for_the_workspace(tmp_path):
+    output = tmp_path / "out"
+    proc = _all_workspace(tmp_path / "project", ["fabric_app"], "-q", "--output-dir", str(output))
+
+    severity = "error" if under_ci() else "warning"
+    assert proc.returncode == (1 if under_ci() else 0), _tail(proc)
+    (envelope_path,) = (output / "fabric_app").glob("*/envelope.json")
+    envelope = json.loads(envelope_path.read_text(encoding="utf-8-sig"))
+    assert [(f["rule"], f["severity"], f["object"]) for f in envelope["findings"]] == [
+        ("APP.unapplied", severity, _WORKSPACE)]
+
+
+def test_all_workspace_dry_run_still_plans_every_other_analyzer(tmp_path):
+    proc = _all_workspace(tmp_path / "project", ["notebook", "fabric_app"], "--dry-run")
+
+    assert proc.returncode == 0, _tail(proc)
+    assert "fab-test notebook" in proc.stdout, _tail(proc)
+    assert "APP.unapplied" in proc.stdout, _tail(proc)
+    assert "rayfin-" not in proc.stdout, "a local project was planned under --workspace"

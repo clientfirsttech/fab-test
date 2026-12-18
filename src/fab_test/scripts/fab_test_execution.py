@@ -663,7 +663,32 @@ def _analyzer_sub_env(args: argparse.Namespace, output_format: str) -> dict[str,
     return sub_env
 
 
+def _fabric_app_workspace(args: argparse.Namespace, output_dir: Path, manifest: RunManifest | None) -> int:
+    """fabric-app under `all --workspace`: one APP.unapplied for the workspace (``_fabric_app_service.py``)."""
+    from ._fabric_app_service import workspace_unapplied
+
+    result = workspace_unapplied(args, output_dir, manifest, report=_resolve_report(args))
+    if result is None:
+        return 0
+    return _print_summary("fabric_app", [result], output_dir=output_dir, verbosity=_verbosity_env(args),
+                          output_format=getattr(args, "output_format", "text"),
+                          show_reports=getattr(args, "analyzer", None) != "all", args=args)
+
+
 def _run_analyzer(
+    name: str,
+    args: argparse.Namespace,
+    output_dir: Path,
+    manifest: RunManifest | None = None,
+    telemetry: Any = None,
+) -> int:
+    """Run one analyzer: fabric-app under `all --workspace` reports what it couldn't check, the rest discover."""
+    if name == "fabric_app" and getattr(args, "mode", "local") == "service":  # no deployed-app check yet
+        return _fabric_app_workspace(args, output_dir, manifest)
+    return _run_discovered(name, args, output_dir, manifest, telemetry)
+
+
+def _run_discovered(
     name: str,
     args: argparse.Namespace,
     output_dir: Path,
