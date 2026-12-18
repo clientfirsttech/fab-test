@@ -2,6 +2,16 @@
 
 ## 2026-12-18
 
+- ✨ - Fabric App Static Analysis (preview, off by default) - `fab-test fabric-app` checks a Fabric App (Rayfin) project before it deploys, with no sign-in or workspace: the Rayfin source project, or the `.AppBackend` folder Git integration commits. It is off until its epic ships; `FAB_TEST_ENABLE_FABRIC_APP=1` turns it on. 41 rules run, checked against Rayfin 1.34 to 2.1.0:
+  - `rayfin.yml` (CFG): password sign-in, Fabric sign-in, public static files, exact https redirect URIs, literal secrets, deprecated keys;
+  - connectors (CON): auth type, operations, fields, unique names, wired into the client, queried connections that exist, read-only SQL;
+  - auth code (AUTH): local-dev code kept out of production, `AuthGate`, sign-in from an event handler, superseded APIs, settings through `resolveRayfinConfig()`, raw GraphQL;
+  - secrets (SEC): secret files in git, secret-named `VITE_` variables (Vite inlines every one into every user's browser), and a gitleaks scan of the project's files;
+  - supply chain (DEP): a lockfile that matches `package.json`, allowed https registries, integrity hashes, no git/URL/`*`/`latest` versions, allow-listed install scripts;
+  - versions, TypeScript and budgets (VER, TS, BUD): valid semver, one exact Rayfin version, a version bump when source changes (`--base-ref REF`), `engines.node` that fits the Rayfin CLI, strict mode, decorator settings, and file size and function complexity budgets.
+
+  `--check rules,secrets` (or `fabric_app.check` in `fab-test.yml`) picks what runs; both run by default. `rules.fabric_app` turns rules off or changes their severity, and `fab-test rules fabric_app` lists them as your config leaves them. gitleaks 8.30.1 is downloaded on first use and checked against its sha256; a pinned Node helper (Node and npm required) is installed with `npm ci` from a lockfile in the package. Both are cached per user, outside the checkout. A check that can't run reports `APP.unapplied`. `doctor --analyzer fabric-app` reports Node, npm, the helper, gitleaks and each project's `node_modules`. **Not yet:** the project's own type check and linter, `--workspace`, and the rules reference page. New fixtures: six Rayfin projects under `fabric-artifacts/` (`rayfin-*`), each with the findings it should produce in its `FIXTURE.md`. Live CI runs the analyzer on all six with its real tools and compares the findings with a recording (`tests/test_fabric_app_live.py`).
+
 - 🐛 - `pql-test` on Linux Passed Having Run No Tests - Against a deployed model, the Linux runner reported `⚠️ pql-test ran no tests`, status `warning`, exit 0, so a pipeline went green having checked nothing. pql-test's XMLA driver, `pyadomd`, is Windows-only. `fab-test pql-test` now refuses any other platform before it runs, with exit 126 and a line saying to use a Windows machine or runner, and `fab-test doctor` reports pql_test as `error` there (`analyzers.json` declares `requires_platform: win32`). **Changed (behaviour):** in CI (`CI`, `GITHUB_ACTIONS` or `TF_BUILD` set), a run against a deployed model (`--workspace` or a workspace target) that executes no tests, because none were found or none could connect, now fails instead of warning. A local run still warns, and a run where every test is skipped stays `skipped`.
 
 ## 2026-12-17
