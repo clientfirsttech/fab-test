@@ -13,14 +13,14 @@ import subprocess
 from itertools import pairwise
 from pathlib import Path
 
+from ._executables import find_executable
 from ._fabric_app_config_rules import Hit
-from ._fabric_app_project import SKIPPED_DIRS
+from ._fabric_app_project import MAX_SOURCE_BYTES, SKIPPED_DIRS, file_size
 
 # Rayfin's own secret files, and Vite's and Azure Functions' local ones.
 _SECRET_FILES = ("rayfin/.env", "rayfin/.env.secrets", "rayfin/.deployments.json", ":(glob)**/.env.local",
                  ":(glob)**/.env.*.local", ":(glob)**/local.settings.json")
 _SOURCE_SUFFIXES = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".vue", ".svelte", ".html"}
-_MAX_BYTES = 2_000_000  # a larger file is built or vendored code, not the app's own
 _VITE_NAME = re.compile(r"(?<![A-Za-z0-9_])VITE_[A-Z0-9_]+")
 _ENV_LINE = re.compile(r"^\s*(?:export\s+)?(VITE_[A-Z0-9_]+)\s*=\s*(.*)$")
 _SECRET_WORDS = {"SECRET", "PASSWORD", "PASSWD", "PWD", "PRIVATE", "APIKEY"}
@@ -29,10 +29,13 @@ _GIT_TIMEOUT = 30
 
 def _tracked(root: Path) -> tuple[list[str] | None, str]:
     """The secret files git tracks, or None and why git couldn't say."""
+    git = find_executable("git")
+    if git is None:
+        return None, "git isn't installed"
     try:
         # core.fsmonitor names a program git runs; a repository's own config must not run one here.
         run = subprocess.run(
-            ["git", "-c", "core.fsmonitor=false", "-C", str(root), "ls-files", "-z", "--", *_SECRET_FILES],
+            [git, "-c", "core.fsmonitor=false", "-C", str(root), "ls-files", "-z", "--", *_SECRET_FILES],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=_GIT_TIMEOUT, check=False,
         )
     except FileNotFoundError:
@@ -69,7 +72,10 @@ def _files(root: Path) -> list[Path]:
         dirs[:] = sorted(d for d in dirs if d not in SKIPPED_DIRS)
         for name in sorted(names):
             path = Path(folder) / name
-            if (name.startswith(".env") or path.suffix in _SOURCE_SUFFIXES) and path.stat().st_size <= _MAX_BYTES:
+            if not (name.startswith(".env") or path.suffix in _SOURCE_SUFFIXES):
+                continue
+            size = file_size(path)  # None for a broken link: nothing to read
+            if size is not None and size <= MAX_SOURCE_BYTES:
                 found.append(path)
     return found
 

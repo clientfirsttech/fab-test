@@ -19,14 +19,14 @@ from typing import Any, NamedTuple
 
 from ._fabric_app_config_rules import Hit
 from ._fabric_app_helper import HelperUnavailableError
-from ._fabric_app_project import SKIPPED_DIRS
+from ._fabric_app_project import MAX_SOURCE_BYTES, SKIPPED_DIRS, file_size
 
 Measure = Callable[[list[Path]], dict[Path, dict[str, Any]]]
 
 SOURCE_SUFFIXES = frozenset({".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"})  # aidd's jsTsExtensions
 _SKIPPED_NAME = re.compile(r"\.(?:test|spec)\.[^.]+$|\.d\.[cm]?ts$|\.gen\.[^.]+$")
-_GENERATED = re.compile(r"@generated\b")
-_BANNER_LINES = 5
+# A comment line carrying the marker, anywhere: Rayfin's wiring banner sits below an app-owned import region.
+_GENERATED = re.compile(r"^\s*(?://|/\*|\*).*@generated\b", re.MULTILINE)
 _JSX = (".tsx", ".jsx")
 _SKIPPED = SKIPPED_DIRS | {"__tests__"}
 _REACT_NOTE = ("; a React component is one function to the complexity counter, so each JSX conditional counts: "
@@ -45,8 +45,8 @@ def count_lines(text: str) -> int:
 
 
 def generated(text: str) -> bool:
-    """A ``@generated`` banner in the first lines: a tool wrote the file."""
-    return any(_GENERATED.search(line) for line in text.splitlines()[:_BANNER_LINES])
+    """A ``@generated`` comment line: a tool wrote the file (``@generated`` in a string doesn't count)."""
+    return _GENERATED.search(text) is not None
 
 
 def budget_files(root: Path) -> dict[Path, str]:
@@ -56,13 +56,17 @@ def budget_files(root: Path) -> dict[Path, str]:
 
 def source_files(root: Path) -> dict[Path, str]:
     """The project's JS and TS files and their text, generated ones included; never tests or declarations. Every
-    rule that reads source sends the helper this list, so one Node run serves them all."""
+    rule that reads source sends the helper this list, so one Node run serves them all. A file over
+    ``MAX_SOURCE_BYTES`` is built or vendored code, and is never read."""
     found = {}
     for folder, dirs, names in os.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in _SKIPPED and not d.startswith(".fab-test"))
         for name in sorted(names):
             path = Path(folder) / name
             if path.suffix not in SOURCE_SUFFIXES or _SKIPPED_NAME.search(name):
+                continue
+            size = file_size(path)
+            if size is None or size > MAX_SOURCE_BYTES:
                 continue
             try:
                 text = path.read_bytes().decode("utf-8", errors="replace")  # no newline translation, as aidd

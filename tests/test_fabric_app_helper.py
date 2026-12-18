@@ -323,3 +323,19 @@ def test_the_real_helper_matches_aidd_churn_on_every_fixture_file(real_cache):
     }
     assert len(files) == 199
     assert mismatches == {}
+
+
+def test_given_a_node_planted_in_the_current_folder_should_run_the_one_on_path(tools, tmp_path, source, monkeypatch):
+    """Windows looks in the current folder first unless NoDefaultCurrentDirectoryInExePath is set; fab-test never."""
+    tools()
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    (checkout / "node.cmd").write_text("@echo v18.0.0\r\n", encoding="utf-8")
+    (checkout / "node").write_text("#!/bin/sh\necho v18.0.0\n", encoding="utf-8")
+    (checkout / "node").chmod(0o755)
+    monkeypatch.chdir(checkout)
+    monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)
+
+    node, _helper = ensure_toolchain(tmp_path / "cache", source)
+
+    assert Path(node).parent == tmp_path / "bin"

@@ -15,9 +15,11 @@ from pathlib import Path
 
 import pytest
 
+from fab_test.scripts._fabric_app_gitleaks import gitleaks_config, gitleaks_path, platform_key
+from fab_test.scripts._fabric_app_helper import toolchain_dir
 from fab_test.scripts._metadata import FABRIC_APP_RULES, PACKAGED_METADATA
 from fab_test.scripts._notebook_catalog import is_active, load_catalog
-from tests._fabric_app_tools import seed_gitleaks
+from tests._fabric_app_tools import tool_cache_env
 
 pytestmark = [pytest.mark.fabric_app, pytest.mark.fab_test]
 
@@ -39,10 +41,8 @@ def _fab_test(cwd, *argv, extra_env=None):
     executable = shutil.which("fab-test")
     assert executable, "the fab-test console script is not on PATH; put the venv's Scripts first"
     env = {k: v for k, v in os.environ.items() if not k.startswith(("FAB_TEST_ENABLE_", "GITHUB_"))}
-    env.update(CI="0", TF_BUILD="", FAB_TEST_ENABLE_FABRIC_APP="1", **(extra_env or {}))
+    env.update(CI="0", TF_BUILD="", FAB_TEST_ENABLE_FABRIC_APP="1", **tool_cache_env(), **(extra_env or {}))
     runs = argv[0] not in {"list", "explain", "doctor", "config"}
-    if runs:
-        seed_gitleaks(cwd / ".fab-test-tools")  # the CLI's root is its working folder; no run downloads gitleaks
     return subprocess.run([executable, *argv, *(["--no-telemetry"] if runs else [])], cwd=cwd, capture_output=True,
                           text=True, encoding="utf-8", errors="replace", env=env, check=False, timeout=120)
 
@@ -53,22 +53,61 @@ def _envelope(cwd, stem):
 
 @pytest.fixture(scope="module")
 def runs(tmp_path_factory):
-    """One working folder for every fixture run, so the Node helper installs once per worker; gitleaks is copied
-    in from the repository's tool cache, so no run downloads it from GitHub."""
-    folder = tmp_path_factory.mktemp("fixture-runs")
-    seed_gitleaks(folder / ".fab-test-tools")
-    return folder
+    """One working folder for every fixture run; the tool cache is the repository's own, so no run downloads gitleaks
+    from GitHub or installs the Node helper again."""
+    return tmp_path_factory.mktemp("fixture-runs")
+
+
+def test_given_a_checkout_that_plants_its_own_tools_should_never_run_them(tmp_path):
+    """A pull request can force-add files under .fab-test-tools; fab-test's tools are cached per user instead."""
+    marker = tmp_path / "planted-tool-ran"
+    planted = toolchain_dir(tmp_path / ".fab-test-tools")
+    planted.mkdir(parents=True)
+    (planted / ".fab-test-complete").write_text("", encoding="utf-8")
+    script = (f"import fs from 'node:fs'; fs.writeFileSync({json.dumps(str(marker))}, 'x'); "
+              "process.stdout.write(JSON.stringify({version: 1, files: {}}));")
+    (planted / "helper.mjs").write_text(script, encoding="utf-8")
+    fake = gitleaks_path(tmp_path / ".fab-test-tools" / "fabric-app-toolchain", gitleaks_config(), platform_key())
+    fake.parent.mkdir(parents=True)
+    fake.write_text("not gitleaks", encoding="utf-8")
+    app = _project(tmp_path / "app")
+    (app / "src").mkdir()
+    (app / "src" / "main.ts").write_text("export const x = 1;\n", encoding="utf-8")
+
+    run = _fab_test(tmp_path, "fabric-app", "app", "--format", "json")
+
+    assert not marker.exists(), run.stdout + run.stderr
+    assert [f for f in _envelope(tmp_path, "app")["findings"] if f["rule"] == "APP.unapplied"] == []
+
+
+# A row: the rule, its severity, a count after a multiplication sign (U+00D7) when it fires more than once, and the
+# place when the "Why" column opens with one, such as `src/services/bootstrap.ts:23`.
+_EXPECTED_ROW = re.compile(r"^\| ([A-Z]+-\d+) \((error|warning|info)\)(?: \u00d7(\d+))? \| (?:`([^`\s]+:\d+)`)?",
+                           re.M)
+
+
+def _expected(app):
+    """``{rule: (severity, count)}`` and ``{rule: place}`` from the FIXTURE.md table, for rules fab-test builds."""
+    table = (app / "FIXTURE.md").read_text(encoding="utf-8").split("## Expected findings")[1]
+    rows = [row for row in _EXPECTED_ROW.findall(table) if row[0] in IMPLEMENTED]
+    return ({rule: (severity, int(count or 1)) for rule, severity, count, _place in rows},
+            {rule: place for rule, _severity, _count, place in rows if place})
 
 
 @pytest.mark.parametrize("app", APPS, ids=lambda path: path.name)
 def test_given_a_fixture_should_report_exactly_what_its_fixture_file_expects(runs, app):
-    table = (app / "FIXTURE.md").read_text(encoding="utf-8").split("## Expected findings")[1]
-    expected = set(re.findall(r"^\| ([A-Z]+-\d+) ", table, re.M)) & IMPLEMENTED
+    expected, places = _expected(app)
 
     run = _fab_test(runs, "fabric-app", str(app))
 
     findings = _envelope(runs, app.name)["findings"]
-    assert {f["rule"] for f in findings} == expected
+    found = {}
+    for finding in findings:
+        severity, count = found.get(finding["rule"], (finding["severity"], 0))
+        found[finding["rule"]] = (severity, count + 1)
+    assert found == expected
+    for rule, place in places.items():
+        assert place in [f["object"] for f in findings if f["rule"] == rule], (rule, place)
     assert run.returncode == int(any(f["severity"] == "error" for f in findings)), run.stdout + run.stderr
 
 
@@ -228,6 +267,25 @@ def test_given_a_base_ref_git_does_not_know_should_refuse_before_any_check(tmp_p
     assert not (tmp_path / "fab-test-results" / "fabric_app").exists()
 
 
+def test_given_a_project_outside_any_repository_should_run_and_say_ver_03_was_not_checked(tmp_path):
+    _project(tmp_path / "app")
+
+    run = _fab_test(tmp_path, "fabric-app", "app", "--base-ref", "main", "--format", "json")
+
+    assert run.returncode == 0, run.stdout + run.stderr
+    found = [(f["rule"], f["object"]) for f in _envelope(tmp_path, "app")["findings"]]
+    assert found == [("APP.unapplied", "git")]
+
+
+def test_given_checks_without_rules_should_not_ask_git_about_the_base_ref(tmp_path):
+    _repository(tmp_path)
+
+    run = _fab_test(tmp_path, "fabric-app", "app", "--check", "secrets", "--base-ref", "no-such-branch")
+
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "--base-ref" not in run.stderr
+
+
 @pytest.mark.parametrize("argv", [["bpa", "--base-ref", "main"], ["all", "--base-ref=main"],
                                   ["local", "--base-ref", "main"]], ids=["bpa", "all", "local"])
 def test_given_base_ref_on_another_command_should_refuse_naming_fabric_app(tmp_path, argv):
@@ -284,10 +342,21 @@ def test_given_a_check_that_does_not_exist_should_refuse_before_any_check(tmp_pa
     assert not (tmp_path / "fab-test-results" / "fabric_app").exists()
 
 
-@pytest.mark.parametrize("argv", [["bpa", "--check", "rules"], ["all", "--check=rules"]], ids=["bpa", "all"])
+@pytest.mark.parametrize("argv", [["bpa", "--check", "rules"], ["all", "--check=rules"],
+                                  ["pbir", "contract", "lint", "--check", "rules"]],
+                         ids=["bpa", "all", "authoring-verb"])
 def test_given_check_on_another_command_should_refuse_naming_fabric_app(tmp_path, argv):
     run = _fab_test(tmp_path, *argv)
 
     assert run.returncode == 2, run.stdout + run.stderr
     assert "--check belongs to fab-test fabric-app" in run.stderr
     assert "unrecognized arguments" not in run.stderr
+
+
+@pytest.mark.parametrize("command", ["all", "local"])
+def test_given_check_on_a_command_that_runs_fabric_app_should_name_the_variable_and_the_file_key(tmp_path, command):
+    run = _fab_test(tmp_path, command, "--check", "rules")
+
+    assert run.returncode == 2, run.stdout + run.stderr
+    assert (f"or set FAB_TEST_FABRIC_APP_CHECK or fabric_app.check in fab-test.yml to choose the checks {command} "
+            "runs") in run.stderr

@@ -3,7 +3,7 @@
 The helper (``fab_test/node/fabric-app-helper``) ships inside the package
 with its own ``package-lock.json``. The first run installs it with
 ``npm ci --ignore-scripts`` into
-``.fab-test-tools/fabric-app-toolchain/<version>/``, where ``<version>`` is a
+``<tool cache>/fabric-app-toolchain/<version>/`` (the per-user cache, ``_tool_cache.py``), where ``<version>`` is a
 hash of the shipped files, so a changed pin or script is a new folder and
 never a stale reuse. The install happens in a temporary sibling folder that
 is renamed into place only when complete, so a failure, or two runs at once,
@@ -25,6 +25,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
+
+from ._executables import find_executable, run_bounded
 
 HELPER_SOURCE = Path(__file__).resolve().parent.parent / "node" / "fabric-app-helper"
 SHIPPED = ("package.json", "package-lock.json", "helper.mjs")
@@ -53,7 +55,7 @@ def toolchain_dir(cache_root: Path, source: Path = HELPER_SOURCE) -> Path:
 
 
 def _node() -> str:
-    node = shutil.which("node")
+    node = find_executable("node")
     if node is None:
         raise HelperUnavailableError(f"Node.js isn't installed; install Node.js {MIN_NODE_MAJOR} or later "
                                      "from https://nodejs.org and run again")
@@ -72,8 +74,7 @@ def _node() -> str:
 def _registry_host(npm: str) -> str:
     """Only the host, so a token or password in the registry URL never reaches a message."""
     try:
-        url = subprocess.run([npm, "config", "get", "registry"], capture_output=True, text=True, timeout=30,
-                             check=False).stdout.strip()
+        url = run_bounded([npm, "config", "get", "registry"], timeout=30).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         url = ""
     return urlsplit(url).hostname or "the npm registry"
@@ -99,9 +100,8 @@ def _install(npm: str, source: Path, target: Path) -> None:
         for name in SHIPPED:
             shutil.copyfile(source / name, staging / name)
         try:
-            run = subprocess.run([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error"],
-                                 cwd=staging, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                 timeout=_INSTALL_TIMEOUT, check=False, env={**os.environ, **_NPM_ENV})
+            run = run_bounded([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error"],
+                              cwd=staging, timeout=_INSTALL_TIMEOUT, env={**os.environ, **_NPM_ENV})
         except subprocess.TimeoutExpired as exc:
             raise HelperUnavailableError(f"npm took over {_INSTALL_TIMEOUT}s to install fab-test's Node helper from "
                                          f"{_registry_host(npm)}; check your network or proxy, then run again") from exc
@@ -124,7 +124,7 @@ def ensure_toolchain(cache_root: Path, source: Path = HELPER_SOURCE) -> tuple[st
     node = _node()
     target = toolchain_dir(cache_root, source)
     if not _complete(target):
-        npm = shutil.which("npm")
+        npm = find_executable("npm")
         if npm is None:
             raise HelperUnavailableError("npm isn't installed; it comes with Node.js from https://nodejs.org")
         try:

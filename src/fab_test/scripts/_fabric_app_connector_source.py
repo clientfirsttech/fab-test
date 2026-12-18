@@ -68,6 +68,8 @@ def _wired(config: RayfinYaml, root: Path, connectors: list[Connector], facts: l
                 "it; run `rayfin connector add` for it again")
             for connector in _named(connectors)
             if not (root / "rayfin" / "connectors" / connector.name / "schema.ts").is_file()]
+    if not _named(connectors):
+        return hits, {}  # no connector needs a key, whatever the wiring holds
     if any("connectors/" in f.fact["pattern"] for f in facts if f.fact["kind"] == "glob"):
         return hits, {}  # names are found when the app is built
     wiring, unreadable = _wiring(facts)

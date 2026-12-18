@@ -68,6 +68,7 @@ from ._slicer_contract_init import contract_args_main
 from ._slicer_contract_run import prepare_contracts
 from ._slicer_init_output import unknown_refusal
 from ._target import TargetError, select_target, workspace_conflict
+from ._tool_cache import user_tool_cache
 
 # Re-exported: `_dispatch_admin_command`'s handler table and `_prepare_target`
 # both still call these directly from fab_test.py's own code.
@@ -149,7 +150,7 @@ def _env(name: str, default: str = "") -> str:
 
 _ADMIN_COMMAND_HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "auth": _auth,
-    "clean-tools": lambda args: _clean_tools(REPO_ROOT, args.dry_run),
+    "clean-tools": lambda args: _clean_tools(REPO_ROOT, args.dry_run, user_tool_cache()),
     "doctor": _doctor,
     "list": _list_analyzers,
     "explain": _explain_analyzer,
@@ -331,8 +332,8 @@ _PREPARE_STEPS: tuple[Callable[[argparse.Namespace], int | None], ...] = (
     _prepare_target,
     _prepare_paths,
     prepare_contracts,
-    prepare_base_ref,
     prepare_checks,
+    prepare_base_ref,
 )
 
 
@@ -415,6 +416,8 @@ def _authoring_dispatch(parser: argparse.ArgumentParser, args: argparse.Namespac
         print(f"  ✗ fab-test: {meant}", file=sys.stderr)
         return 2
     noun = getattr(args, "authoring_noun", None)
+    if noun and refused_flag(unknown):
+        parser.error(refused_flag(unknown))
     if noun == "contract":
         return contract_args_main(args, unknown_refusal(parser, args, unknown))
     if noun == "tests":
@@ -438,7 +441,7 @@ def main() -> int:
     if authoring_code is not None:
         return authoring_code
     if unknown:
-        parser.error(refused_flag(unknown) or f"unrecognized arguments: {' '.join(unknown)}")
+        parser.error(refused_flag(unknown, args.analyzer) or f"unrecognized arguments: {' '.join(unknown)}")
     if args.analyzer == "help":
         # Answered before the config is read: help is what you reach for
         # when something is already wrong, including the config itself.

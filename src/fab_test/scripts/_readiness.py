@@ -23,6 +23,7 @@ from ._credentials import configured_workspace, probe_credentials
 from ._desktop import desktop_ports
 from ._fabric_app_doctor import fabric_app_readiness
 from ._feature_flags import is_enabled
+from ._tool_cache import user_tool_cache
 from .fab_test_registry import (
     _BOOTSTRAP_REGISTRY_NAME,
     _BOOTSTRAPPED_ANALYZERS,
@@ -195,7 +196,7 @@ def _readiness_without_version(name: str, args: argparse.Namespace | None) -> di
     if name in _CLOUD_ANALYZERS and is_enabled(name):
         return _cloud_readiness(name, args)
     if name == "fabric_app" and is_enabled(name):
-        return fabric_app_readiness(REPO_ROOT / ".fab-test-tools")
+        return fabric_app_readiness(user_tool_cache())
 
     if name not in _BOOTSTRAPPED_ANALYZERS or not is_enabled(name):
         return {

@@ -14,6 +14,7 @@ import subprocess
 import pytest
 
 from fab_test.scripts._fabric_app_lint import analyze
+from fab_test.scripts._fabric_app_project import file_size
 from fab_test.scripts._metadata import FABRIC_APP_RULES, PACKAGED_METADATA
 from fab_test.scripts._notebook_catalog import load_catalog
 
@@ -147,3 +148,10 @@ def test_given_a_deployed_item_should_skip_the_secret_rules(tmp_path):
     (folder / "rayfin.yml").write_text(CONFIG, encoding="utf-8")
 
     assert {s for rule in ("SEC-01", "SEC-02") for s, _m in _status(folder, rule)} == {"skip"}
+
+
+def test_given_a_file_that_cannot_be_read_should_leave_it_out_not_crash(tmp_path):
+    """A broken symbolic link, or a file deleted while the run walks the folder, has no size to read."""
+    assert file_size(tmp_path / "gone.env") is None
+    (tmp_path / "here.env").write_text("x", encoding="utf-8")
+    assert file_size(tmp_path / "here.env") == 1

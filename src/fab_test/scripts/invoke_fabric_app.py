@@ -26,7 +26,7 @@ from ._analyzer_envelope import (
     severity_counts,
     write_envelope,
 )
-from ._fabric_app_checks import DEFAULT_CHECKS, parse_checks
+from ._fabric_app_checks import DEFAULT_CHECKS, CheckError, parse_checks
 from ._fabric_app_lint import analyze
 from ._fabric_app_project import app_stem, is_fabric_app, rayfin_version
 from ._metadata import FABRIC_APP_RULES, default_repo_root, metadata_path
@@ -92,7 +92,7 @@ def run_fabric_app(args: argparse.Namespace) -> int:
     native_out = native_output_path(ANALYZER, stem, "json", beside=output_path)
     native_out.parent.mkdir(parents=True, exist_ok=True)
     version = rayfin_version(artifact)
-    checks = parse_checks(getattr(args, "check", None) or ",".join(DEFAULT_CHECKS), "--check")
+    checks = tuple(args.check)
 
     level = _verbosity()
     if level >= _VERBOSITY_LEVELS["default"]:
@@ -150,6 +150,10 @@ def main() -> None:
     parser.add_argument("--base-ref", default=None, help="Git ref whose package.json version VER-03 compares with")
     parser.add_argument("--verbose", "--v", action="store_true", default=False, help="Enable verbose output")
     args = parser.parse_args()
+    try:
+        args.check = DEFAULT_CHECKS if args.check is None else parse_checks(args.check, "--check")
+    except CheckError as exc:
+        parser.error(str(exc))  # exit 2, as fab-test itself refuses it
     if args.verbose:
         os.environ["ANALYZER_VERBOSITY"] = "verbose"
     raise SystemExit(run_fabric_app(args))

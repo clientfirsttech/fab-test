@@ -153,6 +153,8 @@ The committed `install_url` is useful for local development because it lets a te
 
 Downloaded tools are extracted into `.fab-test-tools/<analyzer>/`, recorded in a marker file, and reused on subsequent runs. This directory is ignored by git so executables are never committed.
 
+`fabric-app`'s gitleaks and Node helper are cached per user instead, outside every checkout, so a project can never supply the tools that check it: `%LOCALAPPDATA%\fab-test\tools` on Windows, `~/Library/Caches/fab-test/tools` on macOS, `$XDG_CACHE_HOME/fab-test/tools` or `~/.cache/fab-test/tools` elsewhere. `FAB_TEST_TOOL_CACHE` overrides the folder, for a CI cache step. `fab-test clean-tools` removes both caches.
+
 ## Pre-flight Checks
 
 `fab-test` performs tool existence checks before running subprocesses:

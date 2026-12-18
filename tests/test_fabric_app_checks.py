@@ -8,6 +8,8 @@ didn't select never started its tool.
 """
 
 import json
+import subprocess
+import sys
 
 import pytest
 
@@ -175,3 +177,20 @@ def test_given_the_schema_should_list_exactly_the_checks():
     schema = json.loads((PACKAGED_METADATA.parent / "schemas" / "fab-test.schema.json").read_text(encoding="utf-8"))
 
     assert tuple(schema["properties"]["fabric_app"]["properties"]["check"]["items"]["enum"]) == CHECKS
+
+
+@pytest.mark.parametrize(("check", "says"), [
+    ("bogus", "--check: unknown check 'bogus'"),
+    ("", "--check: name at least one check"),
+], ids=["unknown", "empty"])
+def test_given_the_analyzer_script_run_directly_with_a_bad_check_should_exit_2_without_a_traceback(tmp_path, check,
+                                                                                                   says):
+    _project(tmp_path)
+
+    run = subprocess.run([sys.executable, "-m", "fab_test.scripts.invoke_fabric_app", "--artifact-path",
+                          str(tmp_path), "--output-path", str(tmp_path / "out" / "envelope.json"), "--check", check],
+                         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, check=False)
+
+    assert run.returncode == 2, run.stdout + run.stderr
+    assert says in run.stderr
+    assert "Traceback" not in run.stderr

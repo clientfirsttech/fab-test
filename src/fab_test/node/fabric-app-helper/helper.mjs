@@ -7,7 +7,7 @@
 //              (static|type|dynamic|require), dev_guarded
 //   auth-import  an import of @microsoft/rayfin-auth*: module
 //   gate       a JSX element named like a sign-in gate: name
-//   sign-in    an ensureSignedInWithFabric() call: where (top-level|effect|function)
+//   sign-in    an ensureSignedInWithFabric() call: where (top-level|effect|render|function)
 //   call       a call to a superseded API: name
 //   env        an import.meta.env.VITE_RAYFIN_* or VITE_FABRIC_* read: name, in_resolve
 //   graphql-fetch  a fetch() whose literal URL has a /graphql path
@@ -16,8 +16,10 @@
 //   glob       an import.meta.glob() call: pattern
 //   guid       a GUID inside a string literal: value, property (the key it's
 //              the value of, or null)
-//   connection a connection name the code queries (a `connection:` value or
-//              querySemanticModel's first argument): value, or import
+//   connection a connection name the code queries (a `connection:` value in
+//              query options, an object that also has `query` or is
+//              useSemanticModelQuery's argument, or querySemanticModel's
+//              first argument): value, or import
 //              {module, name}, or neither when it can't be known
 //   const-export  a module-level `export const NAME = 'text'`: name, value
 //
@@ -59,6 +61,7 @@ const FETCH_HOSTS = new Set(["window", "globalThis", "self"]);
 const WIRING = new Set(["AppConnectorsSchema", "connectorConfigs", "connectorRuntimes"]);
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const QUERY_CALLS = new Set(["querySemanticModel"]);
+const QUERY_HOOKS = new Set(["useSemanticModelQuery"]);
 
 const unwrap = (node) => (ts.isParenthesizedExpression(node) ? unwrap(node.expression) : node);
 
@@ -91,6 +94,17 @@ const keysOf = (node) => {
   return keys;
 };
 
+// Rayfin's query options: `{ connection, query }`, or whatever object a query hook is given. Never an HTTP header.
+const isQueryOptions = (object) => {
+  if (!ts.isObjectLiteralExpression(object)) return false;
+  if (object.properties.some((member) => member.name && keyName(member.name) === "query")) return true;
+  let argument = object;
+  while (argument.parent && (ts.isParenthesizedExpression(argument.parent) || ts.isAsExpression(argument.parent)))
+    argument = argument.parent;
+  const call = argument.parent;
+  return ts.isCallExpression(call) && call.arguments[0] === argument && QUERY_HOOKS.has(calleeName(call));
+};
+
 const calleeName = (call) => {
   const callee = unwrap(call.expression);
   if (ts.isIdentifier(callee)) return callee.text;
@@ -120,16 +134,41 @@ const devGuarded = (node) => {
   return false;
 };
 
+const PROMISE_STEPS = new Set(["then", "catch", "finally"]);
+
+// What holds a function: the node above its parentheses, and the expression that sits in that node.
+const holderOf = (fn) => {
+  let child = fn;
+  while (child.parent && ts.isParenthesizedExpression(child.parent)) child = child.parent;
+  return { holder: child.parent, child };
+};
+
+const isComponent = (fn, holder) => {
+  const name = ts.isFunctionDeclaration(fn) ? fn.name?.text
+    : holder && ts.isVariableDeclaration(holder) && ts.isIdentifier(holder.name) ? holder.name.text : "";
+  return /^[A-Z]/.test(name ?? "");
+};
+
+// When a call runs, judged by the nearest function: an effect's callback runs on load, as does a component's own
+// body, a promise step or a function called where it's written; a function handed to anything else (onClick,
+// addEventListener) runs when that decides. A named helper is followed up only to find an effect it sits in.
 const signInWhere = (node) => {
-  let inFunction = false;
-  for (let parent = node.parent; parent; parent = parent.parent) {
-    if (!ts.isFunctionLike(parent)) continue;
-    inFunction = true;
-    const call = parent.parent;
-    if (call && ts.isCallExpression(call) && call.arguments[0] === parent && EFFECTS.has(calleeName(call)))
-      return "effect";
+  let named = false;
+  for (let fn = node.parent; fn; fn = fn.parent) {
+    if (!ts.isFunctionLike(fn)) continue;
+    const { holder, child } = holderOf(fn);
+    const call = holder && ts.isCallExpression(holder) ? holder : null;
+    if (call && call.arguments[0] === child && EFFECTS.has(calleeName(call))) return "effect";
+    if (call && (call.expression === child || (call.arguments.includes(child) && PROMISE_STEPS.has(calleeName(call)))))
+      continue;
+    if (!named && isComponent(fn, holder)) return "render";
+    if (holder && ts.isVariableDeclaration(holder) || ts.isFunctionDeclaration(fn)) {
+      named = true;
+      continue;
+    }
+    return "function";
   }
-  return inFunction ? "function" : "top-level";
+  return named ? "function" : "top-level";
 };
 
 const inResolve = (node) => {
@@ -243,9 +282,9 @@ const sourceFacts = (file, text) => {
       const property = ts.isPropertyAssignment(parent) && parent.initializer === node ? keyName(parent.name) : null;
       for (const value of node.text.match(GUID) ?? []) add(node, { kind: "guid", value: value.toLowerCase(), property });
     }
-    if (ts.isPropertyAssignment(node) && keyName(node.name) === "connection")
+    if (ts.isPropertyAssignment(node) && keyName(node.name) === "connection" && isQueryOptions(node.parent))
       add(node, { kind: "connection", ...connectionOf(node.initializer, scope) });
-    else if (ts.isShorthandPropertyAssignment(node) && node.name.text === "connection")
+    else if (ts.isShorthandPropertyAssignment(node) && node.name.text === "connection" && isQueryOptions(node.parent))
       add(node, { kind: "connection", ...connectionOf(node.name, scope) });
     else if (ts.isCallExpression(node) && QUERY_CALLS.has(calleeName(node)) && node.arguments.length)
       add(node, { kind: "connection", ...connectionOf(node.arguments[0], scope) });

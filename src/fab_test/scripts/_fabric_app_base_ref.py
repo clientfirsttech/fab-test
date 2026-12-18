@@ -1,7 +1,9 @@
 """VER-03 and ``--base-ref``: when the app's source changed since a git ref, its version went up.
 
 Git runs only when ``--base-ref`` is given. It reads the repository and never
-the network: a ref CI hasn't fetched is reported, not fetched. A project file
+the network: a ref CI hasn't fetched is reported, not fetched. Like a pull
+request's diff, the comparison is with where the branch left REF (their merge
+base), so commits REF gained since are never the branch's. A project file
 counts as source unless it is Markdown, a test (``*.test.*``, ``*.spec.*``,
 ``__tests__/``) or in a folder fab-test never scans; uncommitted and untracked
 files count, so a local run sees what the pull request will hold.
@@ -16,6 +18,7 @@ import subprocess
 from pathlib import Path
 from typing import NamedTuple
 
+from ._executables import find_executable
 from ._fabric_app_config_rules import Hit, quoted
 from ._fabric_app_package_rules import SEMVER, PackageFile
 from ._fabric_app_project import SKIPPED_DIRS
@@ -31,6 +34,10 @@ class BaseRefError(ValueError):
     """The ref can't be compared with: exit 2 at the CLI, ``APP.unapplied`` in a run."""
 
 
+class NotARepositoryError(BaseRefError):
+    """The folder isn't in a git repository: never exit 2 for it, since the project may be in another one."""
+
+
 class Ver03(NamedTuple):
     hits: list[Hit]
     skipped: dict[str, str]
@@ -39,8 +46,11 @@ class Ver03(NamedTuple):
 
 def _git(folder: Path, *argv: str) -> subprocess.CompletedProcess[str]:
     """Run git in ``folder``; no prompt, no fsmonitor hook, no optional lock taken on the user's index."""
+    git = find_executable("git")
+    if git is None:
+        raise FileNotFoundError("git isn't installed")
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0"}
-    return subprocess.run(["git", "-c", "core.fsmonitor=false", *argv], cwd=folder, env=env, capture_output=True,
+    return subprocess.run([git, "-c", "core.fsmonitor=false", *argv], cwd=folder, env=env, capture_output=True,
                           text=True, encoding="utf-8", errors="replace", check=False, timeout=_TIMEOUT)
 
 
@@ -53,12 +63,25 @@ def resolve_base_ref(folder: Path, ref: str) -> str:
     except (OSError, subprocess.SubprocessError) as exc:
         raise BaseRefError(f"git couldn't run ({exc}); install git, or leave --base-ref out") from exc
     if inside.returncode:
-        raise BaseRefError(f"{folder} isn't in a git repository")
+        raise NotARepositoryError(f"{folder} isn't in a git repository")
     found = _git(folder, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
     if found.returncode:
-        raise BaseRefError(f"git doesn't know {quoted(ref)} here; fetch it first, such as git fetch origin {ref}, "
+        raise BaseRefError(f"git doesn't know {quoted(ref)} here; fetch it first, such as {_fetch_hint(folder, ref)}, "
                            "since CI checkouts are often shallow")
     return found.stdout.strip()
+
+
+def _fetch_hint(folder: Path, ref: str) -> str:
+    """``git fetch origin main`` for ``main`` and for ``origin/main``: a remote's name is never part of the branch."""
+    remote, _, branch = ref.partition("/")
+    remotes = _git(folder, "remote").stdout.split()
+    return f"git fetch {remote} {branch}" if branch and remote in remotes else f"git fetch origin {ref}"
+
+
+def _merge_base(folder: Path, commit: str) -> str:
+    """Where HEAD left ``commit``; ``commit`` itself when they share no history."""
+    found = _git(folder, "merge-base", commit, "HEAD")
+    return found.stdout.strip() or commit if found.returncode == 0 else commit
 
 
 def _paths(run: subprocess.CompletedProcess[str]) -> set[str]:
@@ -122,13 +145,16 @@ def _next_patch(version: str) -> str:
 
 
 def _compare(folder: Path, package: PackageFile, ref: str, current: str) -> Ver03:
-    commit = resolve_base_ref(folder, ref)
+    commit = _merge_base(folder, resolve_base_ref(folder, ref))
     try:
         before = _version_at(folder, commit)
     except FileNotFoundError:
         why = f"the project has no package.json at {ref}, so there's no earlier version to compare with"
         return Ver03([], {RULE: why}, "")
-    if before is None or _precedence(current) > _precedence(before):
+    if before is None:  # never a pass for a comparison that wasn't made
+        why = f"package.json at {ref} has no semver version, so there's no earlier version to compare with"
+        return Ver03([], {RULE: why}, "")
+    if _precedence(current) > _precedence(before):
         return Ver03([], {}, "")
     line = package.line("version")
     if _precedence(current) < _precedence(before):

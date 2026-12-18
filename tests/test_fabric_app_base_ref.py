@@ -13,7 +13,7 @@ import subprocess
 import pytest
 
 from fab_test.scripts._ci import under_ci
-from fab_test.scripts._fabric_app_base_ref import BaseRefError, resolve_base_ref
+from fab_test.scripts._fabric_app_base_ref import BaseRefError, NotARepositoryError, resolve_base_ref
 from fab_test.scripts._fabric_app_lint import analyze
 from fab_test.scripts._metadata import FABRIC_APP_RULES, PACKAGED_METADATA
 from fab_test.scripts._notebook_catalog import load_catalog
@@ -122,7 +122,7 @@ def test_given_the_version_bumped_should_pass(repo):
     {"app/README.md": "# app, described\n"},
     {"app/src/App.test.tsx": "test('y', () => {});\n"},
     {"app/src/__tests__/more.ts": "export {};\n"},
-    {"README.md": "# the repository, outside the app\n"},
+    {"other/src/x.ts": "export const outside = 1;\n"},
 ], ids=["markdown", "test-file", "tests-folder", "outside-the-project"])
 def test_given_only_docs_tests_or_other_folders_changed_should_pass(repo, files):
     root, app = repo
@@ -224,7 +224,7 @@ def test_given_a_version_that_is_not_semver_should_skip_and_leave_it_to_ver_01(r
 
 
 @pytest.mark.parametrize("before", [{"name": "app"}, {"name": "app", "version": "next"}, "not json"])
-def test_given_no_readable_version_at_the_base_ref_should_pass(repo, before):
+def test_given_no_readable_version_at_the_base_ref_should_skip_never_claiming_a_pass(repo, before):
     root, app = repo
     _commit(root, {"app/package.json": before})
     _commit(root, {"app/src/App.tsx": "export const App = () => 'hi';\n", "app/package.json": _package()})
@@ -232,7 +232,34 @@ def test_given_no_readable_version_at_the_base_ref_should_pass(repo, before):
     found, rows = _ver03(app, base_ref="HEAD~1")
 
     assert found == []
+    why = "package.json at HEAD~1 has no semver version, so there's no earlier version to compare with"
+    assert rows == {("skip", why)}
+
+
+def test_given_the_base_moved_on_since_the_branch_left_it_should_judge_only_the_branch(repo):
+    """Like a pull request's diff: compared with where the branch left the base, not the base's newest commit."""
+    root, app = repo
+    _git(root, "switch", "-q", "main")
+    _commit(root, {"app/src/Other.tsx": "export {};\n", "app/package.json": _package("1.1.0")})
+    _git(root, "switch", "-q", "feature")
+    _commit(root, {"app/README.md": "# app, documented\n"})
+
+    found, rows = _ver03(app)
+
+    assert found == []
     assert {status for status, _message in rows} == {"pass"}
+
+
+def test_given_the_branch_changed_source_after_the_base_moved_on_should_name_only_its_own_files(repo):
+    root, app = repo
+    _git(root, "switch", "-q", "main")
+    _commit(root, {"app/src/Other.tsx": "export {};\n"})
+    _git(root, "switch", "-q", "feature")
+    _commit(root, {"app/src/Mine.tsx": "export {};\n"})
+
+    found, _rows = _ver03(app)
+
+    assert "(1 file: src/Mine.tsx)" in _messages(found)
 
 
 def test_given_a_project_that_is_new_since_the_base_ref_should_skip(repo):
@@ -294,17 +321,40 @@ def test_given_a_known_ref_should_resolve_it_to_a_commit(repo):
 
 UNFETCHED = ("git doesn't know 'no-such-branch' here; fetch it first, such as git fetch origin no-such-branch, "
              "since CI checkouts are often shallow")
+UNFETCHED_REMOTE = ("git doesn't know 'origin/release' here; fetch it first, such as git fetch origin release, "
+                    "since CI checkouts are often shallow")
 
 
 @pytest.mark.parametrize(("ref", "says"), [
     ("no-such-branch", UNFETCHED),
+    ("origin/release", UNFETCHED_REMOTE),
     ("--output=x", "'--output=x' isn't a git ref"),
     ("", "'' isn't a git ref"),
 ])
 def test_given_a_ref_that_cannot_be_used_should_say_why(repo, ref, says):
-    _root, app = repo
+    root, app = repo
+    _git(root, "remote", "add", "origin", "https://example.com/repo.git")
 
     with pytest.raises(BaseRefError) as caught:
         resolve_base_ref(app, ref)
 
     assert str(caught.value) == says
+
+
+def test_given_a_git_planted_in_the_working_folder_should_run_the_one_on_path(repo, monkeypatch):
+    """Windows runs a program from the working folder (a run's is usually the checkout's root) before PATH, unless
+    NoDefaultCurrentDirectoryInExePath is set."""
+    root, app = repo
+    head = _git(root, "rev-parse", "HEAD").stdout.strip()
+    (root / "git.exe").write_bytes(b"not git")
+    monkeypatch.chdir(root)
+    monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)
+
+    assert resolve_base_ref(app, "main") == head
+
+
+def test_given_a_folder_outside_any_repository_should_say_so_apart_from_an_unknown_ref(tmp_path):
+    with pytest.raises(NotARepositoryError) as caught:
+        resolve_base_ref(tmp_path, "main")
+
+    assert str(caught.value) == f"{tmp_path} isn't in a git repository"

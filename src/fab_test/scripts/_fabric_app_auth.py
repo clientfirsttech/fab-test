@@ -26,7 +26,7 @@ _FUNCTIONS_SDK = "@microsoft/fabric-user-data-functions"
 _REPLACEMENTS = {"onAuthStateChange": "client.auth.onSessionChange()", "findByPk": "findById()",
                  "getToken": "ctx.Tokens", "getSecret": "ctx.Secrets"}
 _FUNCTIONS_ONLY = frozenset({"getToken", "getSecret"})
-_WHERE = {"top-level": "at module top level", "effect": "inside a useEffect"}
+_WHERE = {"top-level": "at module top level", "effect": "inside a useEffect", "render": "in a component's render body"}
 
 
 class Auth(NamedTuple):

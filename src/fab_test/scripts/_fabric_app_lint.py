@@ -34,8 +34,8 @@ from ._fabric_app_secret_rules import secret_hits
 from ._fabric_app_supply_chain import supply_chain_hits
 from ._fabric_app_tsconfig import tsconfig_hits
 from ._fabric_app_yaml import RayfinYamlError, load_rayfin_yaml
-from ._metadata import default_repo_root
 from ._notebook_catalog import is_active
+from ._tool_cache import user_tool_cache
 
 UNAPPLIED, UNSUPPORTED, PARSE = "APP.unapplied", "APP.unsupported", "PARSE"
 Scan = Callable[[Path], list[dict[str, Any]]]
@@ -84,7 +84,8 @@ def _tool_unapplied(rules: list[str], tool: str, reason: str, check: str) -> dic
 
 
 def _tools_root() -> Path:
-    return default_repo_root() / ".fab-test-tools"
+    """Per user, never the checkout's ``.fab-test-tools``: a project must not supply the tools that check it."""
+    return user_tool_cache()
 
 
 def _measure_with_helper(files: list[Path]) -> dict[Path, dict[str, Any]]:
@@ -164,8 +165,8 @@ def _source(folder: Path, enabled: dict[str, Any], measure: Measure, scan: Scan,
     budgets = budget_hits(folder, settings, measure if "BUD-03" in enabled else None)
     auth = auth_hits(folder, measure) if any(rule in enabled for rule in AUTH_RULES) else Auth([], {}, [], "")
     connectors = _connector_source(folder, enabled, measure)
-    notices += [{"rule": UNSUPPORTED, "severity": "info", "object": "source", "message": notice}
-                for notice in dict.fromkeys([*budgets.notices, *auth.notices])]
+    unparsed = list(dict.fromkeys([*budgets.notices, *auth.notices]))
+    notices += [{"rule": UNSUPPORTED, "severity": "info", "object": "source", "message": notice} for notice in unparsed]
     stopped = [*(["BUD-03"] if budgets.unapplied else []),
                *(rule for rule in AUTH_RULES if auth.unapplied and rule in enabled),
                *(rule for rule in SOURCE_CON_RULES if connectors.unapplied and rule in enabled)]
@@ -175,8 +176,20 @@ def _source(folder: Path, enabled: dict[str, Any], measure: Measure, scan: Scan,
     return _Checked([*package, *bumped.hits, *compiler, *supply.hits, *secrets, *budgets.hits, *auth.hits,
                      *connectors.hits],
                     [*notices, *leaks],
-                    {**skipped, **bumped.skipped, **compiler_skipped, **supply.skipped, **secrets_skipped,
+                    {**_unparsed_skips(unparsed, enabled), **skipped, **bumped.skipped, **compiler_skipped,
+                     **supply.skipped, **secrets_skipped,
                      **budgets.skipped, **auth.skipped, **connectors.skipped, **leaks_skipped})
+
+
+def _unparsed_skips(unparsed: list[str], enabled: dict[str, Any]) -> dict[str, str]:
+    """Decision 12: a file fab-test couldn't parse is its gap, so the rules that read source show ``skip``, never a
+    pass for what wasn't read; a finding elsewhere still wins."""
+    if not unparsed:
+        return {}
+    count = len(unparsed)
+    why = (f"{count} source file{'s' if count > 1 else ''} couldn't be parsed, so {'they' if count > 1 else 'it'} "
+           f"{'weren' if count > 1 else 'wasn'}'t checked there (see the {UNSUPPORTED} finding)")
+    return {rule: why for rule in ("BUD-03", *AUTH_RULES, *SOURCE_CON_RULES) if rule in enabled}
 
 
 def _links(rule: dict[str, Any]) -> dict[str, Any]:

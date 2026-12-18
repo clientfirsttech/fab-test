@@ -14,6 +14,7 @@ from pathlib import Path
 ITEM_SUFFIX = ".AppBackend"
 # Folders no rule reads: dependencies, build output, caches and Rayfin's agent kits (decision 2).
 SKIPPED_DIRS = frozenset({"node_modules", "dist", "build", ".agents", ".git", ".output", "coverage", ".temp", ".vite"})
+MAX_SOURCE_BYTES = 2_000_000  # a larger file is built or vendored code, not the app's own: never read
 # The package itself, not a package nested in its own node_modules.
 _RAYFIN_PACKAGE = re.compile(r"(?:^|/)node_modules/@microsoft/rayfin-[^/]+$")
 _VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
@@ -67,3 +68,11 @@ def rayfin_version(folder: Path) -> str | None:
     found = _locked_versions(folder) if is_source_project(folder) else _deployed_versions(folder)
     known = [(tuple(map(int, match.groups())), version) for version in found if (match := _VERSION.match(version))]
     return max(known)[1] if known else None
+
+
+def file_size(path: Path) -> int | None:
+    """``path``'s size, or None when it can't be read: a broken link, or a file deleted while the run walks."""
+    try:
+        return path.stat().st_size
+    except OSError:
+        return None

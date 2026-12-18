@@ -160,7 +160,14 @@ IN_NESTED_EFFECT = ("export function A() {\n  React.useLayoutEffect(() => {\n   
     ("await ensureSignedInWithFabric(auth, options);\n", "at module top level"),
     (IN_EFFECT, "inside a useEffect"),
     (IN_NESTED_EFFECT, "inside a useEffect"),
-], ids=["top-level", "useEffect", "nested-in-layout-effect"])
+    ("initEmbeddedAuth().then(() => ensureSignedInWithFabric(auth, o));\n", "at module top level"),
+    ("void (async () => {\n  await ensureSignedInWithFabric(auth, o);\n})();\n", "at module top level"),
+    ("export function App() {\n  void ensureSignedInWithFabric(auth, o);\n  return <main />;\n}\n",
+     "in a component's render body"),
+    ("export const App = () => {\n  void ensureSignedInWithFabric(auth, o);\n  return <main />;\n};\n",
+     "in a component's render body"),
+], ids=["top-level", "useEffect", "nested-in-layout-effect", "promise-at-top-level", "immediately-called",
+        "component-body", "arrow-component-body"])
 def test_given_sign_in_without_a_click_should_fire_auth_03(project, body, where):
     folder = project({"src/a.tsx": SIGN_IN + body})
 
@@ -169,10 +176,15 @@ def test_given_sign_in_without_a_click_should_fire_auth_03(project, body, where)
                                                   "pop-up, which browsers block unless a click starts it")
 
 
-def test_given_sign_in_from_an_on_click_handler_should_pass_auth_03(project):
-    body = ("export function A() {\n  const signIn = async () => {\n    await ensureSignedInWithFabric(auth, o);\n"
-            "  };\n  return <button onClick={signIn}>Sign in</button>;\n}\n")
-
+@pytest.mark.parametrize("body", [
+    ("export function A() {\n  const signIn = async () => {\n    await ensureSignedInWithFabric(auth, o);\n"
+     "  };\n  return <button onClick={signIn}>Sign in</button>;\n}\n"),
+    "export function A() {\n  return <button onClick={() => ensureSignedInWithFabric(auth, o)}>Go</button>;\n}\n",
+    ("export function A() {\n  useEffect(() => {\n    button.addEventListener('click', () => {\n"
+     "      void ensureSignedInWithFabric(auth, o);\n    });\n  }, []);\n  return null;\n}\n"),
+    "export const signIn = async () => {\n  await ensureSignedInWithFabric(auth, o);\n};\n",
+], ids=["named-handler", "inline-handler", "listener-set-up-in-an-effect", "exported-helper"])
+def test_given_sign_in_a_click_can_start_should_pass_auth_03(project, body):
     assert _statuses(project({"src/a.tsx": SIGN_IN + body}))["AUTH-03"] == "pass"
 
 

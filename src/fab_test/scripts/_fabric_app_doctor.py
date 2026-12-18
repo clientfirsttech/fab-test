@@ -9,10 +9,10 @@ is information, not a fault.
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 from typing import Any
 
+from ._executables import find_executable
 from ._fabric_app_gitleaks import gitleaks_config, gitleaks_path, platform_key
 from ._fabric_app_helper import MIN_NODE_MAJOR, toolchain_dir
 from ._tool_runtime import _installed_node_major
@@ -33,7 +33,7 @@ def _node() -> dict[str, Any]:
 
 
 def _npm() -> dict[str, Any]:
-    if shutil.which("npm"):
+    if find_executable("npm"):
         return _part("npm", "ready", "npm found")
     return _part("npm", "warning", "not found, so fab-test can't install its Node helper", _INSTALL_NODE)
 
@@ -59,7 +59,7 @@ def _gitleaks(tools_root: Path) -> dict[str, Any]:
 
 
 def fabric_app_readiness(tools_root: Path) -> dict[str, Any]:
-    """A doctor row for fabric-app, with each part in ``details``; ``tools_root`` is ``.fab-test-tools``."""
+    """A doctor row for fabric-app, with each part in ``details``; ``tools_root`` is the per-user tool cache."""
     details = [_node(), _npm(), _helper(tools_root), _gitleaks(tools_root)]
     fixes = list(dict.fromkeys(part["fix"] for part in details if part["status"] == "warning" and part["fix"]))
     attention = sum(part["status"] == "warning" for part in details)
