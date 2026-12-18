@@ -105,6 +105,8 @@ A pure function returns every rule from the four catalogs with the config overla
 
 ## fab-test rules command
 
+✅ Done 2026-12-17: `_rules_command.py` (logic) and `_rules_parser.py` (flags; `fab_test_parser.py` stays at its 1087-line ceiling), 22 tests in `tests/test_rules_command.py`. A bad overlay is refused by the existing config step before the command runs. Tool problems go to stderr in text mode and under `problems` in JSON. Full suite: 4637 passed; the two other failures (a data-agent timeout and a live PBIR Inspector test) passed when rerun alone and came from machine load.
+
 **Requirements**:
 - Given `fab-test rules`, should print enabled rules sorted by analyzer, then ID, with a count line and the config path first
 - Given an analyzer name, `--search`, `--severity` or `--all`, should narrow or widen the list; `--search` matches ID, name and description, ignoring case
