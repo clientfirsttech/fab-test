@@ -78,6 +78,8 @@ div.msg { font-size: 0.85em; }
 #f-error:checked ~ table tr[data-status]:not([data-status="error"]) { display: none; }
 #f-warning:checked ~ table tr[data-status]:not([data-status="warning"]) { display: none; }
 #f-pass:checked ~ table tr[data-status]:not([data-status="pass"]) { display: none; }
+#f-info:checked ~ table tr[data-status]:not([data-status="info"]) { display: none; }
+#f-off:checked ~ table tr[data-status]:not([data-status="off"]) { display: none; }
 .search-box {
   display: block; width: 100%; max-width: 20rem; margin-bottom: 0.75rem;
   padding: 0.35rem 0.6rem; font-size: 0.85rem;
@@ -220,6 +222,7 @@ def _table(
     status_index: int | None = None,
     msg_index: int | None = None,
     renderers: dict[int, Callable[[Any], str]] | None = None,
+    buckets: list[str] | None = None,
 ) -> str:
     """Render one findings table. ``class_index`` selects the severity cell.
 
@@ -230,12 +233,13 @@ def _table(
     the function that renders its value as HTML instead of escaped text: an
     evidence ``{label: path}`` dict, a ``{label, href}`` report deep link or a
     rule's ``source_urls`` (``_report_cells``), each given only when some row
-    carries one.
+    carries one. ``buckets``, one per row, sets ``data-status`` directly for
+    a page whose filter isn't a row's status (`fab-test rules`).
     """
     renderers = renderers or {}
     head = "".join(f"<th>{escape(h)}</th>" for h in headers)
     body = []
-    for row in rows:
+    for row_number, row in enumerate(rows):
         row_msg_index = msg_index if msg_index is not None else len(row) - 1
         cells = []
         for index, value in enumerate(row):
@@ -248,7 +252,8 @@ def _table(
         marker = row[status_index] if status_index is not None else row[class_index]
         css_class = _row_class(marker)
         class_attr = f' class="{css_class}"' if css_class else ""
-        data_attr = f' data-status="{_status_bucket(marker)}"' if status_index is not None else ""
+        bucket = buckets[row_number] if buckets is not None else _status_bucket(marker)
+        data_attr = f' data-status="{bucket}"' if status_index is not None else ""
         body.append(f"<tr{class_attr}{data_attr}>{''.join(cells)}</tr>")
     return (
         f"<table><thead><tr>{head}</tr></thead>"
@@ -257,15 +262,17 @@ def _table(
 
 
 def report_table(headers: tuple[str, ...], rows: list[tuple], *, class_index: int, status_index: int,
-                 msg_index: int) -> str:
-    """The filterable table every fab-test report uses, for a page that builds its own rows (PBIR's two rule sets)."""
-    return _filterable_table(headers, rows, class_index=class_index, status_index=status_index, msg_index=msg_index)
+                 msg_index: int, **options: Any) -> str:
+    """The filterable table every fab-test report uses, for a page that builds its own rows (PBIR's two rule sets,
+    `fab-test rules`). ``options`` are `_filterable_table`'s renderers, filters and buckets."""
+    return _filterable_table(headers, rows, class_index=class_index, status_index=status_index, msg_index=msg_index,
+                             **options)
 
 
-def _filter_controls() -> str:
-    """Four radio-input tabs, checked state driving the CSS in ``_STYLE``."""
+def _filter_controls(filters: tuple[tuple[str, str], ...] = _STATUS_FILTERS) -> str:
+    """One radio-input tab per filter, checked state driving the CSS in ``_STYLE``."""
     parts = []
-    for key, label in _STATUS_FILTERS:
+    for key, label in filters:
         checked = " checked" if key == "all" else ""
         parts.append(
             f'<input type="radio" name="statusFilter" id="f-{key}"{checked}>'
@@ -281,6 +288,8 @@ def _filterable_table(
     status_index: int,
     msg_index: int | None = None,
     renderers: dict[int, Callable[[Any], str]] | None = None,
+    filters: tuple[tuple[str, str], ...] = _STATUS_FILTERS,
+    buckets: list[str] | None = None,
 ) -> str:
     """A full test-result table with a status filter, search box, and column sort.
 
@@ -295,10 +304,11 @@ def _filterable_table(
         status_index=status_index,
         msg_index=msg_index,
         renderers=renderers,
+        buckets=buckets,
     )
     return (
         '<div class="filter-bar">'
-        f"{_filter_controls()}"
+        f"{_filter_controls(filters)}"
         '<input type="search" class="search-box" placeholder="Search…" aria-label="Search results">'
         f"{table}"
         '<p class="empty-msg" hidden>No matching rows.</p>'

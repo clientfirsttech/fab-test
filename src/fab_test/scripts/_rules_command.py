@@ -159,17 +159,42 @@ def _terminal_width() -> int:
     return max(shutil.get_terminal_size(fallback=(120, 24)).columns, 80)
 
 
+def _write_page(args: argparse.Namespace, catalog: list[CatalogRule], problems: list[str]) -> tuple[str, int]:
+    """``(page path or "", exit code)``: the page holds every rule in scope, whatever the console filters show."""
+    from ._report_html import resolve_report
+    from ._rules_page import write_rules_page
+
+    if not resolve_report(args):
+        return "", 0
+    page = write_rules_page(Path(args.output_dir), catalog, problems, count_line(catalog, len(catalog)),
+                            _config_line(args.config))
+    return (str(page), 0) if page else ("", 2)
+
+
+def _announce_page(args: argparse.Namespace, page: str) -> None:
+    """Open the page under --open-report (which prints the path itself when it can't), else print the path."""
+    from ._report_html import open_report_in_browser, resolve_open_report
+
+    if not page:
+        return
+    if not (resolve_open_report(args) and open_report_in_browser(page)):
+        print(f"Report: {page}")
+
+
 def run_rules(args: argparse.Namespace) -> int:
-    """`fab-test rules [ANALYZER] [--search TEXT] [--severity S] [--all] [--format json] [-q]`."""
+    """`fab-test rules [ANALYZER] [--search TEXT] [--severity S] [--all] [--format json] [-q] [--open-report]`."""
     analyzer, refusal = _resolve_analyzer(getattr(args, "rules_analyzer", None))
     if refusal:
         print(f"  ✗ fab-test rules: {refusal}", file=sys.stderr)
         return 2
     catalog, problems = gather_rules(analyzer, (getattr(args, "file_config", None) or {}).get("rules", {}))
     shown = select_rules(catalog, search=args.search or "", severity=args.severity, include_all=args.include_all)
+    page, code = _write_page(args, catalog, problems)
+    if code:
+        return code
     if args.output_format == "json":
         document = {"config": _config_line(args.config), "rules": [asdict(rule) for rule in shown],
-                    "problems": problems}
+                    "problems": problems, **({"report": page} if page else {})}
         print(json.dumps(document, indent=2))
         return 0
     print(count_line(catalog, len(shown)))
@@ -179,4 +204,5 @@ def run_rules(args: argparse.Namespace) -> int:
             print(rules_table(shown, _terminal_width()))
     for problem in problems:
         print(f"  ⚠ {problem}", file=sys.stderr)
+    _announce_page(args, page)
     return 0
