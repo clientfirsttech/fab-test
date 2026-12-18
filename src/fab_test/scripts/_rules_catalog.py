@@ -30,6 +30,31 @@ ON, OFF_CONFIG, OFF_PACKAGED, PLANNED = "on", "off (config)", "off (packaged)", 
 
 ARTIFACT_TYPES = {"bpa": "Semantic model", "pbir": "Report", "rdl": "Paginated report", "notebook": "Notebook"}
 
+# Where each analyzer command's rules come from. Every key of
+# ANALYZER_REGISTRY must appear here (tests/test_rules_catalog.py), so a new
+# analyzer can't ship without deciding whether `fab-test rules` lists it.
+CATALOG, TOOL, NONE = "catalog", "tool", "none"
+
+
+@dataclass(frozen=True)
+class RuleSource:
+    kind: str
+    note: str = ""
+
+
+RULE_SOURCES: dict[str, RuleSource] = {
+    "bpa": RuleSource(CATALOG),
+    "pbir": RuleSource(CATALOG),
+    "rdl": RuleSource(CATALOG),
+    "notebook": RuleSource(CATALOG),
+    "a11y": RuleSource(TOOL, "pbir-a11y lists its checks with `explain`"),
+    "pql_lint": RuleSource(TOOL, "pqlint keeps its rules; listing them is not built yet"),
+    "pql_test": RuleSource(NONE, "runs DAX tests the user writes"),
+    "playwright": RuleSource(NONE, "renders the test cases the user writes"),
+    "data_agent": RuleSource(NONE, "runs prompt tests the user writes"),
+    "dependencies": RuleSource(NONE, "maps report dependencies; it checks no rules"),
+}
+
 
 @dataclass(frozen=True)
 class CatalogRule:

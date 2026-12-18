@@ -210,3 +210,26 @@ def test_given_rules_from_several_analyzers_should_sort_by_analyzer_then_id(tmp_
 
     assert [(rule.analyzer, rule.id) for rule in catalog] == [
         ("bpa", "A_B"), ("bpa", "Z_B"), ("notebook", "D_N"), ("pbir", "M_P"), ("rdl", "C_R")]
+
+
+def test_given_every_analyzer_command_should_say_where_its_rules_come_from():
+    """A new analyzer fails here until RULE_SOURCES says whether `fab-test rules` lists it, and how."""
+    from fab_test.scripts._rules_catalog import RULE_SOURCES
+    from fab_test.scripts.fab_test_registry import ANALYZER_REGISTRY
+
+    assert set(RULE_SOURCES) == set(ANALYZER_REGISTRY)
+
+
+def test_given_every_rule_file_a_run_overlays_should_list_it_from_its_catalog():
+    """A new packaged catalog, or a new `rules.<section>` overlay, fails here until the catalog reads it."""
+    from fab_test.scripts._rule_overlay import _APPLY
+    from fab_test.scripts._rules_catalog import CATALOG, RULE_SOURCES
+
+    catalog_analyzers = {name for name, source in RULE_SOURCES.items() if source.kind == CATALOG}
+    assert catalog_analyzers == set(PACKAGED_RULE_FILES) == set(_APPLY)
+
+
+def test_given_an_analyzer_with_no_rules_to_list_should_say_why():
+    from fab_test.scripts._rules_catalog import NONE, RULE_SOURCES
+
+    assert all(source.note for source in RULE_SOURCES.values() if source.kind == NONE)
