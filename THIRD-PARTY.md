@@ -4,7 +4,7 @@
 redistribute the binaries below — none of them ship inside the wheel. Each is
 downloaded (or, for pbir-a11y, built from source; for promptfoo, installed
 from the npm registry at its pinned version) at runtime by
-`_analyzer_tool_bootstrap.py` and cached under `.fab-test-tools/`, from the
+`_analyzer_tool_bootstrap.py` and cached in a per-user tool cache, from the
 URL/repository declared in `analyzers.json`'s `tool_install` block for that
 analyzer. `fab-test` calls each one as an external process (or, for
 pbir-a11y, requires and re-exports none of its code); it does not link

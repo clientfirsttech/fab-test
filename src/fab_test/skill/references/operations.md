@@ -145,13 +145,13 @@ External binaries are resolved in this order:
 1. CLI flag (`--tabular-editor-path`, `--inspector-path`)
 2. Environment variable (`TABULAR_EDITOR_PATH`, `PBIR_INSPECTOR_PATH`)
 3. Default relative path (`./TabularEditor/TabularEditor.exe`, `./PBIR-Inspector/PBIRInspectorCLI`)
-4. Cached executable in `.fab-test-tools/<analyzer>/`
+4. Cached executable in the per-user tool cache (`<cache>/<analyzer>/<platform>/<version>/`)
 5. Install URL from environment variable (`TABULAR_EDITOR_INSTALL_URL`, `PBIR_INSPECTOR_INSTALL_URL`)
 6. Committed install URL from `analyzers.json` (`tool_install.install_url`)
 
 The committed `install_url` is useful for local development because it lets a team share a local tool URL (for example, `file:///shared/tools/TabularEditor.zip`) without requiring every developer to set environment variables. CI can still override it with the env var.
 
-Downloaded tools are extracted into `.fab-test-tools/<analyzer>/`, recorded in a marker file, and reused on subsequent runs. This directory is ignored by git so executables are never committed.
+Downloaded tools are extracted into a per-user tool cache, outside every checkout, recorded in a marker file, and reused on subsequent runs: `%LOCALAPPDATA%\fab-test\tools` on Windows, `~/Library/Caches/fab-test/tools` on macOS, `$XDG_CACHE_HOME/fab-test/tools` or `~/.cache/fab-test/tools` elsewhere. `FAB_TEST_TOOL_CACHE` overrides the folder, for a CI cache step. A cache inside the checkout would be whatever the checkout holds, so a pull request could add a "cached" executable that a fresh CI checkout would then run; the marker is read only when it names a file inside its own cache folder. Earlier versions cached under `.fab-test-tools/` at the repository root; fab-test no longer reads it, and `fab-test clean-tools` removes it along with the per-user cache.
 
 `fabric-app`'s gitleaks and Node helper are cached per user instead, outside every checkout, so a project can never supply the tools that check it: `%LOCALAPPDATA%\fab-test\tools` on Windows, `~/Library/Caches/fab-test/tools` on macOS, `$XDG_CACHE_HOME/fab-test/tools` or `~/.cache/fab-test/tools` elsewhere. `FAB_TEST_TOOL_CACHE` overrides the folder, for a CI cache step. `fab-test clean-tools` removes both caches.
 

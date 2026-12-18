@@ -10,9 +10,27 @@ import pytest
 
 from fab_test.scripts._analyzer_envelope import EnvelopeIdentity, build_envelope
 from fab_test.scripts._analyzer_report import AnalyzerReporter, _resolve_verbosity
+from fab_test.scripts._tool_cache import TOOL_CACHE_ENV
 
 # Under FAB_TEST_REQUIRE_TOOLS=1 (live CI) a skip fails unless the runner can't run the test.
 from tests._skip_policy import pytest_make_collect_report, pytest_runtest_makereport  # noqa: F401
+
+# Downloaded tools live in a per-user cache in a real run. The tests share the repository's own (gitignored)
+# `.fab-test-tools` instead, so a CLI test reuses what an earlier run downloaded and no test downloads from GitHub
+# as it runs; set FAB_TEST_TOOL_CACHE to choose another. Modules that install fake tools get a fresh cache per test
+# (`_isolated_tool_cache`), so a fake executable never lands where a real one is looked for.
+os.environ.setdefault(TOOL_CACHE_ENV, str(Path(__file__).resolve().parent.parent / ".fab-test-tools"))
+_FAKE_TOOL_MODULES = {
+    "test_bootstrap_notices", "test_doctor_severity", "test_fab_test_exit_codes", "test_fab_test_tool_bootstrap",
+    "test_pbir_a11y_tool_bootstrap", "test_promptfoo_tool_bootstrap", "test_readiness", "test_tool_runtime_fallback",
+}
+
+
+@pytest.fixture(autouse=True)
+def _isolated_tool_cache(request, tmp_path_factory, monkeypatch):
+    if request.module.__name__.rsplit(".", 1)[-1] in _FAKE_TOOL_MODULES:
+        monkeypatch.setenv(TOOL_CACHE_ENV, str(tmp_path_factory.mktemp("tool-cache") / "tools"))  # not made yet
+
 
 # pytest markers that belong to the analyzer contract tier.
 _ANALYZER_MARKERS = {"bpa", "pbir", "pql_test", "pql_lint", "rdl", "data_agent", "notebook", "fabric_app"}
