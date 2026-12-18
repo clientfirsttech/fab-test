@@ -834,7 +834,7 @@ def _add_local_subparser(subs: argparse._SubParsersAction) -> None:
 def _add_clean_tools_subparser(subs: argparse._SubParsersAction) -> None:
     clean_tools_p = subs.add_parser(
         "clean-tools",
-        help="Remove or inspect the .fab-test-tools downloaded-binary cache",
+        help="Remove or inspect the downloaded-tool caches (.fab-test-tools and the per-user cache)",
     )
     clean_tools_p.add_argument(
         "--dry-run",

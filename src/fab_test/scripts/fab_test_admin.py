@@ -130,8 +130,9 @@ def _cache_entry_labels(cache_dir: Path) -> list[str]:
     return sorted(labels)
 
 
-def _clean_tools(repo_root: Path, dry_run: bool) -> int:
-    """Remove (or preview removing) the .fab-test-tools cache directory.
+def _clean_tools(repo_root: Path, dry_run: bool, user_cache: Path | None = None) -> int:
+    """Remove (or preview removing) the .fab-test-tools cache directory and, when given, the per-user tool cache
+    (``_tool_cache.py``), where fabric-app keeps gitleaks and its Node helper.
 
     Always a full wipe -- clean-tools is the "start over" command, not a
     selective prune. A version bump in analyzers.json already makes an old
@@ -140,10 +141,28 @@ def _clean_tools(repo_root: Path, dry_run: bool) -> int:
     what was in it.
     """
     cache_dir = repo_root / ".fab-test-tools"
+    user = user_cache if user_cache is not None and user_cache.exists() else None
     if not cache_dir.exists():
-        print("  ✓ fab-test clean-tools: nothing to clean (.fab-test-tools does not exist)")
+        if user is None:
+            print("  ✓ fab-test clean-tools: nothing to clean (.fab-test-tools does not exist)")
+        else:
+            _clean_user_cache(user, dry_run)
         return 0
+    _clean_repo_cache(cache_dir, dry_run)
+    if user is not None:
+        _clean_user_cache(user, dry_run)
+    return 0
 
+
+def _clean_user_cache(cache: Path, dry_run: bool) -> None:
+    if dry_run:
+        print(f"fab-test clean-tools — dry run, would remove {cache}")
+        return
+    shutil.rmtree(cache)
+    print(f"  ✓ fab-test clean-tools: removed {cache}")
+
+
+def _clean_repo_cache(cache_dir: Path, dry_run: bool) -> None:
     entries = _cache_entry_labels(cache_dir)
 
     if dry_run:
@@ -154,13 +173,12 @@ def _clean_tools(repo_root: Path, dry_run: bool) -> int:
         else:
             for f in sorted(p for p in cache_dir.rglob("*") if p.is_file()):
                 print(f"  • {f.relative_to(cache_dir)}")
-        return 0
+        return
 
     shutil.rmtree(cache_dir)
     for label in entries:
         print(f"  ✓ fab-test clean-tools: removed {label}")
     print(f"  ✓ fab-test clean-tools: removed {cache_dir}")
-    return 0
 
 
 # (key, env_var, packaged_default, cast) for every setting resolve_setting

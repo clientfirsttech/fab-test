@@ -104,7 +104,7 @@ Discovery walks `--artifact-dir` recursively — see [Discovery](targeting-and-d
 
 | Flag | Env var | Default |
 |------|---------|---------|
-| `--tabular-editor-path PATH` | `TABULAR_EDITOR_PATH` | `TabularEditor/TabularEditor.exe` |
+| `--tabular-editor-path PATH` | `TABULAR_EDITOR_PATH` | the pinned download, cached in the per-user tool cache |
 | `--bpa-rules-path PATH` | — | resolved via the metadata layers (`.fab-test/metadata/rules/BPARules.json` > `.github/metadata/...` > packaged) |
 
 ```bash
@@ -118,7 +118,7 @@ fab-test bpa
 
 | Flag | Env var | Default |
 |------|---------|---------|
-| `--inspector-path PATH` | `PBIR_INSPECTOR_PATH` | `PBIR-Inspector/PBIRInspectorCLI` |
+| `--inspector-path PATH` | `PBIR_INSPECTOR_PATH` | the pinned download, cached in the per-user tool cache |
 | `--rules-path PATH` | — | resolved via the metadata layers (`.fab-test/metadata/rules/pbi-inspector-custom-rules.json` > `.github/metadata/...` > packaged) |
 | `--contract FILE` | — | none: each report pairs with the `*.odcs.yaml` under `--artifact-dir` whose `fabTestReport` is its `.platform` logicalId. A named file applies to every report in the run |
 | `--as-of YYYY-MM-DD` | — | today; the date calendar-driven slicer defaults resolve against |
@@ -136,7 +136,7 @@ Accessibility checks for `.Report` artifacts — contrast, alt text, tab order, 
 
 | Flag | Env var | Default |
 |------|---------|---------|
-| `--a11y-path PATH` | `PBIR_A11Y_PATH` | `pbir-a11y/dist/cli.js`, or the cached build under `.fab-test-tools/pbir_a11y/` once one exists |
+| `--a11y-path PATH` | `PBIR_A11Y_PATH` | the pinned build, cached in the per-user tool cache |
 | `--fail-on SEVERITY` | — | Forwarded to pbir-a11y's own `--fail-on` (`warn`\|`fail`; pbir-a11y's own default is `fail`, so a warning is reported but does not fail the run unless tightened) |
 
 ```bash
@@ -150,7 +150,7 @@ fab-test a11y --format json             # machine-readable
 
 ### Node toolchain and the pbir-a11y build cache
 
-Every other bootstrapped analyzer (`bpa`, `pbir`) downloads a pre-built binary and caches it. `a11y` is the one exception: pbir-a11y ships no pre-built release artifact, only source, so the first run clones its pinned tag, runs `npm install` and `npm run build` inside `.fab-test-tools/pbir_a11y/<platform>/<version>/`, and caches the resulting `dist/cli.js` — after that, resolution is instant and touches no network, exactly like the other two. A version bump in `analyzers.json` forces a fresh build the same way it forces a fresh download for `bpa`/`pbir`; nothing has to be cleared by hand (`fab-test clean-tools` still works if you want to).
+Every other bootstrapped analyzer (`bpa`, `pbir`) downloads a pre-built binary and caches it. `a11y` is the one exception: pbir-a11y ships no pre-built release artifact, only source, so the first run clones its pinned tag, runs `npm install` and `npm run build` inside the per-user tool cache (`pbir_a11y/<platform>/<version>/`, see operations.md), and caches the resulting `dist/cli.js` — after that, resolution is instant and touches no network, exactly like the other two. A version bump in `analyzers.json` forces a fresh build the same way it forces a fresh download for `bpa`/`pbir`; nothing has to be cleared by hand (`fab-test clean-tools` still works if you want to).
 
 If `npm` or `node` is missing before the first build, `doctor` says which one distinctly (Node absent vs. npm absent are different remediations) rather than a generic "tool not found." `doctor` also checks for Node.js >= 18 on every run, not only the first — a cache copied from elsewhere, or Node uninstalled after the fact, is reported as not-ready by `doctor` itself rather than only surfacing once `fab-test a11y` is actually run. If it somehow still runs without Node present, the wrapper reports a clear envelope error rather than a traceback, the same way a missing binary is handled for every other analyzer.
 

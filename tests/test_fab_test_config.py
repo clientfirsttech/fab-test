@@ -14,6 +14,7 @@ import sys
 
 import pytest
 
+from fab_test.scripts._tool_cache import TOOL_CACHE_ENV
 from fab_test.scripts.fab_test import (
     _apply_environment_default,
     _clean_tools,
@@ -289,6 +290,7 @@ def test_main_clean_tools_dispatches_correctly(tmp_path, monkeypatch, capsys):
     from fab_test.scripts import fab_test as fab_test_module
 
     monkeypatch.setattr(fab_test_module, "REPO_ROOT", tmp_path)
+    monkeypatch.setenv(TOOL_CACHE_ENV, str(tmp_path / "user-cache"))  # never the shared test cache
     monkeypatch.setattr(sys, "argv", ["fab-test", "clean-tools"])
 
     code = fab_test_module.main()
