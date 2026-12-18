@@ -48,7 +48,8 @@ RULE_SOURCES: dict[str, RuleSource] = {
     "rdl": RuleSource(CATALOG),
     "notebook": RuleSource(CATALOG),
     "a11y": RuleSource(TOOL, "pbir-a11y lists its checks with `explain`"),
-    "pql_lint": RuleSource(TOOL, "pqlint keeps its rules; listing them is not built yet"),
+    # pqlint keeps its rules and has no way to list them; NONE keeps it out of the list without a warning.
+    "pql_lint": RuleSource(NONE, "runs pqlint, which keeps its rules to itself"),
     "pql_test": RuleSource(NONE, "runs DAX tests the user writes"),
     "playwright": RuleSource(NONE, "renders the test cases the user writes"),
     "data_agent": RuleSource(NONE, "runs prompt tests the user writes"),

@@ -74,7 +74,7 @@ So listing a11y means running Node and parsing text: one call for the names, the
 
 ## a11y categories
 
-✅ Done 2026-12-17: `a11y_rules()` in `_a11y_rules.py`, 13 tests in `tests/test_a11y_rules.py` against output recorded from v0.6.0. The WCAG reference goes in Category, not Learn more: it's text (`WCAG 1.4.3, 1.4.11`), not a link. Each `explain` call loads pbir-a11y in a fresh Node, 1-1.7 s on Windows; the 11 run at once, about 4 s cold and 1 s warm. A guard (`RULE_SOURCES`) makes every analyzer command say where its rules come from; `pql_lint` is marked as a tool whose listing isn't built yet.
+✅ Done 2026-12-17: `a11y_rules()` in `_a11y_rules.py`, 13 tests in `tests/test_a11y_rules.py` against output recorded from v0.6.0. The WCAG reference goes in Category, not Learn more: it's text (`WCAG 1.4.3, 1.4.11`), not a link. Each `explain` call loads pbir-a11y in a fresh Node, 1-1.7 s on Windows; the 11 run at once, about 4 s cold and 1 s warm. A guard (`RULE_SOURCES`) makes every analyzer command say where its rules come from; `pql_lint` is marked as having nothing to list (pqlint keeps its rules), at the user's request 2026-12-17: no warning line.
 
 Read pbir-a11y's categories at run time (decision 2).
 

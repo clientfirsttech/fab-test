@@ -64,11 +64,7 @@ def gather_rules(
     rules = effective_catalog(rules_config, catalogs) if catalogs else []
     problems = []
     for name in (n for n in wanted if RULE_SOURCES[n].kind not in (CATALOG, NONE)):
-        reader = readers.get(name)
-        if reader is None:
-            problems.append(f"{_display(name)}: {RULE_SOURCES[name].note}.")
-            continue
-        listed = reader()
+        listed = readers[name]()  # every TOOL source has a reader (tests/test_rules_command.py)
         rules.extend(listed.rules)
         if listed.problem:
             problems.append(listed.problem)

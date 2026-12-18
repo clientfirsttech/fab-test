@@ -116,7 +116,15 @@ def test_given_no_analyzer_should_add_tool_rules_and_their_problems():
     catalog, problems = gather_rules(None, {}, readers={"a11y": lambda: a11y})
 
     assert "contrast" in {rule.id for rule in catalog if rule.analyzer == "a11y"}
-    assert any(problem.startswith("pql-lint:") for problem in problems)
+    assert problems == []
+
+
+def test_given_every_tool_that_keeps_its_own_rules_should_have_a_reader():
+    """A TOOL source with no reader would fail every `fab-test rules`; classify it NONE until one is written."""
+    from fab_test.scripts._rules_catalog import RULE_SOURCES, TOOL
+    from fab_test.scripts._rules_command import TOOL_READERS
+
+    assert {name for name, source in RULE_SOURCES.items() if source.kind == TOOL} == set(TOOL_READERS)
 
 
 def test_given_a_tool_that_cannot_list_should_pass_on_its_problem():
@@ -166,8 +174,11 @@ def test_given_an_analyzer_with_no_rules_to_list_should_exit_2_saying_why():
     assert result.returncode == 2 and "test cases the user writes" in result.stderr
 
 
-def test_given_an_alias_should_accept_it_like_every_other_command():
-    assert _cli("rules", "pql_lint", "-q").returncode == _cli("rules", "pql-lint", "-q").returncode == 0
+def test_given_pql_lint_in_either_spelling_should_exit_2_saying_pqlint_keeps_its_rules():
+    hyphen, underscore = _cli("rules", "pql-lint"), _cli("rules", "pql_lint")
+
+    assert (hyphen.returncode, underscore.returncode) == (2, 2) and hyphen.stderr == underscore.stderr
+    assert "pql-lint has no rules to list: it runs pqlint, which keeps its rules to itself" in hyphen.stderr
 
 
 def test_given_a_config_that_disables_a_rule_should_show_it_off_with_all(tmp_path):
