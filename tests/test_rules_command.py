@@ -99,6 +99,38 @@ def test_given_the_table_should_have_the_console_columns_in_order():
     assert [cell.strip() for cell in header.strip("│").split("│")] == ["Analyzer", "ID", "Name", "Severity", "State"]
 
 
+def _column(table, index):
+    """The cell text of one column, a list per table line below the header rule (borders dropped)."""
+    body = [line for line in table.splitlines()[3:] if line.startswith("│")]
+    return [line.strip("│").split("│")[index].strip() for line in body]
+
+
+_LONG_ID = "AVOID_BI-DIRECTIONAL_RELATIONSHIPS_AGAINST_HIGH-CARDINALITY_COLUMNS"
+
+
+def test_given_a_long_rule_id_should_break_it_only_after_an_underscore_or_hyphen():
+    table = rules_table([_rule(_LONG_ID, analyzer="bpa")], width=120)
+
+    pieces = [piece for piece in _column(table, 1) if piece]
+    assert "".join(pieces) == _LONG_ID
+    assert len(pieces) > 1 and all(piece[-1] in "_-" for piece in pieces[:-1])
+
+
+def test_given_an_80_column_terminal_should_fit_the_table_within_it():
+    rules = [_rule(_LONG_ID, analyzer="bpa", name="[Performance] Avoid bi-directional relationships"),
+             _rule("ACC-01", analyzer="fabric_app")]
+
+    table = rules_table(rules, width=80)
+
+    assert max(len(line) for line in table.splitlines()) <= 80
+
+
+def test_given_rules_of_one_analyzer_should_name_it_on_the_first_row_of_its_group_only():
+    rules = [_rule("A1", analyzer="bpa"), _rule("A2", analyzer="bpa"), _rule("R1"), _rule("R2")]
+
+    assert _column(rules_table(rules, width=120), 0) == ["bpa", "", "rdl", ""]
+
+
 # -- gathering ---------------------------------------------------------------
 
 

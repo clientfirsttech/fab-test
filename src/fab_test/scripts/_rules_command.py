@@ -41,6 +41,8 @@ _HEADERS = ("Analyzer", "ID", "Name", "Severity", "State")
 # tabulate pads every header by two, so a column is never narrower than that.
 _CAPS = {"Analyzer": 10, "ID": 28, "Severity": 22, "State": 16}
 _MIN_NAME = 20
+# The page gives its ID column the same floor.
+_MIN_ID = 16
 
 
 def _display(analyzer: str) -> str:
@@ -105,17 +107,24 @@ def _severity_text(rule: CatalogRule) -> str:
 
 
 def rules_table(rules: list[CatalogRule], width: int) -> str:
-    """The console table: Name takes the width the other columns leave, and wraps rather than being cut."""
+    """The console table: Name takes the width the other columns leave, and wraps rather than being cut.
+
+    The analyzer is named once, on the first row of its group. A long ID breaks only after ``_`` or ``-``,
+    as on the page, and gives up width (down to ``_MIN_ID``) before Name drops below ``_MIN_NAME``.
+    """
     rows = [(_display(rule.analyzer), rule.id, rule.name, _severity_text(rule), rule.state) for rule in rules]
     widths = {
         header: min(_CAPS[header], max(len(header) + 2, *(len(row[index]) for row in rows)))
         for index, header in enumerate(_HEADERS)
         if header != "Name"
     }
-    widths["Name"] = max(_MIN_NAME, width - sum(widths.values()) - table_padding(len(_HEADERS)))
+    left = width - table_padding(len(_HEADERS)) - sum(size for header, size in widths.items() if header != "ID")
+    widths["ID"] = min(widths["ID"], max(_MIN_ID, left - _MIN_NAME))
+    widths["Name"] = max(_MIN_NAME, left - widths["ID"])
     ordered = [widths[header] for header in _HEADERS]
+    shown = [("" if index and row[0] == rows[index - 1][0] else row[0], *row[1:]) for index, row in enumerate(rows)]
     return tabulate(
-        [tuple(wrap(cell, column) for cell, column in zip(row, ordered)) for row in rows],
+        [tuple(wrap(cell, column, breaks="_-") for cell, column in zip(row, ordered)) for row in shown],
         headers=_HEADERS,
         tablefmt=TABLE_FORMAT,
         stralign="left",

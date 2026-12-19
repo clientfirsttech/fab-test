@@ -56,22 +56,30 @@ def _width(text: str) -> int:
     )
 
 
-def _take(text: str, width: int) -> str:
-    """The longest prefix of ``text`` that fits ``width`` columns (at least one character)."""
+def _take(text: str, width: int, breaks: str = "") -> str:
+    """The longest prefix of ``text`` that fits ``width`` columns (at least one character).
+
+    With ``breaks``, the prefix ends just after the last of those characters
+    that fits, so an identifier splits between its parts; with none that
+    fits, it falls back to the longest prefix.
+    """
     used = 0
     for index, char in enumerate(text):
         used += _width(char)
         if used > width and index:
-            return text[:index]
+            head = text[:index]
+            cut = max(head.rfind(mark) for mark in breaks) + 1 if breaks else 0
+            return head[:cut] if cut else head
     return text
 
 
-def wrap(text: Any, width: int) -> str:
+def wrap(text: Any, width: int, breaks: str = "") -> str:
     """Fold ``text`` onto lines of at most ``width`` display columns, losing nothing.
 
     A findings message quotes the offending query or expression; cutting it
     to fit would throw away the very thing it was written to show. Words are
-    kept whole where they fit and split only when one is wider than the line.
+    kept whole where they fit and split only when one is wider than the line:
+    after one of ``breaks`` where it can (``_-`` keeps a rule ID's parts whole).
     """
     lines: list[str] = []
     current = ""
@@ -84,7 +92,7 @@ def wrap(text: Any, width: int) -> str:
             current = ""
         rest = word
         while _width(rest) > width:
-            chunk = _take(rest, width)
+            chunk = _take(rest, width, breaks)
             lines.append(chunk)
             rest = rest[len(chunk):]
         current = rest
