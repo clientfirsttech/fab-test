@@ -115,6 +115,9 @@ A pure function returns every rule from the four catalogs with the config overla
 - Given `-q`, should print only the count line, as other commands do under `-q`
 - Given an overlay error, should exit 2 with the run's message
 - Given `fab-test help`, should list `rules` (the README list moved to the Documentation task, 2026-12-17 review)
+- Given a rule ID wider than its column, should break it only after `_` or `-`, as the page does, never mid-word (fix 2026-12-18)
+- Given an 80-column terminal and rules with plain severities, should fit the table within the terminal (fix 2026-12-18)
+- Given consecutive rules of one analyzer, should name the analyzer on the first row of its group only (fix 2026-12-18)
 
 ---
 
