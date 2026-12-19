@@ -112,8 +112,19 @@ def test_every_active_rule_is_in_the_table_with_its_fix_and_a_source(rule):
     assert "](http" in row
 
 
+def test_the_reference_never_mentions_aidd():
+    """AIDD is how fab-test is built, not something a Fabric App developer needs to know (user, 2026-12-18)."""
+    assert "aidd" not in _read(_DOC).lower()
+
+
+def test_the_reference_says_how_its_rules_are_written():
+    written = _section("## How the rules are written")
+    for word in ("Disallow", "Require", "Enforce", "why"):
+        assert word in written, word
+
+
 def test_every_catalog_rule_cites_a_source():
-    """The epic: every rule has its Rayfin or AIDD source link, so a finding can say where its rule comes from."""
+    """The epic: every rule has a source link, so a finding can say where its rule comes from."""
     assert [r["id"] for r in _rules() if not r.get("source_urls")] == []
 
 

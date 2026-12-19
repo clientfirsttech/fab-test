@@ -21,7 +21,8 @@ _LEARN = "https://learn.microsoft.com/fabric/apps/"
 _LIFECYCLE = _LEARN + "fabric-apps-lifecycle-management"
 _MIGRATE = _LEARN + "migrate-sdk-2"
 _NPM = "https://docs.npmjs.com/cli/v11/"
-_CHURN = "https://github.com/paralleldrive/aidd/blob/v3.1.0/ai/skills/aidd-churn/"
+_COMPLEXITY = "https://learn.microsoft.com/visualstudio/code-quality/code-metrics-cyclomatic-complexity"
+_ESLINT = "https://eslint.org/docs/latest/rules/"
 
 # The table shows a link's title, not its URL. A new source_url needs a title here; a test says which.
 TITLES = {
@@ -63,8 +64,10 @@ TITLES = {
     "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-0.html#decorators":
         "TypeScript 5.0 decorators",
     "https://www.typescriptlang.org/tsconfig/experimentalDecorators.html": "experimentalDecorators",
-    _CHURN + "SKILL.md": "aidd-churn",
-    _CHURN + "README.md": "aidd-churn metrics",
+    _COMPLEXITY + "#cyclomatic-complexity-and-line-numbers": "Cyclomatic complexity and line numbers",
+    _COMPLEXITY + "#the-magic-number": "Cyclomatic complexity, the magic number",
+    _ESLINT + "max-lines": "max-lines",
+    _ESLINT + "complexity": "complexity",
 }
 
 _SITES = {
@@ -73,13 +76,14 @@ _SITES = {
     "docs.npmjs.com": "npm",
     "semver.org": "semver",
     "www.typescriptlang.org": "TypeScript",
+    "eslint.org": "ESLint",
 }
 
 
 def _site(url: str) -> str:
     host = urlparse(url).netloc
     if host == "github.com":
-        return {"paralleldrive": "AIDD", "gitleaks": "gitleaks"}[urlparse(url).path.split("/")[1]]
+        return {"gitleaks": "gitleaks"}[urlparse(url).path.split("/")[1]]
     return _SITES[host]
 
 

@@ -94,8 +94,8 @@ sufficient.
 
 ## Practices still required
 
-The gate catches what a machine can see. These [AIDD](https://github.com/paralleldrive/aidd)
-practices catch the rest, and the gate replaces none of them:
+The gate catches what a machine can see. These practices
+catch the rest, and the gate replaces none of them:
 
 - **Write tests first.** A test that states what the code should do is the only
   check of business logic.
@@ -114,9 +114,8 @@ practices catch the rest, and the gate replaces none of them:
 ## Why there is no allowlist
 
 No rule takes a list of files, folders or patterns to skip. A file that breaks a
-rule or a budget is fixed, not excused: AIDD's
-[churn guidance](https://github.com/paralleldrive/aidd/blob/v3.1.0/ai/skills/aidd-churn/SKILL.md)
-is to refactor a file a change pushed over a threshold before merging. An
+rule or a budget is fixed, not excused: a file that a change pushed over a
+budget is refactored before the change merges. An
 allowlist grows quietly, and the file it excuses is usually the one that most
 needed the check.
 
@@ -201,13 +200,27 @@ All four run by default. `--check rules,secrets` runs fewer, as do
 only with `--base-ref`, such as `--base-ref origin/main`; without it, it is
 skipped.
 
+## How the rules are written
+
+Every rule reads the same way, so a row in a report reads the same whether it
+passed or failed:
+
+- **The name is an instruction** that starts with *Disallow*, *Require* or
+  *Enforce*, as ESLint's rules do: "Require a lockfile", not "A lockfile
+  exists", which would read as a pass on a failing row.
+- **The description says why first**, what goes wrong without the practice,
+  then the fix: "Without a committed lockfile, two installs of the same commit
+  can resolve different packages. Commit the lockfile."
+- **The sources** are where the why comes from, so you can read more before
+  you change anything.
+
 ## Rules
 
 Severity `error` fails the run (exit 1); `warning` doesn't. Each rule's links
 ship in the JSON envelope as `source_urls`, on every finding and `test_results`
 row. Microsoft Learn's Fabric Apps documentation comes first. Where Learn doesn't
 cover a rule, the link is the tool's own documentation (npm, Vite, TypeScript,
-semver) or AIDD, which the budgets come from.
+semver), and ESLint for the budgets.
 
 | Rule | Name | Severity | What it checks and the fix | Values | Sources |
 |------|------|----------|----------------------------|--------|---------|
@@ -249,12 +262,13 @@ semver) or AIDD, which the budgets come from.
 | VER-05 | Require engines.node to fit the Rayfin CLI | warning | A Node version the app allows but the locked @microsoft/rayfin-cli doesn't support may install and then fail. Narrow engines.node to versions the CLI supports. |  | MS Learn: [Lifecycle management, versions and dependencies](https://learn.microsoft.com/fabric/apps/fabric-apps-lifecycle-management#versions-and-dependencies)<br>npm: [package.json engines](https://docs.npmjs.com/cli/v11/configuring-npm/package-json#engines) |
 | TS-01 | Require TypeScript strict mode | warning | Without strict, TypeScript accepts the null that becomes a blank page. Set strict to true in every tsconfig the build compiles, directly or through extends. |  | TypeScript: [strict](https://www.typescriptlang.org/tsconfig/strict.html) |
 | TS-02 | Require standard decorator settings | error | Rayfin uses standard decorators, and the legacy experimentalDecorators compile to different code. Remove experimentalDecorators and emitDecoratorMetadata; with @microsoft/rayfin-core, include ESNext.Decorators in lib. |  | TypeScript: [TypeScript 5.0 decorators](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-0.html#decorators) · [experimentalDecorators](https://www.typescriptlang.org/tsconfig/experimentalDecorators.html) |
-| BUD-01 | Enforce the soft file size budget | warning | A long file is harder to review, and code that isn't reviewed closely is where defects hide. Keep a source file to at most 400 lines, counting every line; tests, .d.ts and generated files are not counted. | `max_lines`: 400 | AIDD: [aidd-churn](https://github.com/paralleldrive/aidd/blob/v3.1.0/ai/skills/aidd-churn/SKILL.md) |
-| BUD-02 | Enforce the hard file size budget | warning | A very long file is hard to review in one sitting. Keep a source file to at most 800 lines, counting every line; tests, .d.ts and generated files are not counted. A warning, since Rayfin's universal-app template ships a 1,378-line scripts/scaffold.mjs. | `max_lines`: 800 | AIDD: [aidd-churn](https://github.com/paralleldrive/aidd/blob/v3.1.0/ai/skills/aidd-churn/SKILL.md) |
-| BUD-03 | Enforce the function complexity budget | warning | A function with many branches is hard to review and to test fully. Keep each function's cyclomatic complexity to at most 9; needs Node.js for fab-test's helper. | `max_complexity`: 9 | AIDD: [aidd-churn](https://github.com/paralleldrive/aidd/blob/v3.1.0/ai/skills/aidd-churn/SKILL.md) · [aidd-churn metrics](https://github.com/paralleldrive/aidd/blob/v3.1.0/ai/skills/aidd-churn/README.md) |
+| BUD-01 | Enforce the soft file size budget | warning | A long file is harder to review, and size combined with complexity is one of the best predictors of errors. Keep a source file to at most 400 lines, counting every line; tests, .d.ts and generated files are not counted. | `max_lines`: 400 | MS Learn: [Cyclomatic complexity and line numbers](https://learn.microsoft.com/visualstudio/code-quality/code-metrics-cyclomatic-complexity#cyclomatic-complexity-and-line-numbers)<br>ESLint: [max-lines](https://eslint.org/docs/latest/rules/max-lines) |
+| BUD-02 | Enforce the hard file size budget | warning | A very long file is hard to review in one sitting. Keep a source file to at most 800 lines, counting every line; tests, .d.ts and generated files are not counted. A warning, since Rayfin's universal-app template ships a 1,378-line scripts/scaffold.mjs. | `max_lines`: 800 | MS Learn: [Cyclomatic complexity and line numbers](https://learn.microsoft.com/visualstudio/code-quality/code-metrics-cyclomatic-complexity#cyclomatic-complexity-and-line-numbers)<br>ESLint: [max-lines](https://eslint.org/docs/latest/rules/max-lines) |
+| BUD-03 | Enforce the function complexity budget | warning | A function that makes many decisions is more likely to have errors, and takes longer to test, maintain and troubleshoot. Keep each function's cyclomatic complexity to at most 9, under McCabe's limit of 10; needs Node.js for fab-test's helper. | `max_complexity`: 9 | MS Learn: [Cyclomatic complexity, the magic number](https://learn.microsoft.com/visualstudio/code-quality/code-metrics-cyclomatic-complexity#the-magic-number)<br>ESLint: [complexity](https://eslint.org/docs/latest/rules/complexity) |
 
-BUD-02's 800-line budget is fab-test's own hard budget; AIDD names only the
-400-line one. BUD-02 is a warning, not an error, because Rayfin's universal-app
+The budgets are fab-test's own. Microsoft Learn's code metrics guidance explains
+why size and complexity together predict errors, and gives McCabe's complexity
+limit of 10; ESLint's `max-lines` and `complexity` rules measure the same things. BUD-02 is a warning, not an error, because Rayfin's universal-app
 template ships a 1,378-line `scripts/scaffold.mjs`.
 
 ## Planned rules
@@ -268,7 +282,7 @@ These don't run and show no row yet.
 
 ## React components and BUD-03
 
-The complexity counter (`tsmetrics-core`, as `aidd churn` uses it) sees a React
+The complexity counter (`tsmetrics-core`) sees a React
 component as one function, so every `&&`, ternary and `.map` in its JSX adds to
 that one function's complexity. A component that renders several states can
 pass 9 without any single piece being complex. Move each state into its own

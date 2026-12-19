@@ -94,8 +94,8 @@ sufficient.
 
 ## Practices still required
 
-The gate catches what a machine can see. These [AIDD](https://github.com/paralleldrive/aidd)
-practices catch the rest, and the gate replaces none of them:
+The gate catches what a machine can see. These practices
+catch the rest, and the gate replaces none of them:
 
 - **Write tests first.** A test that states what the code should do is the only
   check of business logic.
@@ -114,9 +114,8 @@ practices catch the rest, and the gate replaces none of them:
 ## Why there is no allowlist
 
 No rule takes a list of files, folders or patterns to skip. A file that breaks a
-rule or a budget is fixed, not excused: AIDD's
-[churn guidance](https://github.com/paralleldrive/aidd/blob/v3.1.0/ai/skills/aidd-churn/SKILL.md)
-is to refactor a file a change pushed over a threshold before merging. An
+rule or a budget is fixed, not excused: a file that a change pushed over a
+budget is refactored before the change merges. An
 allowlist grows quietly, and the file it excuses is usually the one that most
 needed the check.
 
@@ -201,18 +200,33 @@ All four run by default. `--check rules,secrets` runs fewer, as do
 only with `--base-ref`, such as `--base-ref origin/main`; without it, it is
 skipped.
 
+## How the rules are written
+
+Every rule reads the same way, so a row in a report reads the same whether it
+passed or failed:
+
+- **The name is an instruction** that starts with *Disallow*, *Require* or
+  *Enforce*, as ESLint's rules do: "Require a lockfile", not "A lockfile
+  exists", which would read as a pass on a failing row.
+- **The description says why first**, what goes wrong without the practice,
+  then the fix: "Without a committed lockfile, two installs of the same commit
+  can resolve different packages. Commit the lockfile."
+- **The sources** are where the why comes from, so you can read more before
+  you change anything.
+
 ## Rules
 
 Severity `error` fails the run (exit 1); `warning` doesn't. Each rule's links
 ship in the JSON envelope as `source_urls`, on every finding and `test_results`
 row. Microsoft Learn's Fabric Apps documentation comes first. Where Learn doesn't
 cover a rule, the link is the tool's own documentation (npm, Vite, TypeScript,
-semver) or AIDD, which the budgets come from.
+semver), and ESLint for the budgets.
 
 {{RULES}}
 
-BUD-02's 800-line budget is fab-test's own hard budget; AIDD names only the
-400-line one. BUD-02 is a warning, not an error, because Rayfin's universal-app
+The budgets are fab-test's own. Microsoft Learn's code metrics guidance explains
+why size and complexity together predict errors, and gives McCabe's complexity
+limit of 10; ESLint's `max-lines` and `complexity` rules measure the same things. BUD-02 is a warning, not an error, because Rayfin's universal-app
 template ships a 1,378-line `scripts/scaffold.mjs`.
 
 ## Planned rules
@@ -223,7 +237,7 @@ These don't run and show no row yet.
 
 ## React components and BUD-03
 
-The complexity counter (`tsmetrics-core`, as `aidd churn` uses it) sees a React
+The complexity counter (`tsmetrics-core`) sees a React
 component as one function, so every `&&`, ternary and `.map` in its JSX adds to
 that one function's complexity. A component that renders several states can
 pass 9 without any single piece being complex. Move each state into its own

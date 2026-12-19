@@ -74,6 +74,27 @@ def test_router_lists_polite_http_and_loads_it_for_http_work():
 
 
 @pytest.mark.fab_test
+def test_router_loads_the_analyzer_contract_for_rule_work():
+    """Rule wording lives in the analyzer contract, so adding or rewording a rule has to load it."""
+    preflight = _section(_ROUTER.read_text(encoding="utf-8"), "## Pre-Flight")
+    line = next(line for line in preflight.splitlines() if "load aidd-analyzer-contract" in line)
+
+    assert "or a rule in a catalog (metadata/rules/*.json))" in line.split("=>")[0]
+
+
+@pytest.mark.fab_test
+def test_the_analyzer_contract_codifies_how_a_rule_is_written():
+    """Planning, adding, changing and reviewing a rule all read the same convention (2026-12-18)."""
+    contract = (_ROOT / ".github" / "skills" / "aidd-analyzer-contract" / "SKILL.md").read_text(encoding="utf-8")
+    rules = contract.split("// Rules", 1)[1].split("\n\n", 1)[0]
+
+    for word in ("Disallow", "Require", "Enforce", "why", "AIDD"):
+        assert word in rules, word
+    assert "rule" in contract.split("description:", 1)[1].split("\n", 1)[0]
+    assert "addRule" in _section(contract, "## Process")
+
+
+@pytest.mark.fab_test
 def test_every_project_skill_exists_and_the_agent_lists_it():
     agent_skills = set(_SKILL_NAME.findall(_section(_AGENT.read_text(encoding="utf-8"), "## Skill Locations")))
     project = _project_skills()
