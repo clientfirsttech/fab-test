@@ -185,7 +185,7 @@ All skills are in `.github/skills/<name>/SKILL.md`:
 - `aidd-workflow` - Project command resolver (load first)
 - `aidd-python` - Python practices, simplicity budgets, over-engineering review lens
 - `aidd-module-budgets` - File-level size budgets and where to split a module
-- `aidd-analyzer-contract` - Minimum requirements every analyzer subcommand/wrapper meets (loaded by the workflow skill for any analyzer work)
+- `aidd-analyzer-contract` - Minimum requirements every analyzer subcommand/wrapper meets, and how a catalog rule is named and described (loaded by the workflow skill for any analyzer or rule work)
 - `aidd-command-grammar` - One shape for commands that author test files (`<analyzer> <noun> init|lint`); loaded by the workflow skill whenever a command, verb, noun or flag is planned or reviewed
 - `aidd-polite-review` - How considerately a surface treats its three callers (human, pipeline, agent); loaded for discovery, and for review when a diff changes what a caller reads or answers
 - `fab-test-pytest` - Writing and reviewing pytest tests that would fail on a wrong answer (near-misses, boundaries, reasons, mocks, skips); loaded by the workflow skill whenever a Python test is written, changed or reviewed

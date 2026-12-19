@@ -11,7 +11,7 @@ Source: rule set by John K, 2026-09-24. 44 rules checkable against a `.rdl` file
 | ID | Rule | Check in the XML | Sev | Tier | Source |
 |---|---|---|---|---|---|
 | STR-01 | Report uses a current RDL schema | Default xmlns on `<Report>` older than `.../reporting/2016/01/reportdefinition`. Power BI accepts SSRS 2016+. Fix: open and save in Report Builder. | Medium | A | MS Learn: Find schema version; What are paginated reports |
-| STR-02 | Built from a common template | PageHeader has logo, `Globals!ExecutionTime`, page number; PageFooter has standard notice. Compare against template. | Low | C | MSSQLTips #3659 r1 |
+| STR-02 | Require a common report template | PageHeader has logo, `Globals!ExecutionTime`, page number; PageFooter has standard notice. Compare against template. | Low | C | MSSQLTips #3659 r1 |
 | STR-03 | Field names are friendly | `Fields/Field/@Name` has no auto-generated underscores or cryptic names. | Low | B | MS Learn: Data retrieval guidance |
 
 ## Data sources and datasets
@@ -47,7 +47,7 @@ Source: rule set by John K, 2026-09-24. 44 rules checkable against a `.rdl` file
 | PRM-03 | Keep the parameter count low | Count `ReportParameter`; flag separate Year/Month/Day parameters. | Low | A | MSSQLTips #3659 r12 |
 | PRM-04 | No MultiValue + Nullable | `MultiValue = true` with `Nullable = true` isn't supported. | High | A | MS Learn: Power BI Report Builder |
 | PRM-05 | Show selected parameter values on the report | Each parameter appears as `Parameters!Name.Value`/`.Label` in a `Textbox`. | Low | A | MSSQLTips #4006 |
-| PRM-06 | Choose filter vs query parameter deliberately | Parameter in `DataSet/Filters` vs `Query/QueryParameters`. | Medium | B | MS Learn: Data retrieval |
+| PRM-06 | Require a deliberate choice of filter or query parameter | Parameter in `DataSet/Filters` vs `Query/QueryParameters`. | Medium | B | MS Learn: Data retrieval |
 | PRM-07 | Multi-value parameters reach DAX through RSCustomDaxFilter | A `PBIDATASET` dataset's `QueryParameter` is `=Parameters!X.Value` for a `MultiValue` X, and its `CommandText` has no `RSCustomDaxFilter(@Name,Condition,[Table].[Column]` written without spaces (spaces there fail to render). | High | A | Chris Webb, [Power BI Report Builder And RSCustomDaxFilter](https://blog.crossjoin.co.uk/2019/11/03/power-bi-report-builder-and-rscustomdaxfilter/) |
 
 ## Layout and rendering
@@ -60,7 +60,7 @@ Source: rule set by John K, 2026-09-24. 44 rules checkable against a `.rdl` file
 | LAY-04 | Use interactive sort only when needed | `UserSort` elements on textboxes. | Low | A | MSSQLTips #3659 r17 |
 | LAY-05 | Large reports have page breaks | Tablixes have a `Group/PageBreak/BreakLocation`. | Medium | A | MSSQLTips #3659 r16, r20 |
 | LAY-06 | Avoid embedded images | `EmbeddedImages/EmbeddedImage`, or `Image/Source = Embedded`. | Medium | A | MS Learn: Image guidance |
-| LAY-07 | External images are reachable and small | `Image/Source = External`: no sign-in, under 4 MB. | Medium | C | MS Learn: Image guidance |
+| LAY-07 | Require reachable, small external images | `Image/Source = External`: no sign-in, under 4 MB. | Medium | C | MS Learn: Image guidance |
 
 ## Subreports
 
@@ -68,10 +68,10 @@ Source: rule set by John K, 2026-09-24. 44 rules checkable against a `.rdl` file
 |---|---|---|---|---|---|
 | SUB-01 | Prefer nested regions or drillthrough over a subreport in a tablix | `Subreport` inside a `Tablix` runs once per row. | High | A | MS Learn: Add a subreport; Subreports (SSRS) |
 | SUB-02 | Stay under 50 subreports per main report | Count `Subreport` elements. | High | A | MS Learn: Troubleshoot subreports |
-| SUB-03 | Passed parameters match the child's | Each `Subreport/Parameters/Parameter/@Name` exists in the child RDL; required child params are passed. | High | C | MS Learn: Troubleshoot; Subreports in Power BI |
-| SUB-04 | ReportName resolves to one uniquely named report | `Subreport/ReportName` matches exactly one published report in the workspace. | High | C | MS Learn: Subreports in Power BI; Troubleshoot |
-| SUB-05 | Share subreports with the same audience | Deployment check, not XML. | Medium | C | MS Learn: Subreports in Power BI |
-| SUB-06 | Migrate subreports first | SSRS migration ordering. | Low | C | MS Learn: Subreports in Power BI |
+| SUB-03 | Require passed parameters to match the child's | Each `Subreport/Parameters/Parameter/@Name` exists in the child RDL; required child params are passed. | High | C | MS Learn: Troubleshoot; Subreports in Power BI |
+| SUB-04 | Require ReportName to resolve to one report | `Subreport/ReportName` matches exactly one published report in the workspace. | High | C | MS Learn: Subreports in Power BI; Troubleshoot |
+| SUB-05 | Require subreports shared with the same audience | Deployment check, not XML. | Medium | C | MS Learn: Subreports in Power BI |
+| SUB-06 | Require subreports to be migrated first | SSRS migration ordering. | Low | C | MS Learn: Subreports in Power BI |
 
 ## Accessibility
 
@@ -80,10 +80,10 @@ Source: rule set by John K, 2026-09-24. 44 rules checkable against a `.rdl` file
 | ACC-01 | Every object has alt text | Each `Image`, `Chart`, `Tablix`, `GaugePanel`, `Map` has a non-empty `ToolTip`. | High | A | MS Learn: Accessibility features |
 | ACC-02 | Chart alt text describes the insight | `Chart/ToolTip` isn't a default name like "Chart1". | High | A | MS Learn: Accessibility features |
 | ACC-03 | Tables have a caption or summary | `Tablix/ToolTip` present. | Medium | A | MS Learn: Accessibility features |
-| ACC-04 | Titles are tagged as headings | Heading H1–H6 structure type on title textboxes; saved element name unconfirmed. | Medium | B | MS Learn: Accessibility features |
-| ACC-05 | Header rows are tagged as column headers | Column-header structure type on tablix header rows. | Medium | B | MS Learn: Accessibility features |
+| ACC-04 | Require titles tagged as headings | Heading H1–H6 structure type on title textboxes; saved element name unconfirmed. | Medium | B | MS Learn: Accessibility features |
+| ACC-05 | Require header rows tagged as column headers | Column-header structure type on tablix header rows. | Medium | B | MS Learn: Accessibility features |
 | ACC-06 | Text contrast is at least 4.5:1 | `Style/Color` vs effective `BackgroundColor` (item → container → body). | High | B | MS Learn: Accessibility features; overview |
-| ACC-07 | Alt text and headers are clear | Manual review for abbreviations/codes. | Low | C | MS Learn: Accessibility features |
+| ACC-07 | Require clear alt text and headers | Manual review for abbreviations/codes. | Low | C | MS Learn: Accessibility features |
 | ACC-08 | HTML links carry alt text | `TextRun` with `MarkupType = HTML` rendering a link has a `ToolTip`. | Low | A | MS Learn: Accessibility features |
 
 ## Notes outside the XML

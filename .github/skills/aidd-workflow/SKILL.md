@@ -15,7 +15,7 @@ Constraints {
   (project language is Python) => skip JS/TS skills: aidd-javascript, aidd-lit, aidd-react, aidd-autodux, aidd-ecs
   (task writes or reviews Python) => load aidd-python — it is the language skill the JS/TS skills would otherwise have supplied
   (task adds to, or reviews a diff touching, a file over 400 lines) => load aidd-module-budgets
-  (task plans, adds, reviews, or changes an analyzer subcommand, invoke_*.py wrapper, or its registration) => load aidd-analyzer-contract; its Constraints are the minimum bar for parity with the other analyzers
+  (task plans, adds, reviews, or changes an analyzer subcommand, invoke_*.py wrapper, its registration, or a rule in a catalog (metadata/rules/*.json)) => load aidd-analyzer-contract; its Constraints are the minimum bar for parity with the other analyzers, and its Rules constraints say how a rule is named and described
   (task plans, adds, reviews, or changes a subcommand, verb, noun, or flag a person types) => load aidd-command-grammar; plan with /command-grammar plan, review with /command-grammar review. Authoring verbs (`<analyzer> <noun> init|lint`) are its scope; the run is aidd-analyzer-contract's
   (discovery for a new analyzer or a new file a person authors) => ask, as a discovery question, which file the person authors, its noun, and where it lives (aidd-command-grammar's Grammar and Files)
   (task reviews a diff that changes what a caller reads or answers: messages, errors, --help, prompts, init questions, explain or doctor output, the HTML report, or a skill an agent reads) => load aidd-polite-review; its findings join the review at aidd-review's levels (blocking, should-fix, nit)
@@ -59,7 +59,7 @@ Constraints {
 | `aidd-workflow` | This file — project command resolver |
 | `aidd-python` | Python best practices, simplicity budgets, over-engineering review lens |
 | `aidd-module-budgets` | File-level size budgets, split seams for oversized modules |
-| `aidd-analyzer-contract` | Minimum requirements for a new or changed analyzer: envelope, exit codes, report, telemetry, registration touch points |
+| `aidd-analyzer-contract` | Minimum requirements for a new or changed analyzer: envelope, exit codes, report, telemetry, registration touch points, and how a catalog rule is named and described |
 | `aidd-command-grammar` | One shape for commands that author test files: `<analyzer> <noun> <verb>`, shared flags, file placement, exit codes, output modes |
 | `aidd-polite-review` | How considerately a surface treats its three callers: Cooper's polite-software traits, excise, pain points for discovery |
 | `fab-test-pytest` | Writing and reviewing pytest tests that would fail on a wrong answer: near-misses, boundaries, reasons, mocks, skips |

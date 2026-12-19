@@ -20,6 +20,10 @@ and drafts the epic requirements for them.
 `/analyzer-contract review a11y` checks an existing analyzer against the
 contract and reports each gap.
 
+`/analyzer-contract rule rdl DS-05` plans a new rule, or rewords an existing one:
+its name starts with Disallow, Require or Enforce, and its description says why
+the practice helps before the fix.
+
 ## Files
 
 `SKILL.md` holds the contract and process. `references/checklist.md` lists every
