@@ -112,11 +112,6 @@ def test_every_active_rule_is_in_the_table_with_its_fix_and_a_source(rule):
     assert "](http" in row
 
 
-def test_the_reference_never_mentions_aidd():
-    """AIDD is how fab-test is built, not something a Fabric App developer needs to know (user, 2026-12-18)."""
-    assert "aidd" not in _read(_DOC).lower()
-
-
 def test_the_reference_says_how_its_rules_are_written():
     written = _section("## How the rules are written")
     for word in ("Disallow", "Require", "Enforce", "why"):
@@ -126,27 +121,6 @@ def test_the_reference_says_how_its_rules_are_written():
 def test_every_catalog_rule_cites_a_source():
     """The epic: every rule has a source link, so a finding can say where its rule comes from."""
     assert [r["id"] for r in _rules() if not r.get("source_urls")] == []
-
-
-@pytest.mark.parametrize("rule", _rules(), ids=lambda r: r["id"])
-def test_every_rule_name_is_an_instruction_in_eslints_terms(rule):
-    """ESLint starts every rule description with Disallow, Require or Enforce. A name that states the result
-    ("A lockfile exists") reads as a pass even on a failing row."""
-    assert rule["name"].split()[0] in {"Disallow", "Require", "Enforce"}, rule["name"]
-
-
-@pytest.mark.parametrize("rule", _rules(), ids=lambda r: r["id"])
-def test_every_rule_description_opens_with_why_not_with_the_fix(rule):
-    """As BPA's descriptions do: the reason the practice helps comes first, then what to change."""
-    fixes = {"Disallow", "Require", "Enforce", "Set", "Use", "Declare", "Remove", "Write", "List", "Run",
-             "Keep", "Pin", "Add", "Call", "Commit", "Give", "Turn", "Read", "Render", "Bump", "Allow", "No"}
-    assert rule["description"].split()[0] not in fixes, rule["description"]
-
-
-@pytest.mark.parametrize("rule", _rules(), ids=lambda r: r["id"])
-def test_no_rule_name_or_description_mentions_aidd(rule):
-    """A Fabric App developer needn't know AI-driven development to read a rule."""
-    assert "aidd" not in f"{rule['name']} {rule['description']}".lower()
 
 
 def test_no_rule_cites_a_vendor_the_project_never_cites():

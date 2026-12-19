@@ -19,9 +19,6 @@ when it's fixed.
 - **All wrappers**: `native_output_path` resolves from the working directory, not
   beside `--output-path`, so `--output-dir` doesn't move `native.*` (only bpa
   takes `--native-output-path`).
-- **Rule wording** (2026-12-18): `notebook-rules.json` and `rdl-rules.json` predate
-  the Rules constraints. Most names state the passing state ("Python cells parse",
-  "No unused datasets"), and neither catalog has wording tests yet.
 - **dependencies**: no `analyzers.json` entry, no pytest marker, and no
   `test_results` or `started_at`.
 

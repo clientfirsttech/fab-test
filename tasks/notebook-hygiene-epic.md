@@ -20,6 +20,7 @@ Port the handoff checker and its tests into fab-test modules, driven by a JSON r
 - Given the handoff's tests, should port each rule's positive example with its clean near-miss under the new IDs, failing first against an empty catalog (aidd-tdd)
 - Given the 11 rules, should read each one's ID, severity, former `FAB###` ID and source from `metadata/rules/notebook-rules.json`, refusing a catalog with a duplicate ID or an unknown severity or status, so no severity is hard-coded
 - Given the module budget, should split parsing, checks and applicability along their seams rather than land one ~400-line module
+- Given `notebook-rules.json`, should name every rule, planned ones included, as an instruction starting with Disallow, Require or Enforce, and open each description with why the practice helps, then the fix, with no mention of AIDD (aidd-analyzer-contract's Rules constraints; user, 2026-12-18)
 - Given the handoff's publisher-notebook test, should drop it; fab-test's own fixtures take its place
 
 ---

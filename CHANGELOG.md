@@ -2,6 +2,8 @@
 
 ## 2026-12-18
 
+- 📝 - Notebook and RDL Rules Say Why - Every notebook and RDL rule is now named as an instruction, in ESLint's terms (Disallow, Require, Enforce), so a failing row never reads as a pass: "No unused datasets" is now "Disallow unused datasets", and "Python cells parse" is "Require Python cells that parse". Each RDL description now says why the practice helps before the fix ("Every dataset runs each time the report does, even one nothing is bound to"). Rule IDs are unchanged, so `fab-test.yml` overlays still apply. QRY-07 also cites Microsoft Learn's data retrieval guidance.
+
 - ✨ - Fabric App Static Analysis (preview, off by default) - `fab-test fabric-app` checks a Fabric App (Rayfin) project before it deploys, with no sign-in or workspace: the Rayfin source project, or the `.AppBackend` folder Git integration commits. It is off until its epic ships; `FAB_TEST_ENABLE_FABRIC_APP=1` turns it on. 41 rules run, checked against Rayfin 1.34 to 2.1.0:
   - `rayfin.yml` (CFG): password sign-in, Fabric sign-in, public static files, exact https redirect URIs, literal secrets, deprecated keys;
   - connectors (CON): auth type, operations, fields, unique names, wired into the client, queried connections that exist, read-only SQL;

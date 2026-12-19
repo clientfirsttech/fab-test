@@ -70,7 +70,7 @@ Constraints {
   Ground the why in a page the rule cites in source_urls, Microsoft Learn first, checked live; never invent a consequence
   No rule's name, description or source link, and no rule reference page, names AIDD or another part of fab-test's own process: a reader needn't know how fab-test is built
   (rewording a shipped rule) => keep its id, so overlays and telemetry still match; change name and description only
-  (the catalog has wording tests, as fabric-app-rules.json does in tests/test_fabric_app_documentation.py) => keep them passing; (it has none) => a new or reworded rule still follows these constraints, and the rest stay a known gap (references/known-gaps.md) until that catalog is reworded as a whole
+  tests/test_rule_wording.py checks every catalog fab-test writes and every rule reference page (docs/*-RULES.md, planned rows included) against these constraints; (a new catalog or reference page) => add it to that file's lists
 
   // Reach — discoverable like its siblings
   Register in ANALYZER_REGISTRY, ANALYZER_SCOPES, _COMMAND_BUILDERS, the parser, and analyzers.json
