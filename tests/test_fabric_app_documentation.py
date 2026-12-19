@@ -117,6 +117,27 @@ def test_every_catalog_rule_cites_a_source():
     assert [r["id"] for r in _rules() if not r.get("source_urls")] == []
 
 
+@pytest.mark.parametrize("rule", _rules(), ids=lambda r: r["id"])
+def test_every_rule_name_is_an_instruction_in_eslints_terms(rule):
+    """ESLint starts every rule description with Disallow, Require or Enforce. A name that states the result
+    ("A lockfile exists") reads as a pass even on a failing row."""
+    assert rule["name"].split()[0] in {"Disallow", "Require", "Enforce"}, rule["name"]
+
+
+@pytest.mark.parametrize("rule", _rules(), ids=lambda r: r["id"])
+def test_every_rule_description_opens_with_why_not_with_the_fix(rule):
+    """As BPA's descriptions do: the reason the practice helps comes first, then what to change."""
+    fixes = {"Disallow", "Require", "Enforce", "Set", "Use", "Declare", "Remove", "Write", "List", "Run",
+             "Keep", "Pin", "Add", "Call", "Commit", "Give", "Turn", "Read", "Render", "Bump", "Allow", "No"}
+    assert rule["description"].split()[0] not in fixes, rule["description"]
+
+
+@pytest.mark.parametrize("rule", _rules(), ids=lambda r: r["id"])
+def test_no_rule_name_or_description_mentions_aidd(rule):
+    """A Fabric App developer needn't know AI-driven development to read a rule."""
+    assert "aidd" not in f"{rule['name']} {rule['description']}".lower()
+
+
 def test_no_rule_cites_a_vendor_the_project_never_cites():
     urls = [u for r in _rules() for u in r.get("source_urls", [])]
     assert not [u for u in urls if "databricks" in u or "palantir" in u]

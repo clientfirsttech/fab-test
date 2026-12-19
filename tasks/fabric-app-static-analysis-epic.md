@@ -183,6 +183,9 @@ Register `fabric-app` through every touch point in the analyzer-contract checkli
 - Given any override naming a `tsc:` code, should exit 2: type errors are not tunable
 - Given `fab-test init`, should write a `rules.fabric_app` block that is valid as written and changes nothing; `config --show` should list overlay deltas
 - Given a rule marked `planned`, should never run and never show a row
+- Given a rule's name, should state the practice as an instruction starting with Disallow, Require or Enforce, ESLint's convention for rule descriptions, so a failing row doesn't read as though it passed
+- Given a rule's description, should say first why the practice helps (what goes wrong without it), then what to do, in plain words a Fabric App developer who has never used AI-driven development understands
+- Given a rule's name or description, should not mention AIDD (fix, 2026-12-18)
 
 ---
 
