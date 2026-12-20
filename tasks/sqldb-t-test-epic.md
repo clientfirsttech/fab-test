@@ -248,6 +248,10 @@ Prove the analyzer against the real service in CI (Live Integration Per Command 
 - Given a second consecutive run, should record `install: no-op` and identical verdicts.
 - Given `tests/test_live_tests_run_in_ci.py`, should be named by a `fabric-demo` workflow's pytest step.
 
+**Status**: ✅ 2026-12-19. `tests/test_sqldb_test_live.py` runs one ordered sequence (each step writes to a shared database). Green field: upstream's `uninstall.sql` at the marker's commit removes T-TEST from `sql-fab-testbed`; then `procedures init --dry-run` says `would install`, `init` installs and a second `init` says `unchanged`, with every object outside `test`/`tests` unchanged. Brown field: `init` on `sql-fab-test-brown-field` says `unchanged` and every object definition and row count is unchanged. Instead of a recording from the example repository, the test creates a function and four tests in `sql-fab-testbed` (pass, fail on purpose, error on purpose, open transaction) and drops them in a `finally`. Remote mode, repository mode and remote mode again give the verdicts in `tests/fixtures/sqldb-test-live/verdicts.json` (re-record with `FAB_TEST_LIVE_RECORD=1`). Live: 7 passed twice, about 45 s each, with no object left behind. `live-ci.yml`'s Windows job runs it with `SQLDB_TEST_WORKSPACE`; the principal needs db_owner in both databases.
+
+Facts found live: T-TEST reports a test that leaves a transaction open as an error (SQL error 266) and rolls it back, so `TTEST-TRANSACTION` is a guard only. The principal cannot own a new schema (`Principal ... could not be resolved`: the server has no Entra identity), so fixtures live in `dbo`. The brown field still has no user objects or data, so its row-count check compares empty sets until some are added.
+
 ---
 
 ## Verify Against The Example Repository

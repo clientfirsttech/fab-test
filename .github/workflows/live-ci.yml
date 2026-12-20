@@ -133,8 +133,10 @@ jobs:
 
   # Tabular Editor (bpa) runs on Windows only, and pql-test reaches a deployed
   # model's tests only on Windows (pyadomd), so both live tests run here.
+  # sqldb-test runs here too: it uninstalls and installs T-TEST in the
+  # green-field database and runs tests in it, so it needs one runner only.
   live-windows:
-    name: Live (Windows - bpa, pql-test)
+    name: Live (Windows - bpa, pql-test, sqldb-test)
     if: >-
       github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
@@ -164,3 +166,10 @@ jobs:
           pytest -m integration -q -rs -p no:cacheprovider
           tests/test_analyzers_live.py -k "bpa or test_pql_test_live"
           tests/test_pql_test_live.py
+
+      # Installs T-TEST again in sql-fab-testbed and runs tests that fail on
+      # purpose; the principal needs db_owner in both T-TEST databases.
+      - name: Live sqldb-test tests
+        env:
+          SQLDB_TEST_WORKSPACE: ${{ vars.SQLDB_TEST_WORKSPACE || '2aea22b0-2e68-485a-8902-e8e5da32e3ef' }}
+        run: pytest -m integration -q -rs -p no:cacheprovider tests/test_sqldb_test_live.py
