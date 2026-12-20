@@ -221,7 +221,7 @@ def test_manifest_covers_every_analyzer_in_all_run(tmp_path, monkeypatch):
     (artifact_dir / "SampleModel.Report").mkdir(parents=True)
     output_dir = tmp_path / "fab-test-results"
 
-    monkeypatch.setattr(fab_test_module, "_all_analyzers", lambda: ("bpa", "pbir"))
+    monkeypatch.setattr(fab_test_module, "_all_analyzers", lambda _args=None: ("bpa", "pbir"))
     monkeypatch.setattr(fab_test_execution, "_send_telemetry", lambda *a, **k: None)
     monkeypatch.setattr(fab_test_execution, "_preflight_error", lambda *a, **k: None)
     monkeypatch.setattr(

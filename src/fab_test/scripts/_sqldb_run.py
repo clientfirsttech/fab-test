@@ -27,6 +27,7 @@ from ._mode import ModeError, ResolvedMode, resolve_service_only_mode
 from ._results_stem import register_stems
 from ._scan import find_artifact_dirs
 from ._service_export import ENUMERATION_LIMIT, ServiceExportError, build_service_client
+from ._sqldb_settings import SettingsError, apply_settings
 from .fab_test_registry import discover_artifacts
 from .playwright_validation.fabric_service_client import FabricServiceClientError
 from .playwright_validation.resolver import ServiceResolutionError, list_inventory, resolve_workspace_id
@@ -172,6 +173,10 @@ def _discover(args: argparse.Namespace) -> list[Path]:
 
 def discover_sqldb_databases(args: argparse.Namespace) -> list[Path]:
     """Every database the run tests, each paired and looked up; failures that stop the whole run raise."""
+    try:
+        apply_settings(args)
+    except SettingsError as exc:
+        raise ServiceExportError(str(exc), 2) from exc
     try:
         return _discover(args)
     except (IncompleteServicePrincipalError, AzureCliSignInError) as exc:

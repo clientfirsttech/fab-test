@@ -109,6 +109,29 @@
         }
       }
     },
+    "sqldb_test": {
+      "type": "object",
+      "description": "fab-test sqldb-test's defaults. Each flag (--schemas, --limit-failed, --auth) and FAB_TEST_SQLDB_TEST_<KEY> win over these.",
+      "additionalProperties": false,
+      "properties": {
+        "schemas": {
+          "type": "string",
+          "description": "Comma-separated test-procedure schemas to run. Default: tests."
+        },
+        "limit_failed": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Stop after this many failed or erroring tests and skip the rest. Default: 0, run all."
+        },
+        "auth": {
+          "enum": [
+            "az",
+            "service-principal"
+          ],
+          "description": "Who connects to the database: az (your az login) or service-principal. Default: the service principal if set, else az login."
+        }
+      }
+    },
     "telemetry": {
       "type": "object",
       "description": "Where analyzer telemetry is sent. Configuring a complete destination is what enables shipping -- there is no separate on switch. --no-telemetry still refuses, --telemetry still forces, and ENABLE_EVENTHOUSE_LOGGING still applies.",

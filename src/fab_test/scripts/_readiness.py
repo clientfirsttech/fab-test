@@ -147,13 +147,21 @@ def _data_agent_preflight_error(args: argparse.Namespace) -> tuple[str, int] | N
 
 
 def _cloud_readiness(name: str, args: argparse.Namespace | None) -> dict[str, Any]:
-    """Readiness for an analyzer that needs a workspace or Desktop (see `_cloud_readiness.py`)."""
-    return cloud_readiness(
+    """Readiness for an analyzer that needs a workspace or Desktop (see `_cloud_readiness.py`);
+    sqldb-test also needs its SQL driver."""
+    row = cloud_readiness(
         name,
         args,
         desktop_capable=name in _DESKTOP_CAPABLE_ANALYZERS,
         desktop_ports=desktop_ports,
     )
+    if name != "sqldb_test":
+        return row
+    from importlib.util import find_spec
+
+    from ._sqldb_settings import sqldb_readiness
+
+    return sqldb_readiness(row, driver_found=find_spec("mssql_python") is not None)
 
 
 def check_readiness(name: str, args: argparse.Namespace | None) -> dict[str, Any]:

@@ -179,5 +179,6 @@ def test_given_test_selection_flags_should_parse_them_and_pass_them_to_the_runne
                                                                    "3"]
 
 
-def test_given_no_limit_failed_should_run_every_test(_enabled):
-    assert build_parser().parse_args(["sqldb-test"]).sqldb_test_limit_failed == 0
+def test_given_no_limit_failed_flag_should_leave_it_unset_so_the_config_can_fill_it(_enabled):
+    """None, not 0: an explicit --limit-failed 0 must win over fab-test.yml (test_sqldb_test_aggregate.py)."""
+    assert build_parser().parse_args(["sqldb-test"]).sqldb_test_limit_failed is None

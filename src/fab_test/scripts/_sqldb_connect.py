@@ -20,13 +20,14 @@ from azure.core.exceptions import ClientAuthenticationError
 
 from ._credentials import build_azure_credential, data_agent_auth, redact_secrets, resolve_service_principal
 from ._http_policy import backoff
+from ._sqldb_settings import DRIVER_INSTALL
 
 SQL_SCOPE = "https://database.windows.net/.default"
 SQL_ATTR_LOGIN_TIMEOUT = 103  # ODBC's login-timeout attribute, in seconds
 MAX_ATTEMPTS = 5
 BACKOFF_BASE_SECONDS = 2.0
 _DEFAULT_PORT = "1433"
-_INSTALL = 'pip install "cft-fab-test[sqldb]"'
+_INSTALL = DRIVER_INSTALL
 _AZ_PROCESS_TIMEOUT_SECONDS = 30
 
 # Native errors from Azure SQL's transient list: a database resuming or moving (40613, 40197, 4221),

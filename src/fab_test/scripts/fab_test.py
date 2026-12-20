@@ -360,12 +360,7 @@ def _dispatch_run(args: argparse.Namespace) -> int:
     target = args.resolved_target
 
     if args.analyzer == "all":
-        analyzers = _all_analyzers()
-        from ._credentials import configured_workspace
-        from ._feature_flags import is_enabled
-
-        if is_enabled("data_agent") and configured_workspace(args, playwright=False):
-            analyzers = (*analyzers, *(("data_agent",) if "data_agent" not in analyzers else ()))
+        analyzers = _all_analyzers(args)
         # An analyzer that cannot honor the target is skipped rather than
         # failing the batch: `all local/Sales` should still run everything
         # that reads files, and saying which were skipped is more useful

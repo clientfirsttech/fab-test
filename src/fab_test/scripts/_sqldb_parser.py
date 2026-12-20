@@ -34,11 +34,13 @@ def _add_selection_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--exclude-test-names", default="", dest="sqldb_test_exclude_names", metavar="NAMES",
                         help="Leave out these tests: |-separated names or LIKE patterns")
     parser.add_argument("--schemas", default="", dest="sqldb_test_schemas", metavar="SCHEMAS",
-                        help="Comma-separated test-procedure schemas [default: tests]")
+                        help="Comma-separated test-procedure schemas [default: sqldb_test.schemas in fab-test.yml, "
+                             "else tests]")
     parser.add_argument("--exclude-schemas", default="", dest="sqldb_test_exclude_schemas", metavar="SCHEMAS",
                         help="Comma-separated test-procedure schemas to leave out")
-    parser.add_argument("--limit-failed", type=int, default=0, dest="sqldb_test_limit_failed", metavar="N",
-                        help="Stop after N failed or erroring tests and skip the rest [default: 0, run all]")
+    parser.add_argument("--limit-failed", type=int, default=None, dest="sqldb_test_limit_failed", metavar="N",
+                        help="Stop after N failed or erroring tests and skip the rest [default: "
+                             "sqldb_test.limit_failed in fab-test.yml, else 0: run all]")
 
 
 def _add_verbosity(parser: argparse.ArgumentParser, quiet_help: str, verbose_help: str) -> None:

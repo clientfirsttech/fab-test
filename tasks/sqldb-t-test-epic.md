@@ -227,9 +227,11 @@ Make results read like every other analyzer's, for every caller.
 
 Make the analyzer reachable from `all`, `doctor`, and `fab-test.yml`.
 
+**Status**: ✅ 2026-12-19. `fab_test_admin._all_analyzers(args)` adds each enabled service-only analyzer (`data_agent`, `sqldb_test`) when a workspace is configured, and otherwise says `skipping sqldb_test — it tests deployed databases; pass --workspace NAME_OR_ID or set FABRIC_WORKSPACE_ID`. `data_agent` keeps its silent behavior. `local` never runs it. `doctor` refuses without `mssql-python`, naming `pip install "cft-fab-test[sqldb]"`, and otherwise keeps the cloud row. `doctor` makes no network call by design, so a ready row's reason points at `fab-test sqldb-test procedures init --dry-run`, which connects and reports each database's T-TEST state. `_sqldb_settings.py` holds `sqldb_test.schemas`, `limit_failed` and `auth` in fab-test.yml, refused at load with the key named, and resolved flag > `FAB_TEST_SQLDB_TEST_<KEY>` > file > packaged at the start of discovery, so the run, `all` and `procedures init` see one answer. `--limit-failed` now parses to None, so an explicit 0 wins over the file. Live: `doctor` with and without `--workspace`, `all --dry-run` both ways (two databases planned with a workspace), and a bad `sqldb_test.auth` stopping the run with exit 2.
+
 **Requirements**:
 - Given `fab-test all`, should include `sqldb-test` only when a workspace is configured, and otherwise list it as skipped with the flag that enables it; given `fab-test local`, should never include it (decision 8).
-- Given `fab-test doctor`, should report readiness: driver extra installed, credential resolvable, and (with `--workspace`) connectivity and T-TEST install state, each with a named remediation.
+- Given `fab-test doctor`, should report readiness: driver extra installed, credential resolvable, and a pointer to `procedures init --dry-run` for connectivity and T-TEST install state, which `doctor` can't check without a network call.
 - Given no rules to overlay, should expose defaults (`schemas`, `limit_failed`, `auth`) in `fab-test.schema.json` / `_config.py`, each resolving flag → env → `fab-test.yml` → packaged.
 
 ---
