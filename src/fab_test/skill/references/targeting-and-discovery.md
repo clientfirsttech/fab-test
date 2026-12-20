@@ -25,6 +25,7 @@ Run `fab-test list` for this table at any time — it has a Scopes column.
 | `pql-test` | yes | yes | yes |
 | `playwright`, `dependencies` | yes | **no** | yes |
 | `data-agent` | yes (pairs the suite; the run asks the deployed agent) | **no** (exit 2) | yes |
+| `sqldb-test` | yes (names the database; the run tests the deployed one) | **no** (exit 2) | yes |
 
 The file-reading analyzers accept `local/` because the artifact is on disk either way — only `pql-test` actually *binds* to the running instance. They accept a workspace target by exporting the deployed item's definition through Fabric `getDefinition` (TMDL for a semantic model, PBIR for a report, the `.rdl` for a paginated report) into the run's output directory and analyzing that, so a service run reports through the same envelope, exit codes, HTML report and telemetry as a repo run. `pql-test` exports nothing: under `--workspace` (or `all`) it is handed each deployed model as `WORKSPACE.Workspace/NAME.SemanticModel` and discovers and runs its tests over XMLA. The export is **read-only and ephemeral**: it is deleted after the run unless `--keep-export` is passed (kept files are redacted for connection-string secrets). Exporting a deployed item *for testing* is in scope; deploying remains out of scope. Targets that no analyzer can honor — `pql-lint` with a workspace target — still exit `2` and name the forms that work:
 
@@ -61,6 +62,17 @@ $ fab-test pql_lint "Sales Dev.Workspace/Sales.SemanticModel"
 | `fab-test data-agent local/Sales` | exit `2` |
 
 `fab-test all` includes `data-agent` only when a workspace is configured, and shows its row as `mode=service` inside a local session. `fab-test local` never includes it.
+
+**`sqldb-test` is service-only in the same way** (`FAB_TEST_ENABLE_SQLDB_TEST=1`). A local `*.SQLDatabase` folder only names a database, by `.platform` `metadata.displayName`; the tests run in the deployed one.
+
+| Invocation | Mode |
+|------------|------|
+| `fab-test sqldb-test --workspace Dev` (no local folders) | remote: every SQL database in the workspace. Over **50** stops with exit `2` naming `--all` |
+| `fab-test sqldb-test --artifact-dir src --workspace Dev` | repository: each local `*.SQLDatabase` folder's deployed twin; a local test procedure the database lacks is `TTEST-DRIFT` |
+| `fab-test sqldb-test "Dev.Workspace/Sales.SQLDatabase"` | that deployed database (a GUID works too; results take its display name) |
+| `fab-test sqldb-test local/Sales` | exit `2` |
+
+`fab-test all` includes `sqldb-test` only when a workspace is configured, and otherwise prints that it skipped it and why. `fab-test local` never includes it.
 
 `fab-test all` **skips** an analyzer that cannot honor the target and says so, rather than failing the batch — so `fab-test all local/Sales` still runs everything that reads files.
 

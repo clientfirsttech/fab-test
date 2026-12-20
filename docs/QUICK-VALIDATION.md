@@ -214,6 +214,35 @@ Install fab-test and Node.js first. See the
 [CLI skill](../.github/skills/fab-test/SKILL.md) for the shared output modes and
 exit codes.
 
+### Run SQL database tests (T-TEST, preview)
+
+`fab-test sqldb-test` runs [T-TEST](https://github.com/uratol/t-test) unit tests in
+deployed Fabric SQL databases. It is off until its epic ships, and it needs the SQL
+driver:
+
+```bash
+pip install "cft-fab-test[sqldb]"
+export FAB_TEST_ENABLE_SQLDB_TEST=1
+fab-test sqldb-test procedures init --workspace Dev --dry-run   # each connection and T-TEST state; changes nothing
+fab-test sqldb-test procedures init --workspace Dev             # install or upgrade T-TEST, write starter tests
+fab-test sqldb-test --workspace Dev                             # remote: every SQL database in the workspace
+fab-test sqldb-test --artifact-dir src --workspace Dev -v       # repository: your *.SQLDatabase folders; one line per test
+fab-test sqldb-test "Dev.Workspace/Sales.SQLDatabase" --report  # one database, by name or GUID
+```
+
+After `procedures init` installs T-TEST, commit its objects from Fabric Source
+control, so Git sync keeps them. The tests that ship with T-TEST are never run as
+yours. A failed assertion exits `1` with a `TTEST-FAIL` finding (line, message,
+expected, actual); T-TEST missing exits `2`; no driver or no identity exits `127`.
+Results and `native.txt` (each test's raw messages) go to
+`fab-test-results/sqldb_test/<database>/`.
+
+A pipeline copies [`examples/github-actions/sqldb-tests.yml`](examples/github-actions/sqldb-tests.yml)
+or [`examples/azure-devops/sqldb-tests.yml`](examples/azure-devops/sqldb-tests.yml):
+`procedures init --dry-run` first, then the run, with the service principal from
+secrets. The principal needs **Contributor** or higher in the workspace and the
+tenant setting **Service principals can use Fabric APIs**.
+
 ### Isolate one artifact
 
 ```bash

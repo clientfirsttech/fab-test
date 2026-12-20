@@ -41,6 +41,7 @@ If both `fab-test.yml` and `[tool.fab-test]` are present, `fab-test.yml` wins pe
 | `playwright_config` | string | `PLAYWRIGHT_CONFIG_PATH` | (none) - optional local/Azure execution YAML; relative to the owning config file; `--playwright-config` wins |
 | `rules` | object | — | (none) — see Rule Overlays below |
 | `telemetry` | object | — | (none) — see Telemetry below |
+| `sqldb_test` | object | — | (none) — see [sqldb-test settings](#sqldb-test-settings) |
 
 Declaring `playwright_user_name` is what lets an RLS-secured model be tested
 without a per-run environment variable: with a user configured, `playwright`
@@ -48,6 +49,27 @@ discovers the model's roles and tests the page matrix under each one, minting
 one embed token per role. `PLAYWRIGHT_USER_NAME` still wins over the file.
 
 An unknown key exits `2` naming the key and the closest valid key (e.g. `artifac_dir` → "did you mean 'artifact_dir'?"); a key with the wrong type exits `2` naming the expected type.
+
+### sqldb-test settings
+
+Defaults for `fab-test sqldb-test` (on when `FAB_TEST_ENABLE_SQLDB_TEST=1`), read by the run, by
+`fab-test all` and by `procedures init`. Each resolves flag > environment variable > `fab-test.yml` > default.
+
+```yaml
+sqldb_test:
+  schemas: tests,audit        # comma-separated test-procedure schemas
+  limit_failed: 3             # stop after 3 failed or erroring tests; 0 runs all
+  auth: service-principal     # az | service-principal
+```
+
+| Key | Env var | Flag | Default |
+|-----|---------|------|---------|
+| `schemas` | `FAB_TEST_SQLDB_TEST_SCHEMAS` | `--schemas` | `tests` |
+| `limit_failed` | `FAB_TEST_SQLDB_TEST_LIMIT_FAILED` | `--limit-failed` | `0` (run all) |
+| `auth` | `FAB_TEST_SQLDB_TEST_AUTH` | `--auth` | the service principal if set, else `az login` |
+
+An unknown key or a bad value (a negative `limit_failed`, an `auth` other than `az` or `service-principal`)
+exits `2` naming the key before any database is touched.
 
 ## Telemetry
 

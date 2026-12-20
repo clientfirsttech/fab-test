@@ -108,6 +108,7 @@ _COMMAND_NAMES = {
     "pql_test": "pql-test",
     "pqlint": "pql-lint",
     "data_agent": "data-agent",
+    "sqldb_test": "sqldb-test",
 }
 
 _RULE_HEADERS = ("Rule", "Severity", "Object", "Message")

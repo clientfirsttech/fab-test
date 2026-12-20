@@ -144,8 +144,6 @@ _KNOWN_GAPS: dict[str, set[str]] = {
                   # override and no tests folder to point at (known-gaps.md, `sqldb-test procedures`).
                   "sqldb-test procedures init: --procedures", "sqldb-test procedures lint: --procedures"},
     "shared inputs": {"sqldb-test procedures init: --tests-dir", "sqldb-test procedures lint: --tests-dir"},
-    # The fab-test skill documents the verbs in the sqldb-test epic's Document task.
-    "listed": {"sqldb-test procedures init: flags.md", "sqldb-test procedures lint: flags.md"},
 }
 
 

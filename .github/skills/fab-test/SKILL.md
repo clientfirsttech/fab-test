@@ -182,6 +182,7 @@ Every analyzer run writes one `fab-test-results/run.json`: read it instead of gl
  fab-test playwright       — Playwright visual/error validation (Report artifacts)
  fab-test dependencies     — Discover reports that depend on a deployed semantic model
  fab-test data-agent       — Deployed Data Agent regression tests [aliases: agent, data_agent; FAB_TEST_ENABLE_DATA_AGENT=0 turns it off]
+ fab-test sqldb-test       — T-TEST tests in deployed SQL databases [FAB_TEST_ENABLE_SQLDB_TEST=1]
  fab-test all              — Run the analyzers listed in analyzers.json
  fab-test local            — Run BPA, PBIR Inspector, and Desktop-bound pql-test — no cloud required
  fab-test doctor           — Check whether each analyzer's tool/credentials are ready
@@ -210,10 +211,11 @@ use the original underscore names regardless of which spelling you invoke.
 | [references/credentials.md](references/credentials.md) | You need to know how `fab-test` resolves an identity, or what `auth status`/`auth login` do |
 | [references/reports.md](references/reports.md) | You're generating or debugging the HTML `--report` output, the per-run index, or its search/sort/filter behavior |
 | [references/configuration.md](references/configuration.md) | You're touching `fab-test.yml`, precedence, telemetry, rule overlays, or metadata-file resolution |
-| [references/flags.md](references/flags.md) | You need the full global flag table or a specific subcommand's flags (`bpa`, `pbir`, `a11y`, `rdl`, `notebook` (rule IDs, exit codes), `fabric-app`, `pql-test`, `playwright`, `dependencies`, `all`, `local`, `skill`) |
+| [references/flags.md](references/flags.md) | You need the full global flag table or a specific subcommand's flags (`bpa`, `pbir`, `a11y`, `rdl`, `notebook` (rule IDs, exit codes), `fabric-app`, `pql-test`, `playwright`, `sqldb-test`, `dependencies`, `all`, `local`, `skill`) |
 | [references/slicer-contracts.md](references/slicer-contracts.md) | A user wants a report's slicer defaults checked (fixed or calendar-driven), you're building a contract with `fab-test pbir contract init` or checking one with `contract lint`, or a finding's rule starts with `CONTRACT.` |
 | [references/operations.md](references/operations.md) | You need `--dry-run`/verbosity behavior, the on-disk result layout, tool-resolution order, pre-flight checks, or installing this skill for an agent |
 | [references/source-files.md](references/source-files.md) | You're navigating or modifying the `fab-test` implementation itself |
 | [references/data-agent.md](references/data-agent.md) | You're writing, editing, linting or running a Data Agent test suite (`fab-test data-agent`, `tests init`, `tests lint`), or one failed |
+| [references/sqldb-test.md](references/sqldb-test.md) | SQL database tests: T-TEST setup, runs, writing tests |
 | [references/run-manifest.md](references/run-manifest.md) | You're reading `fab-test-results/run.json`: its fields, statuses, `detail`, `target.scope` or `execution` |
 | [references/discoverability.md](references/discoverability.md) | You need what `doctor`, `list` or `explain` check, or you're parsing `doctor --format json` or `doctor --local --format json` |

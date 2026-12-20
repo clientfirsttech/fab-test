@@ -179,6 +179,7 @@ def test_report_names_the_analyzer_and_artifact():
         ("pql_test", "pql-test"),
         ("pqlint", "pql-lint"),
         ("data_agent", "data-agent"),
+        ("sqldb_test", "sqldb-test"),
         # No mapping: the name already is the command, so it passes through.
         ("rdl", "rdl"),
         ("playwright", "playwright"),
