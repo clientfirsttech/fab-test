@@ -98,9 +98,17 @@ def _failed(exc: Exception, batch: int, total: int) -> TTestInstallError:
 
 
 def _execute(connection: Any, sql: str, params: tuple = ()) -> None:
+    """Run ``sql`` and read every result it returns.
+
+    The driver reports an error that follows a batch's first result only when that result is read past, and
+    closing a cursor with results unread can cancel the rest of the batch. Upstream's install.sql is one batch
+    whose closing self-test can THROW after many results, so every one is read.
+    """
     cursor = connection.cursor()
     try:
         cursor.execute(sql, params) if params else cursor.execute(sql)
+        while cursor.nextset():
+            pass
     finally:
         cursor.close()
 

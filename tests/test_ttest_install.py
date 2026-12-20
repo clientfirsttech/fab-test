@@ -31,9 +31,11 @@ class _DriverError(Exception):
 class _Database:
     """The state ``read_state`` asks for; batches and marker writes change it like the real thing would."""
 
-    def __init__(self, *, schema=False, objects=0, ttest=False, sha256=None, fail_on=None):
+    def __init__(self, *, schema=False, objects=0, ttest=False, sha256=None, fail_on=None, later=None):
         self.schema, self.objects, self.ttest, self.sha256 = schema, objects, ttest, sha256
         self.fail_on, self.statements = fail_on, []
+        self.later = later  # (text in the batch, error): the driver raises it only when the next result is read
+        self.unread = 0  # results a batch returned that the caller never read
 
     def cursor(self):
         return _Cursor(self)
@@ -41,10 +43,12 @@ class _Database:
 
 class _Cursor:
     def __init__(self, db):
-        self.db, self.row = db, None
+        self.db, self.row, self.pending = db, None, []
 
     def execute(self, sql, params=()):
         self.db.statements.append((sql, tuple(params)))
+        if self.db.later and sql != install.STATE_SQL and self.db.later[0] in sql:
+            self.pending = [None, self.db.later[1]]  # a result first, then the error the batch ends with
         if self.db.fail_on and sql != install.STATE_SQL and self.db.fail_on[0] in sql:
             raise self.db.fail_on[1]
         if sql == install.STATE_SQL:
@@ -59,8 +63,16 @@ class _Cursor:
     def fetchone(self):
         return self.row
 
+    def nextset(self):
+        if not self.pending:
+            return None
+        outcome = self.pending.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return True
+
     def close(self):
-        pass
+        self.db.unread += len(self.pending)
 
 
 def _batches(db):
@@ -148,3 +160,25 @@ def test_given_no_permission_should_name_the_roles_that_can_install(native):
             r"^this identity may not install T-TEST \(error \d+: CREATE SCHEMA permission denied in database\.\)\. "
             r"Add it to db_owner, or to db_ddladmin plus db_datareader and db_datawriter\.$")):
         install.install_ttest(db, _SCRIPT)
+
+
+def test_given_a_one_batch_script_whose_error_follows_its_first_result_should_raise_it_and_write_no_marker():
+    # Upstream's install.sql since 710c884c is one guarded batch: its self-test THROWs after PRINTs and results,
+    # and the driver reports that only when the caller reads past the first result.
+    one_batch = InstallScript(text="PRINT N'installing'; EXEC test.run;", sha256="a" * 64, commit="b" * 40)
+    db = _Database(later=("EXEC test.run", _DriverError(50000, "Unit-test fail: 1 of 25 tests failed.")))
+
+    with pytest.raises(install.TTestInstallError) as exc:
+        install.install_ttest(db, one_batch)
+
+    assert str(exc.value) == ("T-TEST's install.sql failed at batch 1 of 1 (error 50000): Unit-test fail: 1 of 25 "
+                              "tests failed. Nothing was retried; the next procedures init starts again.")
+    assert db.sha256 is None
+
+
+def test_given_a_batch_with_several_results_should_read_them_all_before_closing_the_cursor():
+    # Closing a cursor with results unread lets the driver cancel the rest of the batch.
+    db = _Database(later=("[test].[run]", None))  # None: a second result, not an error
+
+    assert install.install_ttest(db, _SCRIPT) == "install"
+    assert db.unread == 0

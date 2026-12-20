@@ -14,7 +14,12 @@ Two callers drive the design, mirroring Playwright's workspace-discovery contrac
 | **Repository** | `fab-test sqldb-test` (bare) or `--artifact-dir PATH` | Every `*.SQLDatabase` folder found in the repo (Fabric Git-integration layout); each is resolved by display name in the workspace and tested there |
 | **Remote** | `fab-test sqldb-test --workspace WS --artifact DB` (names or GUIDs) | Exactly the named deployed database; no repository scan |
 
-Facts that shape the plan (re-checked 2026-12-04 against upstream `install.sql` at `5432fc4b`, 170 KB, 110 `GO` batches, MIT; the 2026-10-03 facts described a 20 KB script that has since been rewritten):
+Facts that shape the plan (re-checked 2026-12-19 against upstream `install.sql` at `5abb096b`, 209 KB, MIT; on 2026-12-04 it was `5432fc4b`, 170 KB in 110 `GO` batches; the 2026-10-03 facts described a 20 KB script that has since been rewritten):
+
+- Since `710c884c` (2026-12-07) `install.sql` is **one guarded batch** with no `GO`: it probes JSON support and rejects an open or implicit transaction before any DDL, and its closing self-test can THROW after many results. fab-test reads every result the batch returns, or the driver can hide that error or cancel the rest of the batch.
+- `5abb096b` renamed `assert_query_schemas_equal` to `assert_schema_equals`, `assert_schema_signature` to `assert_signature`, the scalar `test.fail()` to `test._fail()`, and `fail_no_error` to the procedure `test.fail`. Install retires the old names, so a database whose T-TEST objects are in Git shows those files changed after the upgrade.
+- Upstream's shipped tests in `[tests]` are not only `[tests].[test.*]`: its basic samples (`stdev@basic`, `power@vectors`, `replicate@dimensions`, `data_types@basic`, `sys.objects@tables`) test other schemas. Excluding tested schema `test` alone reports them as user tests.
+- `test.run` keeps its parameters and adds `@registration_scope` for vector and dimension registrations.
 
 - `install.sql` is **idempotent upstream** ("Existing framework objects are updated; existing user tests are retained"): schemas and tables are created only when missing (`IF SCHEMA_ID(...) IS NULL`, `IF OBJECT_ID(...) IS NULL`), every module is `CREATE OR ALTER`, and older function versions are dropped. fab-test no longer needs to rewrite it.
 - It refuses to run inside a transaction, and ends by running its own self-tests in a `TRY/CATCH` that rethrows, printing `Installation and tests complete.` A failed self-test therefore fails the install, which is the signal that T-TEST works on this engine.
@@ -152,6 +157,17 @@ Get the latest `install.sql`, know exactly which one it is, and keep working off
 
 ---
 
+## Track Upstream T-TEST 5abb096b
+
+**Status**: ✅ 2026-12-19. Upstream moved from `5432fc4b` to `5abb096b` (four `install.sql` commits, 2026-12-05 to 12-07). `_ttest_install._execute` now reads every result a batch returns before it closes the cursor, because the script is one batch whose self-test error can follow its first result. `analyzers.json` reviews `5abb096b`, and `tools/check_tool_updates.py` reports it current. The connection already runs in autocommit, so the new transaction guard passes. Live on `sql-fab-testbed` (`--auth az`): upgraded in 7 s, the new names present and the retired ones gone, 17 tests in `test.test`, marker at `5abb096b`, then `unchanged` on a second run. `sql-fab-test-brown-field` was only dry-run (`would install`): installing there ends its brown-field state, which waits on the user.
+
+**Requirements**:
+- Given a one-batch install script whose error follows its first result, should raise it naming the batch and write no marker.
+- Given a batch with several results, should read them all before closing the cursor.
+- Given the reviewed commit, should match upstream's latest `install.sql` commit in the tool-update check.
+
+---
+
 ## Procedures Lint
 
 `fab-test sqldb-test procedures lint [TARGET]` checks the local test procedures offline, with no database or Fabric call.
@@ -173,6 +189,7 @@ Turn each installed database into a list of executed tests with structured resul
 - Given `--limit-failed N`, should stop after N failures and mark the remainder `skipped`, mirroring upstream `@limit_failed`.
 - Given a test that leaves an open transaction, should roll it back and record a `warning` finding.
 - Given `--timeout`, should cancel a hung test, record it as `error`, and continue with the remaining budget.
+- Given upstream's shipped tests (the self-tests and the basic samples, 17 at `5abb096b`), should exclude them by name from the reviewed install script, not by tested schema alone, so `sql-fab-testbed` counts zero user tests until it has its own.
 - Given zero user tests in `[tests]`, should report `skipped` (decision 4), naming `fab-test sqldb-test procedures init` to write starter tests.
 - Given repository mode and decision 10, should compare the local folder's `[tests]` procedure names with `test.test` and report each missing one as `TTEST-DRIFT`.
 

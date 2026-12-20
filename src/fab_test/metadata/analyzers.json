@@ -226,7 +226,7 @@
       "reference": "https://github.com/uratol/t-test",
       "tool_install": {
         "archive_type": "sql_script",
-        "version": "5432fc4b557c25c8afa2276d3489607a4013742b",
+        "version": "5abb096b02f4f6599a4438d6e48a69f5aef52ddc",
         "release_source": {"type": "github_path", "repo": "uratol/t-test", "path": "install.sql"}
       }
     },
