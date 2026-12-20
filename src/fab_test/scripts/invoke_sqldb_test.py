@@ -16,9 +16,9 @@ from pathlib import Path
 
 from ._analyzer_envelope import EnvelopeIdentity, Timer, build_envelope, write_envelope
 from ._ci import under_ci
-from ._metadata import default_repo_root
 from ._report_html import attach_report
 from ._sqldb_connect import SqlConnectError, connect, sql_identity
+from ._tool_cache import user_tool_cache
 from ._ttest_install import read_state
 from ._ttest_run import Selection, TestResult, drift, list_tests, local_tests, run_tests, select_tests, shipped_tests
 from ._ttest_script import TTestScriptError, install_script_at
@@ -100,7 +100,7 @@ def _drift_findings(args: argparse.Namespace, name: str, selection: Selection, d
 def _test(connection, args: argparse.Namespace, name: str, commit: str, deadline: float | None) -> Outcome:
     selection = Selection(args.test_names, args.exclude_test_names, args.schemas, args.exclude_schemas)
     try:
-        shipped = shipped_tests(install_script_at(default_repo_root() / ".fab-test-tools", commit).text)
+        shipped = shipped_tests(install_script_at(user_tool_cache(), commit).text)
     except TTestScriptError as exc:
         return Outcome("error", str(exc), 1)
     deployed = list_tests(connection)

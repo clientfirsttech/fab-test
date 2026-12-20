@@ -85,6 +85,11 @@ def _split(text: str, separator: str) -> list[str]:
     return [part.strip() for part in text.split(separator) if part.strip()]
 
 
+def _bracket(body: str) -> str:
+    """A LIKE ``[...]`` body as a regex class: a dash between two characters is a range, any other is literal."""
+    return "".join("-" if char == "-" and 0 < at < len(body) - 1 else re.escape(char) for at, char in enumerate(body))
+
+
 def _like(pattern: str) -> re.Pattern[str]:
     """SQL LIKE as a regex: ``%``, ``_`` and ``[...]``; case-insensitive, as the default collation is."""
     parts, index = [], 0
@@ -93,7 +98,8 @@ def _like(pattern: str) -> re.Pattern[str]:
         close = pattern.find("]", index + 1) if char == "[" else -1
         if close > index:
             body = pattern[index + 1:close]
-            parts.append("[^" + re.escape(body[1:]) + "]" if body.startswith("^") else "[" + re.escape(body) + "]")
+            negated = body.startswith("^")
+            parts.append("[" + "^" * negated + _bracket(body[negated:]) + "]")
             index = close + 1
             continue
         parts.append(".*" if char == "%" else "." if char == "_" else re.escape(char))

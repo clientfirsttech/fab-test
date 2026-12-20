@@ -17,12 +17,12 @@ from pathlib import Path
 
 from ._authoring_output import next_command, print_payload, resolve_inputs, run_flag
 from ._config import ConfigError
-from ._metadata import default_repo_root
 from ._mode import ModeError
 from ._service_export import ServiceExportError
 from ._sqldb_connect import SqlConnectError, connect, sql_identity
 from ._sqldb_run import Database, discover_sqldb_databases, resolve_sqldb_mode
 from ._target import TargetError, select_target
+from ._tool_cache import user_tool_cache
 from ._ttest_install import TTestInstallError, install_ttest
 from ._ttest_script import InstallScript, TTestScriptError, fetch_install_script
 
@@ -133,7 +133,7 @@ class _Installer:
         self.args, self.script = args, None
 
     def __call__(self, database: Database) -> tuple[str, InstallScript]:
-        self.script = self.script or fetch_install_script(default_repo_root() / ".fab-test-tools")
+        self.script = self.script or fetch_install_script(user_tool_cache())
         identity = sql_identity(self.args.sqldb_test_auth, env_file=self.args.playwright_env_file,
                                 interactive=self.args.interactive)
         connection = connect(database.server, database.database, identity, budget=_CONNECT_BUDGET_SECONDS)

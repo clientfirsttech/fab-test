@@ -145,6 +145,20 @@ def test_given_upstreams_tests_named_explicitly_should_still_leave_them_out(db):
     assert selected == []
 
 
+@pytest.mark.parametrize(("pattern", "name", "matches"), [
+    ("tests.sales.[a-u]%", "sales.total@sums", True),    # a range, as LIKE reads it
+    ("tests.sales.[a-c]%", "sales.total@sums", False),
+    ("tests.sales.[a-c]%", "sales.-x", False),           # the dash is not a literal inside a range
+    ("tests.sales.[^a-c]%", "sales.total@sums", True),
+    ("tests.sales.[^t]%", "sales.total@sums", False),
+    ("tests.sales.[-a]%", "sales.-x", True),             # a leading dash is literal
+])
+def test_given_a_like_bracket_should_read_a_range_as_sql_server_does(pattern, name, matches):
+    case = run.TestCase(f"[tests].[{name}]", "tests", name, None)
+
+    assert run.select_tests([case], run.Selection(test_names=pattern), frozenset())[0] == ([case] if matches else [])
+
+
 def _cases(db, *names):
     return [case for case in run.list_tests(db) if case.name in names]
 

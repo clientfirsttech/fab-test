@@ -145,12 +145,20 @@ def _verdicts(output: Path) -> dict[str, object]:
 
 
 def _local_folders(root: Path, names: list[str]) -> Path:
-    """Repository mode: one Git-layout folder per database, named and display-named as deployed."""
+    """Repository mode: one Git-layout folder per database, named and display-named as deployed.
+
+    The green field's folder holds the fixture tests, as Git sync writes them: a local test the run can't
+    match to the database is a TTEST-DRIFT finding, which the recording doesn't have.
+    """
     for name in names:
         folder = root / f"{name}.SQLDatabase"
         folder.mkdir(parents=True)
         (folder / ".platform").write_text(json.dumps({"metadata": {"type": "SQLDatabase", "displayName": name}}),
                                           encoding="utf-8")
+    procedures = root / f"{_GREEN}.SQLDatabase" / "tests" / "StoredProcedures"
+    procedures.mkdir(parents=True)
+    for number, statement in enumerate(sql for sql in _FIXTURES if "[tests]." in sql):
+        (procedures / f"fixture{number}.sql").write_text(statement + "\n", encoding="utf-8")
     return root
 
 

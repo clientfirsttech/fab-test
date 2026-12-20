@@ -12,6 +12,7 @@ import pytest
 
 from fab_test.scripts import _ttest_install, _ttest_run
 from fab_test.scripts import invoke_sqldb_test as invoke
+from fab_test.scripts._tool_cache import TOOL_CACHE_ENV
 
 pytestmark = pytest.mark.sqldb_test
 
@@ -81,14 +82,19 @@ class _Cursor:
         pass
 
 
+def _cache_script(root, script):
+    cached = root / "t_test" / _COMMIT
+    cached.mkdir(parents=True)
+    (cached / "install.sql").write_text(script, encoding="utf-8", newline="")
+    (cached / "install.sql.sha256").write_text(hashlib.sha256(script.encode()).hexdigest(), encoding="utf-8")
+
+
 @pytest.fixture
 def database(monkeypatch, tmp_path):
-    """The database the run connects to; the script cache is a real folder, so GitHub is never asked."""
+    """The database the run connects to; the per-user script cache is a real folder, so GitHub is never asked."""
     state = {"rows": list(_ROWS), "verdicts": {}, "ran": [], "commit": _COMMIT}
-    cached = tmp_path / ".fab-test-tools" / "t_test" / _COMMIT
-    cached.mkdir(parents=True)
-    (cached / "install.sql").write_text(_SCRIPT, encoding="utf-8", newline="")
-    (cached / "install.sql.sha256").write_text(hashlib.sha256(_SCRIPT.encode()).hexdigest(), encoding="utf-8")
+    _cache_script(tmp_path / "user-cache", _SCRIPT)
+    monkeypatch.setenv(TOOL_CACHE_ENV, str(tmp_path / "user-cache"))
     monkeypatch.chdir(tmp_path)
     state["connection"] = _Connection(state)
     # The one mock: the network. tests/test_sqldb_test_live.py (Live Test task) runs the real database.
@@ -123,6 +129,15 @@ def test_given_every_user_test_passes_should_pass_with_one_row_per_test_and_no_f
          "expected": "", "actual": ""}]
     assert database["ran"] == [_ADD, _TOTAL]
     assert database["connection"].closed
+
+
+def test_given_a_script_planted_in_the_checkouts_tool_cache_should_not_read_it(tmp_path, database):
+    _cache_script(tmp_path / ".fab-test-tools", "CREATE OR ALTER PROC [tests].[sales.total@sums] AS SELECT 1\n"
+                                                "CREATE OR ALTER PROC [tests].[sales.add@inserts] AS SELECT 1")
+
+    code, envelope = _run(tmp_path)
+
+    assert (code, envelope["message"]) == (0, "Orders: 2 passed, 0 failed, 0 errors, 0 skipped of 2 tests")
 
 
 def test_given_a_failed_and_an_erroring_test_should_fail_with_one_finding_each_and_exit_1(tmp_path, database):

@@ -16,6 +16,7 @@ import pytest
 from fab_test.scripts import _feature_flags as flags
 from fab_test.scripts import _sqldb_procedures as procedures
 from fab_test.scripts._sqldb_run import Database
+from fab_test.scripts._tool_cache import user_tool_cache
 from fab_test.scripts._ttest_install import TTestInstallError
 from fab_test.scripts._ttest_script import InstallScript
 from fab_test.scripts.fab_test_parser import build_parser
@@ -86,7 +87,9 @@ def stubs(monkeypatch, tmp_path):
     monkeypatch.setattr(procedures, "_databases", lambda args: state["databases"])
     monkeypatch.setattr(procedures, "sql_identity", lambda *a, **k: "identity")
     monkeypatch.setattr(procedures, "connect", lambda *a, **k: _Connection())
-    monkeypatch.setattr(procedures, "fetch_install_script", lambda root: InstallScript("GO", "s" * 64, "c" * 40))
+    state["cache_roots"] = []
+    monkeypatch.setattr(procedures, "fetch_install_script",
+                        lambda root: state["cache_roots"].append(root) or InstallScript("GO", "s" * 64, "c" * 40))
     monkeypatch.setattr(procedures, "install_ttest", _install)
     state["folder"] = folder
     return state
@@ -107,6 +110,12 @@ def test_given_init_should_install_write_starters_and_name_the_next_step(stubs, 
     assert "Sales: T-TEST installed (commit cccccccccccc); 1 starter test written, 1 kept" in out
     assert "Commit T-TEST's objects from Fabric Source control" in out
     assert out.rstrip().endswith("Next: fab-test sqldb-test procedures lint")
+
+
+def test_given_init_should_fetch_install_sql_into_the_per_user_cache_never_the_checkout(stubs):
+    assert _init() == 0
+
+    assert stubs["cache_roots"] == [user_tool_cache()]
 
 
 def test_given_quiet_should_print_one_result_line_per_database(stubs, capsys):
