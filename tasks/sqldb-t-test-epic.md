@@ -215,8 +215,10 @@ Make results read like every other analyzer's, for every caller.
 
 ## Telemetry
 
+**Status**: ✅ 2026-12-19. `_telemetry_table` routes `sqldb_test` to `fabric_dynamic_analysis`. The record embeds the envelope, so each test's verdict and duration ship in `results.test_results`. Tested through the real wrapper over a fake connection: the dynamic table, `SQLDatabase`, `service` mode, and no server, port or connection string. The install action is not recorded: the run no longer installs (decision 14), and recording the T-TEST commit would need a new optional envelope key for every analyzer, which is out of this task's scope. Live `--telemetry --dry-run` on `sql-fab-testbed` with a placeholder Eventhouse: the preview names the dynamic table and `SQLDatabase` and holds no connection detail.
+
 **Requirements**:
-- Given telemetry is enabled, should route to `fabric_dynamic_analysis` in `_telemetry_table`, with `artifact_type` `SQLDatabase`, test counts, install action, and duration — never server names with credentials, tokens, or connection strings.
+- Given telemetry is enabled, should route to `fabric_dynamic_analysis` in `_telemetry_table`, with `artifact_type` `SQLDatabase`, each test's verdict, and duration — never server names with credentials, tokens, or connection strings.
 - Given `--telemetry --dry-run`, should show the payload that would ship.
 
 ---
