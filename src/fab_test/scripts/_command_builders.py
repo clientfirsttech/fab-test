@@ -528,7 +528,7 @@ def build_sqldb_test_command(
               "--exclude-test-names": getattr(args, "sqldb_test_exclude_names", ""),
               "--schemas": getattr(args, "sqldb_test_schemas", ""),
               "--exclude-schemas": getattr(args, "sqldb_test_exclude_schemas", ""),
-              "--limit-failed": getattr(args, "sqldb_test_limit_failed", 0)}
+              "--limit-failed": getattr(args, "sqldb_test_limit_failed", 0), "--workspace-name": database.workspace}
     command += [part for flag, value in fields.items() if value for part in (flag, str(value))]
     return command + (["--interactive"] if getattr(args, "interactive", False) else [])
 

@@ -328,3 +328,29 @@ def test_given_no_test_ran_should_write_no_native_txt_and_record_no_path(tmp_pat
     _, envelope = _run(tmp_path)
 
     assert (envelope["native_output_path"], (tmp_path / "out" / "native.txt").exists()) == ("", False)
+
+
+@pytest.mark.parametrize(("workspace", "subject"), [("Dev", "Dev / Orders"), ("", "Orders")])
+def test_given_a_remote_database_should_head_the_report_with_its_workspace_and_name(tmp_path, database, monkeypatch,
+                                                                                    workspace, subject):
+    """Remote mode has no local folder, so the report must not name one that doesn't exist."""
+    monkeypatch.setenv("ANALYZER_REPORT", "1")
+
+    _run(tmp_path, *(("--workspace-name", workspace) if workspace else ()))
+
+    html = (tmp_path / "out" / "report.html").read_text(encoding="utf-8")
+    assert f"<title>sqldb-test — {subject}</title>" in html
+    assert f'<p class="meta"><code>{subject}</code>' in html
+    assert "Orders.SQLDatabase" not in html
+
+
+def test_given_a_repository_folder_should_head_the_report_with_the_database_and_its_folder(tmp_path, database,
+                                                                                           monkeypatch):
+    monkeypatch.setenv("ANALYZER_REPORT", "1")
+    folder = _local_folder(tmp_path, "tests.order_total@multiplies_quantity_by_price",
+                           "tests.order_total@adds_sales_tax")
+
+    _run(tmp_path, "--workspace-name", "Dev", folder=folder)
+
+    html = (tmp_path / "out" / "report.html").read_text(encoding="utf-8")
+    assert f"<title>sqldb-test — Dev / Orders ({folder})</title>" in html

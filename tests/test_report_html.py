@@ -197,6 +197,18 @@ def test_given_an_envelope_analyzer_should_title_the_report_with_the_command(env
 
 
 @pytest.mark.fab_test
+def test_given_a_subject_should_name_it_in_place_of_the_artifact_path():
+    """A deployed item has no local folder: the heading names where it was tested instead."""
+    envelope = {**_envelope([]), "analyzer": "sqldb_test", "artifact_path": "C:/run/Orders.SQLDatabase"}
+
+    html = render_report(envelope, subject="Dev / Orders")
+
+    assert "<title>sqldb-test — Dev / Orders</title>" in html
+    assert '<p class="meta"><code>Dev / Orders</code> — status:' in html
+    assert "C:/run" not in html
+
+
+@pytest.mark.fab_test
 def test_given_a_titled_report_should_leave_the_envelope_analyzer_unchanged():
     """Telemetry and CI annotations read the envelope's name; the title is display only."""
     envelope = {**_envelope([]), "analyzer": "pbir_a11y"}

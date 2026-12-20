@@ -50,6 +50,7 @@ class Database:
     server: str = ""
     database: str = ""
     problem: str = ""
+    workspace: str = ""
 
 
 def resolve_sqldb_mode(args: argparse.Namespace) -> ResolvedMode:
@@ -89,6 +90,18 @@ def _pair(wanted: str, deployed: list[dict[str, Any]], workspace: str) -> Databa
     names = [item["displayName"] for item in deployed]
     shown = f"Closest candidates: {', '.join(names[:_LISTED_CANDIDATES])}." if names else "It has no SQL databases."
     return Database(wanted, problem=f"No SQL database named '{wanted}' in workspace {workspace}. {shown}")
+
+
+def _workspace_label(client: Any, asked: str, workspace: str) -> str:
+    """The workspace's display name for the report heading; its GUID when Fabric can't say."""
+    if not _GUID.match(asked.strip()):
+        return asked.strip()
+    try:
+        listed = client.list_workspaces()
+    except (FabricServiceClientError, AzureError):
+        return workspace
+    return next((w["displayName"] for w in listed if str(w.get("id", "")).lower() == workspace.lower()
+                 and w.get("displayName")), workspace)
 
 
 def _connection(database: Database, workspace: str, token: str) -> Database:
@@ -162,7 +175,8 @@ def _discover(args: argparse.Namespace) -> list[Path]:
         args.sqldb_test_listed_workspace = workspace if enumerating else ""
         databases = {path: Database(name, problem=problems[path]) if path in problems
                      else _pair(name, deployed, workspace) for path, name in wanted.items()}
-        databases = {_named(path, db): db for path, db in databases.items()}
+        label = _workspace_label(client, str(mode.workspace), workspace)
+        databases = {_named(path, db): replace(db, workspace=label) for path, db in databases.items()}
         if not args.dry_run:
             databases = {path: db if db.problem else _connection(db, workspace, client.access_token)
                          for path, db in databases.items()}

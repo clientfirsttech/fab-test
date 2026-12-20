@@ -139,12 +139,13 @@ def test_given_a_resolved_database_should_pass_where_to_connect_to_the_wrapper(_
 
     artifact = tmp_path / "Orders.SQLDatabase"
     args = build_parser().parse_args(["sqldb-test"])
-    args.sqldb_test_databases = {artifact: Database("Orders", "id-1", "srv.fabric", "db-1")}
+    args.sqldb_test_databases = {artifact: Database("Orders", "id-1", "srv.fabric", "db-1", workspace="Dev")}
 
     command = build_command("sqldb_test", artifact, args, tmp_path / "out")
 
     assert command[command.index("--database-name"):] == [
-        "--database-name", "Orders", "--item-id", "id-1", "--server", "srv.fabric", "--database", "db-1"]
+        "--database-name", "Orders", "--item-id", "id-1", "--server", "srv.fabric", "--database", "db-1",
+        "--workspace-name", "Dev"]
 
 
 def test_given_no_resolved_server_should_write_an_error_envelope_and_exit_1(tmp_path):

@@ -49,6 +49,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--output-path", required=True, help="Path to write the envelope JSON")
     parser.add_argument("--database-name", default="", help="The deployed database's display name")
     parser.add_argument("--item-id", default="", help="The deployed database's Fabric item id")
+    parser.add_argument("--workspace-name", default="", help="The workspace's display name, or its GUID")
     parser.add_argument("--server", default="", help="properties.serverFqdn from Fabric")
     parser.add_argument("--database", default="", help="properties.databaseName from Fabric")
     parser.add_argument("--problem", default="", help="Why discovery couldn't resolve the database")
@@ -191,6 +192,13 @@ def _print(outcome: Outcome, output: Path) -> None:
         print(f"::error::{outcome.message}", file=sys.stderr)
 
 
+def _subject(args: argparse.Namespace, name: str) -> str:
+    """What the report heading names: the deployed database, and the local folder only when one exists."""
+    deployed = " / ".join(part for part in (args.workspace_name, name) if part)
+    folder = Path(args.artifact_path)
+    return f"{deployed} ({folder})" if folder.is_dir() else deployed
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     output = Path(args.output_path)
@@ -202,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
                               duration_ms=timer.elapsed_ms, native_output_path_str=_write_native(outcome, output))
     if outcome.results is not None:
         envelope["test_results"] = outcome.results
-    attach_report(envelope, output)
+    attach_report(envelope, output, subject=_subject(args, name))
     write_envelope(output, envelope)
     _print(outcome, output)
     return outcome.code

@@ -16,6 +16,7 @@ from fab_test.scripts._fabric_get import FabricGetError
 from fab_test.scripts._service_export import ServiceExportError
 from fab_test.scripts._target import select_target
 from fab_test.scripts.fab_test_parser import build_parser
+from fab_test.scripts.playwright_validation.fabric_service_client import FabricServiceClientError
 
 pytestmark = pytest.mark.sqldb_test
 
@@ -28,11 +29,14 @@ _BILLING = "44444444-4444-4444-4444-444444444444"
 class _Client:
     access_token = "tok"
 
-    def __init__(self, items):
+    def __init__(self, items, workspaces=None):
         self.items = items
+        self.workspaces = [{"id": _WS, "displayName": "Dev"}] if workspaces is None else workspaces
 
     def list_workspaces(self):
-        return [{"id": _WS, "displayName": "Dev"}]
+        if isinstance(self.workspaces, Exception):
+            raise self.workspaces
+        return self.workspaces
 
     def list_items(self, workspace_id, item_type):
         assert (workspace_id, item_type) == (_WS, "SQLDatabase")
@@ -50,7 +54,7 @@ def fabric(monkeypatch, tmp_path):
 
     def _client(_args):
         state["clients"] += 1
-        return _Client(state["items"])
+        return _Client(state["items"], state.get("workspaces"))
 
     def _get_json(url, token, *, budget):
         state["gets"].append(url)
@@ -91,7 +95,19 @@ def test_given_a_local_folder_should_resolve_its_deployed_database_by_display_na
     found = _discover(tmp_path, "--workspace", "Dev", "--artifact-dir", str(tmp_path))
 
     assert found == {"orders-folder.SQLDatabase": _sqldb_run.Database(
-        "Orders", _ORDERS, f"{_ORDERS}.database.fabric.microsoft.com", f"db-{_ORDERS}")}
+        "Orders", _ORDERS, f"{_ORDERS}.database.fabric.microsoft.com", f"db-{_ORDERS}", workspace="Dev")}
+
+
+@pytest.mark.parametrize(("listing", "label"), [([{"id": _WS, "displayName": "Dev"}], "Dev"),
+                                                 ([], _WS), (FabricServiceClientError("403"), _WS)])
+def test_given_a_workspace_guid_should_label_it_by_display_name_when_fabric_lists_it(tmp_path, fabric, listing,
+                                                                                    label):
+    """The report heading names the workspace; a GUID stands in when Fabric can't say its name."""
+    fabric["workspaces"] = listing
+
+    found = _discover(tmp_path, f"{_WS}.Workspace/Orders.SQLDatabase")
+
+    assert found["Orders.SQLDatabase"].workspace == label
 
 
 def test_given_no_platform_file_should_pair_by_the_folder_name(tmp_path, fabric):
