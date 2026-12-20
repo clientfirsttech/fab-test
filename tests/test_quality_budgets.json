@@ -108,6 +108,7 @@
   "tests/test_slicer_init_output.py": 11,
   "tests/test_sqldb_connect.py": 8,
   "tests/test_sqldb_procedures_init.py": 5,
+  "tests/test_sqldb_procedures_lint.py": 1,
   "tests/test_sqldb_test_resolution.py": 2,
   "tests/test_sqldb_test_run.py": 1,
   "tests/test_summary_rows.py": 1,

@@ -66,11 +66,12 @@ def test_given_each_caller_doc_should_name_the_fact(fact):
 
 def test_given_the_run_and_init_flags_should_document_each_in_flags_md(monkeypatch):
     run, common = _subcommand(monkeypatch, "sqldb-test"), _subcommand(monkeypatch, "rdl")
-    init = next(action.choices["init"] for action in _sqldb_parser.procedures_parser()._actions
-                if getattr(action, "choices", None) and "init" in action.choices)
+    verbs = next(action.choices for action in _sqldb_parser.procedures_parser()._actions
+                 if getattr(action, "choices", None) and "init" in action.choices)
+    init = verbs["init"]
     section = _section(_read(_SKILL_DIR / "references" / "flags.md"), "### sqldb-test")
 
-    own = (_options(run) - _options(common)) | (_options(init) - {"--help"})
+    own = (_options(run) - _options(common)) | ((_options(init) | _options(verbs["lint"])) - {"--help"})
     missing = sorted(flag for flag in own if f"`{flag}" not in section)
 
     assert missing == [], f"flags.md's sqldb-test section lacks {missing}"

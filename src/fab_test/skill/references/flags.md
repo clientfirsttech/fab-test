@@ -118,9 +118,15 @@ artifact type `SQLDatabase`.
 | `--format text\|json`, `-q`/`--quiet`, `-v`/`--verbose` | `procedures installed added=N kept=N FOLDER` per database / each starter file |
 
 A flag of the run (`--test-names`, `--report`, ...) on `procedures init` exits 2 naming the run.
-`procedures lint` is not built yet (exit 2). Exit codes: init 0, 1 (a database failed), 2 (refusal),
-127 (no driver or identity); the run 0 (passed or skipped), 1 (a test failed or erred), 2 (T-TEST missing),
-127.
+`fab-test sqldb-test procedures lint [TARGET]` checks the local test procedures offline: `TARGET` /
+`--artifact STEM` and `--artifact-dir DIR` as for the run (none checks every database folder),
+`--format text|json` (`{ok, procedures, next}`), `-q`/`--quiet` (`procedures passed|failed e=N FOLDER`;
+findings on stderr), `-v`/`--verbose`. Findings: `PROC-PARSE`, `PROC-NAME`, `PROC-OBJECT`
+([sqldb-test.md](sqldb-test.md)). It writes nothing.
+
+Exit codes: init 0, 1 (a database failed), 2 (refusal), 127 (no driver or identity); lint 0, 1 (findings),
+2 (no database folder), 127 (upstream's install.sql can't be had); the run 0 (passed or skipped), 1 (a test
+failed or erred), 2 (T-TEST missing), 127.
 
 ### local
 

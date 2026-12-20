@@ -36,6 +36,9 @@ jobs:
       - name: Install the SQL driver's system libraries
         run: sudo apt-get update && sudo apt-get install -y libltdl7 libkrb5-3 libgssapi-krb5-2
       - run: pip install "cft-fab-test[sqldb]==1.10.0b11"
+      # Offline: test procedure names, one procedure per file, tested objects. Exit 1 on a finding.
+      - name: Lint test procedures
+        run: fab-test sqldb-test procedures lint --format json
       # Connects to each database and reports its T-TEST state; changes nothing.
       # Exit 1 when a database can't be reached, 127 without credentials.
       - name: Check each database

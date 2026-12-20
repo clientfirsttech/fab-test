@@ -226,6 +226,7 @@ pip install "cft-fab-test[sqldb]"
 export FAB_TEST_ENABLE_SQLDB_TEST=1
 fab-test sqldb-test procedures init --workspace Dev --dry-run   # each connection and T-TEST state; changes nothing
 fab-test sqldb-test procedures init --workspace Dev             # install or upgrade T-TEST, write starter tests
+fab-test sqldb-test procedures lint                             # offline check of the test procedures
 fab-test sqldb-test --workspace Dev                             # remote: every SQL database in the workspace
 fab-test sqldb-test --artifact-dir src --workspace Dev -v       # repository: your *.SQLDatabase folders; one line per test
 fab-test sqldb-test "Dev.Workspace/Sales.SQLDatabase" --report  # one database, by name or GUID
@@ -240,7 +241,7 @@ Results and `native.txt` (each test's raw messages) go to
 
 A pipeline copies [`examples/github-actions/sqldb-tests.yml`](examples/github-actions/sqldb-tests.yml)
 or [`examples/azure-devops/sqldb-tests.yml`](examples/azure-devops/sqldb-tests.yml):
-`procedures init --dry-run` first, then the run, with the service principal from
+`procedures lint` (offline), then `procedures init --dry-run`, then the run, with the service principal from
 secrets. The principal needs **Contributor** or higher in the workspace and the
 tenant setting **Service principals can use Fabric APIs**.
 

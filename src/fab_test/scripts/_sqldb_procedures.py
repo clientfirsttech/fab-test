@@ -228,10 +228,10 @@ def init_main(args: argparse.Namespace) -> int:
     return max((code for _result, code in outcomes), default=0)
 
 
-def lint_main(args: argparse.Namespace) -> int:  # noqa: ARG001 -- the Procedures Lint task replaces this
-    print("  ✗ fab-test sqldb-test procedures lint is not built yet (sqldb-t-test epic, Procedures Lint)",
-          file=sys.stderr)
-    return 2
+def lint_main(args: argparse.Namespace) -> int:
+    from ._sqldb_lint import lint_main as lint
+
+    return lint(args, select_target(args.target, args.artifact, default_type="SQLDatabase"))
 
 
 def procedures_main(args: argparse.Namespace, unknown: list[str]) -> int:
