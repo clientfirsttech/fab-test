@@ -239,6 +239,16 @@ expected, actual); T-TEST missing exits `2`; no driver or no identity exits `127
 Results and `native.txt` (each test's raw messages) go to
 `fab-test-results/sqldb_test/<database>/`.
 
+`--report` writes this page for each database (the gray box hides the run's local folder):
+
+![sqldb-test report: one failed, one erroring and one passing test, with the expected and actual values](images/sqldb-test-report.png)
+
+A run of two or more databases also writes `index.html`:
+
+![fab-test run index: sql-fab-testbed failed with 2 errors; sql-fab-test-brown-field skipped](images/sqldb-test-run-index.png)
+
+To capture these pictures again: `python tools/capture_sqldb_report_screenshots.py --workspace <workspace>`.
+
 A pipeline copies [`examples/github-actions/sqldb-tests.yml`](examples/github-actions/sqldb-tests.yml)
 or [`examples/azure-devops/sqldb-tests.yml`](examples/azure-devops/sqldb-tests.yml):
 `procedures lint` (no database call), then `procedures init --dry-run`, then the run, with the service principal from

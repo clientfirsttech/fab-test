@@ -382,6 +382,28 @@ value. A database with no tests of its own is `skipped` (exit 0) and names `proc
 repository mode, a test procedure in your folder that the database doesn't have is `TTEST-DRIFT`: a
 warning on your machine and an error in CI, because the run tested less than the repository holds.
 
+With `-v`, each test gets one line:
+
+```text
+  FAIL   [tests].[dbo.fabtest_demo_order_total@adds_sales_tax] line 24: order total with 8% tax (expected 21.60, actual 20.00)
+  ERROR  [tests].[dbo.fabtest_demo_order_total@handles_an_empty_order] line 2: Divide by zero error encountered.
+  PASS   [tests].[dbo.fabtest_demo_order_total@multiplies_quantity_by_price]
+sql-fab-testbed: 1 passed, 1 failed, 1 errors, 0 skipped of 3 tests
+```
+
+`--report` writes one page for each database, with the expected and actual values of each test:
+
+<img src="https://github.com/clientfirsttech/fab-test/blob/main/docs/images/sqldb-test-report.png?raw=true" alt="sqldb-test report: one failed, one erroring and one passing test, with the expected and actual values" width="800">
+
+When the run tests two or more databases, `index.html` lists them, and a database with no tests of its
+own shows as skipped:
+
+<img src="https://github.com/clientfirsttech/fab-test/blob/main/docs/images/sqldb-test-run-index.png?raw=true" alt="fab-test run index: sql-fab-testbed failed with 2 errors; sql-fab-test-brown-field skipped" width="800">
+
+The gray box hides the line that names the run's local folder. To capture these pictures again, run
+`python tools/capture_sqldb_report_screenshots.py --workspace <workspace>`. It creates three demo tests,
+runs the report, drops the tests, and saves only pictures with no private values.
+
 fab-test connects as the service principal if one is set, else as your `az login`. `--auth az` or
 `--auth service-principal` chooses one, and `--interactive` signs in through the browser. The identity
 needs **Contributor** or higher in the workspace, which gives full access to its SQL databases
