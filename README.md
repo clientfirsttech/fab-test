@@ -349,7 +349,10 @@ same audience as the agent's data sources.
 deployed Fabric SQL databases. A T-TEST test is a T-SQL procedure in the `[tests]` schema, and each one
 gets its own pass, fail or error row. It is off until its epic ships: set
 `FAB_TEST_ENABLE_SQLDB_TEST=1`, and install the SQL driver with `pip install "cft-fab-test[sqldb]"`
-(pip only; no ODBC driver install).
+(pip only; no ODBC driver install). On Linux the driver also needs three system libraries:
+`sudo apt-get install libltdl7 libkrb5-3 libgssapi-krb5-2` on Ubuntu or Debian, `sudo dnf install libtool-ltdl krb5-libs` on
+RHEL or Fedora ([Microsoft Learn](https://learn.microsoft.com/sql/connect/python/mssql-python/installation#platform-specific-notes)).
+`fab-test doctor` reports any that are missing.
 
 Set up each database once. `procedures init` installs or upgrades T-TEST (upstream's latest
 `install.sql`; running it again with the same script reports `unchanged`). It then writes a starter test,

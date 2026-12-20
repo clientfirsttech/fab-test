@@ -82,7 +82,7 @@ Exit codes: init 0, 2 (refusal, unreadable suite, no answers off a terminal), 13
 ### sqldb-test
 
 Off by default (`FAB_TEST_ENABLE_SQLDB_TEST=1` turns it on); aliases: `t-test`, `sqldb_test`. Needs the SQL
-driver: `pip install "cft-fab-test[sqldb]"`. Runs T-TEST tests in deployed Fabric SQL databases only; local
+driver: `pip install "cft-fab-test[sqldb]"`, and on Linux `sudo apt-get install libltdl7 libkrb5-3 libgssapi-krb5-2`. Runs T-TEST tests in deployed Fabric SQL databases only; local
 `*.SQLDatabase` folders name which databases to test (repository mode). Rules, modes and verdicts:
 [sqldb-test.md](sqldb-test.md).
 

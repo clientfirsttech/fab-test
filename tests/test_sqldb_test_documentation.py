@@ -24,6 +24,7 @@ _SKILL_DIR = _ROOT / ".github" / "skills" / "fab-test"
 _UPSTREAM_SKILL = "https://github.com/uratol/t-test/blob/master/.github/skills/t-test/SKILL.md"
 _EXAMPLES = [_ROOT / "docs" / "examples" / "github-actions" / "sqldb-tests.yml",
              _ROOT / "docs" / "examples" / "azure-devops" / "sqldb-tests.yml"]
+_LINUX_LIBRARIES = "libltdl7 libkrb5-3 libgssapi-krb5-2"  # the driver's Ubuntu packages (Microsoft Learn)
 _RULES = sorted(set(re.findall(r'"(TTEST-[A-Z]+)"', "".join(
     (_ROOT / "src" / "fab_test" / "scripts" / name).read_text(encoding="utf-8")
     for name in ("invoke_sqldb_test.py",)))))
@@ -56,7 +57,7 @@ def _options(parser) -> set[str]:
 
 
 @pytest.mark.parametrize("fact", ["fab-test sqldb-test", "FAB_TEST_ENABLE_SQLDB_TEST=1", "procedures init",
-                                  "T-TEST"])
+                                  "T-TEST", _LINUX_LIBRARIES])
 def test_given_each_caller_doc_should_name_the_fact(fact):
     missing = [name for name, text in _caller_docs() if fact not in text]
 
@@ -114,6 +115,7 @@ def test_given_a_pipeline_example_should_check_then_run_with_the_pinned_version(
     text = _read(example)
 
     assert f'cft-fab-test[sqldb]=={__version__}' in text
+    assert "ubuntu-latest" not in text or text.index(_LINUX_LIBRARIES) < text.index("pip install")
     assert "FAB_TEST_ENABLE_SQLDB_TEST" in text
     assert text.index("sqldb-test procedures init") < text.index("fab-test sqldb-test --")
     assert "--dry-run" in text.split("fab-test sqldb-test --")[0]

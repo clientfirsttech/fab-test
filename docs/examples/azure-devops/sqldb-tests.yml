@@ -6,7 +6,8 @@
 # principal needs Contributor or higher in the workspace and the tenant setting
 # "Service principals can use Fabric APIs". Keep the `fabric-service-principal`
 # variable group off pipelines that build fork pull requests.
-# Windows is the agent fab-test's own live tests use for the SQL driver.
+# On Linux the SQL driver needs three system libraries (Microsoft Learn,
+# "Install mssql-python"); a Windows agent needs none.
 trigger:
   branches:
     include: [main]
@@ -21,7 +22,7 @@ schedules:
     always: true
 
 pool:
-  vmImage: windows-latest
+  vmImage: ubuntu-latest
 
 variables:
   - group: fabric-service-principal  # FABRIC_WORKSPACE_ID, FABRIC_TENANT_ID, FABRIC_CLIENT_ID, FABRIC_CLIENT_SECRET (secret)
@@ -30,6 +31,8 @@ steps:
   - task: UsePythonVersion@0
     inputs:
       versionSpec: "3.12"
+  - script: sudo apt-get update && sudo apt-get install -y libltdl7 libkrb5-3 libgssapi-krb5-2
+    displayName: Install the SQL driver's system libraries
   - script: pip install "cft-fab-test[sqldb]==1.10.0b11"
     displayName: Install fab-test
   # Connects to each database and reports its T-TEST state; changes nothing.

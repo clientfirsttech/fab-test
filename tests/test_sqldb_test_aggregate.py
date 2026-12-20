@@ -150,3 +150,23 @@ def test_given_a_bad_environment_value_should_stop_naming_the_variable(_enabled,
         _resolved(monkeypatch, env={"FAB_TEST_SQLDB_TEST_AUTH": "browser"})
 
     assert str(exc.value) == "FAB_TEST_SQLDB_TEST_AUTH must be az or service-principal, got 'browser'"
+
+
+@pytest.mark.parametrize(("system", "found", "missing"), [
+    ("linux", {"ltdl": "libltdl.so.7", "gssapi_krb5": "libgssapi_krb5.so.2"}, []),
+    ("linux", {"gssapi_krb5": "libgssapi_krb5.so.2"}, ["ltdl"]),
+    ("linux", {}, ["ltdl", "gssapi_krb5"]),
+    ("win32", {}, []),  # the Windows wheel carries everything
+])
+def test_given_a_platform_should_name_the_drivers_missing_system_libraries(system, found, missing):
+    assert settings.missing_system_libraries(system, found.get) == missing
+
+
+def test_given_linux_without_the_drivers_libraries_should_make_the_doctor_row_an_error_naming_the_install():
+    row = {"name": "sqldb_test", "ready": True, "status": "ok", "reason": "workspace set"}
+
+    result = settings.sqldb_readiness(row, driver_found=True, missing_libraries=["ltdl"])
+
+    assert (result["ready"], result["status"]) == (False, "error")
+    assert result["reason"] == "the SQL driver's system libraries are missing: ltdl"
+    assert "sudo apt-get install libltdl7 libkrb5-3 libgssapi-krb5-2" in result["remediation"]

@@ -101,6 +101,19 @@ def test_given_an_unclassified_failure_should_say_it_could_not_connect_without_a
                               "Connection string parsing failed: Unknown keyword 'x'")
 
 
+def test_given_the_drivers_system_libraries_are_missing_should_fail_once_with_127_naming_them(driver):
+    # mssql-python's words on Linux without libltdl or Kerberos (Microsoft Learn, mssql-python troubleshooting).
+    driver["outcomes"] = [_DriverError(None, None, "Driver Error: Connection operation failed; DDBC Error: Failed to "
+                                                   "load the driver. Please read the documentation to install the "
+                                                   "required dependencies.")]
+
+    with pytest.raises(sql.SqlConnectError) as exc:
+        sql.connect(_SERVER, "db-1", _identity(), budget=60)
+
+    assert (exc.value.code, len(driver["calls"])) == (127, 1)
+    assert "sudo apt-get install libltdl7 libkrb5-3 libgssapi-krb5-2" in str(exc.value)
+
+
 @pytest.mark.parametrize(("native", "remedy"), [
     (18456, "CREATE USER [<identity name>] FROM EXTERNAL PROVIDER"),
     (916, "CREATE USER [<identity name>] FROM EXTERNAL PROVIDER"),

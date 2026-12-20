@@ -221,6 +221,7 @@ deployed Fabric SQL databases. It is off until its epic ships, and it needs the 
 driver:
 
 ```bash
+sudo apt-get install libltdl7 libkrb5-3 libgssapi-krb5-2   # Linux only: the driver's system libraries
 pip install "cft-fab-test[sqldb]"
 export FAB_TEST_ENABLE_SQLDB_TEST=1
 fab-test sqldb-test procedures init --workspace Dev --dry-run   # each connection and T-TEST state; changes nothing

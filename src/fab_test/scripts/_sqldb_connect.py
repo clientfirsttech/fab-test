@@ -20,7 +20,7 @@ from azure.core.exceptions import ClientAuthenticationError
 
 from ._credentials import build_azure_credential, data_agent_auth, redact_secrets, resolve_service_principal
 from ._http_policy import backoff
-from ._sqldb_settings import DRIVER_INSTALL
+from ._sqldb_settings import DRIVER_INSTALL, SYSTEM_LIBRARIES_INSTALL
 
 SQL_SCOPE = "https://database.windows.net/.default"
 SQL_ATTR_LOGIN_TIMEOUT = 103  # ODBC's login-timeout attribute, in seconds
@@ -39,6 +39,7 @@ _LOGIN_REFUSED = frozenset({18456, 18470, 916, 4060})
 _TRANSIENT_SQLSTATES = frozenset({"HYT00", "HYT01", "08S01", "08007", "40001", "40003", "08001"})
 _DNS = re.compile(r"no such host|getaddrinfo|name or service not known|could not resolve", re.IGNORECASE)
 _CERTIFICATE = re.compile(r"certificate", re.IGNORECASE)
+_NO_LIBRARIES = re.compile(r"failed to load the driver", re.IGNORECASE)
 
 
 class SqlConnectError(Exception):
@@ -117,6 +118,9 @@ def _final(exc: BaseException, host: str, database: str, identity: SqlIdentity) 
             f"{host} refused {identity.label} for database {database} (error {native}): {said} Give it a user in "
             "the database: CREATE USER [<identity name>] FROM EXTERNAL PROVIDER; then add it to db_owner, or to "
             "db_ddladmin plus db_datareader and db_datawriter.")
+    if _NO_LIBRARIES.search(said):
+        return SqlConnectError(f"the SQL driver could not load its system libraries: {SYSTEM_LIBRARIES_INSTALL}. "
+                               "Then run `fab-test doctor`.", 127)
     if _DNS.search(said):
         return SqlConnectError(f"cannot resolve {host}: check the network connection, the host name, or the proxy.")
     if _CERTIFICATE.search(said):

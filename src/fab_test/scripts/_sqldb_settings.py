@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import os
+from collections.abc import Callable
 from typing import Any
 
 AUTH_CHOICES = ("az", "service-principal")
@@ -17,6 +18,12 @@ DRIVER_INSTALL = 'pip install "cft-fab-test[sqldb]"'
 DEFAULTS: dict[str, Any] = {"schemas": "", "limit_failed": 0, "auth": ""}
 DESTS = {"schemas": "sqldb_test_schemas", "limit_failed": "sqldb_test_limit_failed", "auth": "sqldb_test_auth"}
 ENV_VARS = {key: f"FAB_TEST_SQLDB_TEST_{key.upper()}" for key in DEFAULTS}
+# The Windows wheel carries everything; on Linux the driver loads these at its first connect (Microsoft Learn,
+# "Install mssql-python": platform-specific notes). ctypes.util.find_library names.
+LINUX_LIBRARIES = ("ltdl", "gssapi_krb5")
+SYSTEM_LIBRARIES_INSTALL = ("Ubuntu/Debian: sudo apt-get install libltdl7 libkrb5-3 libgssapi-krb5-2; "
+                            "RHEL/Fedora: sudo dnf install libtool-ltdl krb5-libs; "
+                            "Alpine: apk add libltdl krb5-libs libstdc++")
 CHECK_HINT = ("To check each database's connection and T-TEST, run `fab-test sqldb-test procedures init "
               "--dry-run`")
 
@@ -71,8 +78,13 @@ def apply_settings(args: argparse.Namespace) -> None:
         setattr(args, dest, from_environment if from_environment is not None else block.get(key, DEFAULTS[key]))
 
 
-def sqldb_readiness(row: dict[str, Any], *, driver_found: bool) -> dict[str, Any]:
-    """The cloud readiness row, refused without the SQL driver.
+def missing_system_libraries(system: str, find: Callable[[str], str | None]) -> list[str]:
+    """The system libraries the SQL driver needs on this platform that ``find`` can't locate."""
+    return [name for name in LINUX_LIBRARIES if not find(name)] if system.startswith("linux") else []
+
+
+def sqldb_readiness(row: dict[str, Any], *, driver_found: bool, missing_libraries: list[str] = ()) -> dict[str, Any]:
+    """The cloud readiness row, refused without the SQL driver or, on Linux, the system libraries it loads.
 
     `doctor` makes no network call, so a ready row's reason points at the command
     that connects to each database and reports its T-TEST state (doctor prints
@@ -81,4 +93,8 @@ def sqldb_readiness(row: dict[str, Any], *, driver_found: bool) -> dict[str, Any
     if not driver_found:
         return {**row, "ready": False, "status": "error", "reason": "the SQL driver (mssql-python) is not installed",
                 "remediation": DRIVER_INSTALL}
+    if missing_libraries:
+        return {**row, "ready": False, "status": "error",
+                "reason": f"the SQL driver's system libraries are missing: {', '.join(missing_libraries)}",
+                "remediation": SYSTEM_LIBRARIES_INSTALL}
     return {**row, "reason": f"{row['reason']}. {CHECK_HINT}"} if row.get("ready") is True else row

@@ -157,11 +157,13 @@ def _cloud_readiness(name: str, args: argparse.Namespace | None) -> dict[str, An
     )
     if name != "sqldb_test":
         return row
+    from ctypes.util import find_library
     from importlib.util import find_spec
 
-    from ._sqldb_settings import sqldb_readiness
+    from ._sqldb_settings import missing_system_libraries, sqldb_readiness
 
-    return sqldb_readiness(row, driver_found=find_spec("mssql_python") is not None)
+    return sqldb_readiness(row, driver_found=find_spec("mssql_python") is not None,
+                           missing_libraries=missing_system_libraries(sys.platform, find_library))
 
 
 def check_readiness(name: str, args: argparse.Namespace | None) -> dict[str, Any]:

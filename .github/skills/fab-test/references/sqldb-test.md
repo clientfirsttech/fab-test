@@ -14,6 +14,7 @@ database itself, use the `sqldb-authoring-cli`, `sqldb-consumption-cli` and `sql
 SqldbTest {
   (FAB_TEST_ENABLE_SQLDB_TEST is not 1) => sqldb-test | t-test | sqldb_test exits 2; off by default until the epic ships
   (no SQL driver) => exit 127 naming pip install "cft-fab-test[sqldb]" (mssql-python; no ODBC driver install); doctor reports it as an error
+  (Linux) => the driver also loads libltdl and Kerberos: sudo apt-get install libltdl7 libkrb5-3 libgssapi-krb5-2 (Ubuntu/Debian) | sudo dnf install libtool-ltdl krb5-libs (RHEL/Fedora); doctor names any that are missing; without them the first connect exits 127 naming the install
   (enabled) => service only: tests deployed databases; workspace resolves --workspace → FABRIC_WORKSPACE_ID → workspace in config
   (remote mode: --workspace or WS.Workspace/NAME.SQLDatabase, no local folder) => every SQLDatabase item in the workspace, or the one named
   (repository mode: local *.SQLDatabase folders) => each folder names its database by .platform metadata.displayName; a folder with no deployed twin is a TTEST-TARGET error

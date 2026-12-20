@@ -76,6 +76,22 @@ $ fab-test pql_lint "Sales Dev.Workspace/Sales.SemanticModel"
 
 `fab-test all` **skips** an analyzer that cannot honor the target and says so, rather than failing the batch — so `fab-test all local/Sales` still runs everything that reads files.
 
+### Service-mode constraints
+
+```
+Constraints {
+  (more than 50 items of one type and no --all) => exit 2 naming --all
+  (one item cannot be exported or is PBIR-Legacy) => that item is named and fails the run (exit 1); the others are still analyzed
+  (a workspace target names no deployed item) => exit 1 listing the closest names
+  (HTTP 401) => the message says the token was rejected and names az login --tenant / FABRIC_TENANT_ID
+  (HTTP 403) => the message names the read access the identity needs
+  (no credential resolves) => exit 127
+  exports are deleted after the run; --keep-export keeps them redacted under fab-test-results/export/<item id>/<Item>.<Type>/
+  (playwright --workspace WS, nothing else naming what to run) => every deployed Report/PaginatedReport, no checkout; --artifact, a target, --artifact-dir (even .), or a dataset selector narrows it instead
+  (a playwright role, paginated-definition, or parameter-values lookup fails) => still rendered, with a warning-level coverage_limited finding naming the fix; status warning, exit unchanged
+}
+```
+
 ### Scope-specific behavior
 
 - `local/NAME` states the Desktop binding, so an ambient `FABRIC_WORKSPACE_ID` will **not** quietly turn the run remote. No running instance has that artifact open → exit `127`.
