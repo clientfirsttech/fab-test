@@ -25,6 +25,8 @@ from __future__ import annotations
 import os
 import sys
 import webbrowser
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from html import escape
 from pathlib import Path
@@ -32,6 +34,7 @@ from typing import Any
 
 from ._analyzer_envelope import normalize_findings, normalize_test_results
 from ._git_context import git_context
+from ._report_cells import evidence_cell, guidance_cell, report_link_cell
 from ._run_timing import format_duration
 
 # Inlined rather than linked, deliberately — see the module docstring.
@@ -76,11 +79,16 @@ div.msg { font-size: 0.85em; }
 #f-error:checked ~ table tr[data-status]:not([data-status="error"]) { display: none; }
 #f-warning:checked ~ table tr[data-status]:not([data-status="warning"]) { display: none; }
 #f-pass:checked ~ table tr[data-status]:not([data-status="pass"]) { display: none; }
+#f-info:checked ~ table tr[data-status]:not([data-status="info"]) { display: none; }
+#f-off:checked ~ table tr[data-status]:not([data-status="off"]) { display: none; }
 .search-box {
   display: block; width: 100%; max-width: 20rem; margin-bottom: 0.75rem;
   padding: 0.35rem 0.6rem; font-size: 0.85rem;
   border: 1px solid #8886; border-radius: 0.4rem; background: transparent; color: inherit;
 }
+.column-filter-label { display: inline-block; margin: 0 0.9rem 0.75rem 0; font-size: 0.85rem; }
+.column-filter { margin-left: 0.35rem; padding: 0.25rem 0.4rem; border: 1px solid #8886; border-radius: 0.4rem;
+  background: transparent; color: inherit; font-size: 0.85rem; }
 .filter-bar table th { cursor: pointer; user-select: none; }
 .filter-bar table th:hover { background: #8882; }
 .sort-arrow { font-size: 0.85em; }
@@ -89,6 +97,18 @@ div.msg { font-size: 0.85em; }
   .empty-msg { color: #aaa; }
 }
 """
+
+# An envelope's `analyzer` names the wrapped tool (telemetry and CI
+# annotations read it, so it stays as it is); a report's title names the
+# command a person typed. Only the names that differ are listed.
+_COMMAND_NAMES = {
+    "pbir_a11y": "a11y",
+    "tabular_editor_bpa": "bpa",
+    "pbir_inspector": "pbir",
+    "pql_test": "pql-test",
+    "pqlint": "pql-lint",
+    "data_agent": "data-agent",
+}
 
 _RULE_HEADERS = ("Rule", "Severity", "Object", "Message")
 _RULE_STATUS_HEADERS = (*_RULE_HEADERS, "Status")
@@ -151,16 +171,21 @@ _SEARCH_SORT_SCRIPT = """<script>
       emptyMsg.hidden = anyVisible;
     }
 
+    // Search and any column dropdowns decide a row together, in one pass, so neither undoes the other.
     var search = bar.querySelector(".search-box");
-    if (search) {
-      search.addEventListener("input", function () {
-        var query = search.value.toLowerCase();
-        rows.forEach(function (row) {
-          row.style.display = row.textContent.toLowerCase().indexOf(query) === -1 ? "none" : "";
+    var pickers = Array.prototype.slice.call(bar.querySelectorAll("select.column-filter"));
+    function applyFilters() {
+      var query = search ? search.value.toLowerCase() : "";
+      rows.forEach(function (row) {
+        var shown = row.textContent.toLowerCase().indexOf(query) !== -1 && pickers.every(function (picker) {
+          return !picker.value || row.cells[Number(picker.dataset.column)].textContent.trim() === picker.value;
         });
-        refreshEmptyMessage();
+        row.style.display = shown ? "" : "none";
       });
+      refreshEmptyMessage();
     }
+    if (search) search.addEventListener("input", applyFilters);
+    pickers.forEach(function (picker) { picker.addEventListener("change", applyFilters); });
     bar.querySelectorAll('input[name="statusFilter"]').forEach(function (radio) {
       radio.addEventListener("change", refreshEmptyMessage);
     });
@@ -199,84 +224,36 @@ def _status_bucket(marker: Any) -> str:
     return _STATUS_BUCKETS.get(str(marker).strip().lower(), "skip")
 
 
-def _evidence_link(label: str, path_str: str, base_dir: Path | None) -> str:
-    """One evidence link, relative to ``base_dir`` (the report's own directory).
-
-    Evidence (Playwright's screenshot/console/network files) lives under a
-    sibling directory of the report, not a descendant of it, so this uses
-    ``os.path.relpath`` rather than ``Path.relative_to`` (which only
-    resolves an ancestor relationship) -- the same distinction that would
-    make `render_index`'s `_link` fail here too if it were reused as-is.
-    """
-    try:
-        href = (
-            Path(os.path.relpath(str(Path(path_str).resolve()), start=str(base_dir.resolve()))).as_posix()
-            if base_dir is not None
-            else Path(path_str).as_posix()
-        )
-    except ValueError:
-        href = Path(path_str).as_posix()
-    return f'<a href="{escape(href)}">{escape(label)}</a>'
-
-
-def _report_link_cell(link: Any) -> str:
-    """Render a row's ``{label, href}`` deep link to the live report page/bookmark.
-
-    Unlike evidence (a sibling file on disk), ``href`` is an external,
-    already-absolute URL -- no ``base_dir``-relative resolution applies.
-    """
-    if not link or not link.get("href"):
-        return ""
-    href = escape(link["href"])
-    label = escape(link.get("label") or link["href"])
-    return f'<a href="{href}" target="_blank" rel="noopener noreferrer">{label}</a>'
-
-
-def _evidence_cell(evidence: Any, base_dir: Path | None) -> str:
-    """Render a row's evidence dict (``{label: path}``) as space-joined links."""
-    if not evidence:
-        return ""
-    return " ".join(
-        _evidence_link(label, path_str, base_dir)
-        for label, path_str in evidence.items()
-        if path_str
-    )
-
-
 def _table(
     headers: tuple[str, ...],
     rows: list[tuple],
     class_index: int,
     status_index: int | None = None,
     msg_index: int | None = None,
-    evidence_index: int | None = None,
-    report_link_index: int | None = None,
-    base_dir: Path | None = None,
+    renderers: dict[int, Callable[[Any], str]] | None = None,
+    buckets: list[str] | None = None,
 ) -> str:
     """Render one findings table. ``class_index`` selects the severity cell.
 
     ``status_index``, when given, additionally drives row colouring (over
     ``class_index``) and tags each row with ``data-status`` for the CSS
     filter -- used only by the full-list view, so existing findings-only
-    callers render exactly as before. ``evidence_index``, when given,
-    renders that column's value (a ``{label: path}`` dict) as links
-    instead of escaped text -- used only when a `test_results` row
-    actually carries evidence (see `normalize_test_results`).
-    ``report_link_index``, when given, renders that column's value (a
-    ``{label, href}`` dict) as a single external link -- used only when a
-    `test_results` row actually carries a report deep link.
+    callers render exactly as before. ``renderers`` maps a column index to
+    the function that renders its value as HTML instead of escaped text: an
+    evidence ``{label: path}`` dict, a ``{label, href}`` report deep link or a
+    rule's ``source_urls`` (``_report_cells``), each given only when some row
+    carries one. ``buckets``, one per row, sets ``data-status`` directly for
+    a page whose filter isn't a row's status (`fab-test rules`).
     """
+    renderers = renderers or {}
     head = "".join(f"<th>{escape(h)}</th>" for h in headers)
     body = []
-    for row in rows:
+    for row_number, row in enumerate(rows):
         row_msg_index = msg_index if msg_index is not None else len(row) - 1
         cells = []
         for index, value in enumerate(row):
-            if index == evidence_index:
-                cells.append(f"<td>{_evidence_cell(value, base_dir)}</td>")
-                continue
-            if index == report_link_index:
-                cells.append(f"<td>{_report_link_cell(value)}</td>")
+            if index in renderers:
+                cells.append(f"<td>{renderers[index](value)}</td>")
                 continue
             css = "sev" if index == class_index else ("msg" if index == row_msg_index else "")
             attr = f' class="{css}"' if css else ""
@@ -284,7 +261,8 @@ def _table(
         marker = row[status_index] if status_index is not None else row[class_index]
         css_class = _row_class(marker)
         class_attr = f' class="{css_class}"' if css_class else ""
-        data_attr = f' data-status="{_status_bucket(marker)}"' if status_index is not None else ""
+        bucket = buckets[row_number] if buckets is not None else _status_bucket(marker)
+        data_attr = f' data-status="{bucket}"' if status_index is not None else ""
         body.append(f"<tr{class_attr}{data_attr}>{''.join(cells)}</tr>")
     return (
         f"<table><thead><tr>{head}</tr></thead>"
@@ -293,15 +271,17 @@ def _table(
 
 
 def report_table(headers: tuple[str, ...], rows: list[tuple], *, class_index: int, status_index: int,
-                 msg_index: int) -> str:
-    """The filterable table every fab-test report uses, for a page that builds its own rows (PBIR's two rule sets)."""
-    return _filterable_table(headers, rows, class_index=class_index, status_index=status_index, msg_index=msg_index)
+                 msg_index: int, **options: Any) -> str:
+    """The filterable table every fab-test report uses, for a page that builds its own rows (PBIR's two rule sets,
+    `fab-test rules`). ``options`` are `_filterable_table`'s renderers and filters (a `TableFilters`)."""
+    return _filterable_table(headers, rows, class_index=class_index, status_index=status_index, msg_index=msg_index,
+                             **options)
 
 
-def _filter_controls() -> str:
-    """Four radio-input tabs, checked state driving the CSS in ``_STYLE``."""
+def _filter_controls(filters: tuple[tuple[str, str], ...] = _STATUS_FILTERS) -> str:
+    """One radio-input tab per filter, checked state driving the CSS in ``_STYLE``."""
     parts = []
-    for key, label in _STATUS_FILTERS:
+    for key, label in filters:
         checked = " checked" if key == "all" else ""
         parts.append(
             f'<input type="radio" name="statusFilter" id="f-{key}"{checked}>'
@@ -310,15 +290,34 @@ def _filter_controls() -> str:
     return "".join(parts)
 
 
+@dataclass(frozen=True)
+class TableFilters:
+    """A page's own filter: its buttons, each row's button (``buckets``), and columns given a dropdown."""
+
+    buttons: tuple[tuple[str, str], ...] = _STATUS_FILTERS
+    buckets: list[str] | None = None
+    columns: tuple[int, ...] = ()
+
+
+def _column_filters(headers: tuple[str, ...], rows: list[tuple], columns: tuple[int, ...]) -> str:
+    """A dropdown per column in ``columns``, starting on All and listing each value in that column once."""
+    pickers = []
+    for column in columns:
+        values = sorted({str(row[column]) for row in rows}, key=str.lower)
+        options = "".join(f'<option value="{escape(v)}">{escape(v)}</option>' for v in values)
+        pickers.append(f'<label class="column-filter-label">{escape(headers[column])}<select class="column-filter" '
+                       f'data-column="{column}"><option value="">All</option>{options}</select></label>')
+    return "".join(pickers)
+
+
 def _filterable_table(
     headers: tuple[str, ...],
     rows: list[tuple],
     class_index: int,
     status_index: int,
     msg_index: int | None = None,
-    evidence_index: int | None = None,
-    report_link_index: int | None = None,
-    base_dir: Path | None = None,
+    renderers: dict[int, Callable[[Any], str]] | None = None,
+    filters: TableFilters = TableFilters(),
 ) -> str:
     """A full test-result table with a status filter, search box, and column sort.
 
@@ -332,13 +331,12 @@ def _filterable_table(
         class_index=class_index,
         status_index=status_index,
         msg_index=msg_index,
-        evidence_index=evidence_index,
-        report_link_index=report_link_index,
-        base_dir=base_dir,
+        renderers=renderers,
+        buckets=filters.buckets,
     )
     return (
         '<div class="filter-bar">'
-        f"{_filter_controls()}"
+        f"{_filter_controls(filters.buttons)}{_column_filters(headers, rows, filters.columns)}"
         '<input type="search" class="search-box" placeholder="Search…" aria-label="Search results">'
         f"{table}"
         '<p class="empty-msg" hidden>No matching rows.</p>'
@@ -365,6 +363,8 @@ def _render_test_results_table(rows: list[tuple], base_dir: Path | None) -> str:
     if not present:
         return _filterable_table(_TEST_HEADERS, [row[:5] for row in rows], class_index=4, status_index=4)
     positions = {index: 5 + offset for offset, (index, _header) in enumerate(present)}
+    renderers = {positions[index]: render for index, render in
+                 ((5, lambda value: evidence_cell(value, base_dir)), (6, report_link_cell)) if index in positions}
 
     def cell(row: tuple, index: int) -> Any:
         # Always seconds with one decimal (never "1m05s"), so the numeric column sort orders them;
@@ -379,9 +379,7 @@ def _render_test_results_table(rows: list[tuple], base_dir: Path | None) -> str:
         class_index=4,
         status_index=4,
         msg_index=3,
-        evidence_index=positions.get(5),
-        report_link_index=positions.get(6),
-        base_dir=base_dir,
+        renderers=renderers,
     )
 
 
@@ -424,7 +422,7 @@ def _body(envelope: dict[str, Any], base_dir: Path | None) -> str:
         # Every test conducted, filterable by status -- an analyzer opts in
         # simply by populating this field; no new HTML to write. Supersedes
         # the findings-only table below, since findings is a subset of this.
-        kind, rows = normalize_test_results(test_results)
+        kind, rows = normalize_test_results(test_results, with_links=True)
         if kind == "tests":
             # Evidence (index 5) and report_link (index 6) are both additive
             # columns -- present only when some row actually carries one, so
@@ -432,7 +430,11 @@ def _body(envelope: dict[str, Any], base_dir: Path | None) -> str:
             # it did before either column existed. See
             # `_render_test_results_table` for the four combinations.
             return _render_test_results_table(rows, base_dir)
-        return _filterable_table(_RULE_STATUS_HEADERS, rows, class_index=1, status_index=4, msg_index=3)
+        if any(row[5] for row in rows):  # RDL's and notebook's guidance links; other analyzers carry none
+            return _filterable_table((*_RULE_STATUS_HEADERS, "Learn more"), rows, class_index=1, status_index=4,
+                                     msg_index=3, renderers={5: guidance_cell})
+        return _filterable_table(_RULE_STATUS_HEADERS, [row[:5] for row in rows], class_index=1, status_index=4,
+                                 msg_index=3)
     kind, rows = normalize_findings(envelope.get("findings") or [])
     if not rows:
         return '<p class="none">No findings.</p>'
@@ -462,6 +464,7 @@ def render_report(
     for an analyzer whose page builds its own rows (PBIR).
     """
     analyzer = str(envelope.get("analyzer", "analyzer"))
+    analyzer = _COMMAND_NAMES.get(analyzer, analyzer)
     artifact = str(envelope.get("artifact_path", ""))
     status = str(envelope.get("status", ""))
     message = str(envelope.get("message", ""))

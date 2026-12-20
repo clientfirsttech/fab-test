@@ -1,7 +1,7 @@
 """Find a deployed Fabric Data Agent and build its API URL (Data Agent Testing epic).
 
 The one place that knows the endpoint's shape, so people never hand-build
-``.../dataagents/{id}/aiassistant/openai``. It reuses the Playwright
+``.../v1/mcp/workspaces/{ws}/dataagents/{id}/agent``. It reuses the Playwright
 resolver's name matching and "no match" message (which lists the workspace's
 agents), and adds what Data Agents need: a GUID is an item name too, and two
 agents may share a display name.
@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from ._clouds import fabric_api_root, resolve_cloud
 from .playwright_validation.resolver import (
     ItemNotFoundError,
     ResolvedEnvironment,
@@ -27,8 +28,9 @@ _GUID = re.compile(r"^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")
 
 
 def data_agent_base_url(workspace_id: str, item_id: str) -> str:
-    """The live Assistants-compatible endpoint of one deployed Data Agent."""
-    return f"https://api.fabric.microsoft.com/v1/workspaces/{workspace_id}/dataagents/{item_id}/aiassistant/openai"
+    """The MCP endpoint of one deployed Data Agent (the Assistants API was retired, 2026-12-07)."""
+    root = fabric_api_root(resolve_cloud("public"))  # Data Agent is public-cloud only (see _data_agent_run._client)
+    return f"{root}/v1/mcp/workspaces/{workspace_id}/dataagents/{item_id}/agent"
 
 
 def list_data_agents(client: ServiceClient, workspace_id: str) -> list[dict[str, Any]]:

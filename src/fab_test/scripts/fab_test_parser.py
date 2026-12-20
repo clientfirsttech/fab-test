@@ -23,7 +23,8 @@ from ._fab_test_context import (
     RESULTS_ROOT,
 )
 from ._feature_flags import FEATURE_SPELLINGS, add_disabled_stubs, is_enabled
-from ._feature_parsers import add_enabled_parsers
+from ._flagged_parsers import add_flagged_parsers
+from ._rules_parser import add_rules_parser
 from ._service_flags import add_service_flags, add_workspace_flag
 from ._skill_parser import add_skill_parser
 from ._slicer_contract_run import add_contract_flags
@@ -35,9 +36,7 @@ from .fab_test_registry import (
     _DEFAULT_RDL_RULES,
     _DEFAULT_TE_PATH,
 )
-from .fab_test_registry import (
-    ANALYZER_REGISTRY as _ANALYZER_REGISTRY,
-)
+from .fab_test_registry import ANALYZER_REGISTRY as _ANALYZER_REGISTRY
 from .fab_test_registry import (
     HIDDEN_ANALYZERS as _HIDDEN_ANALYZERS,
 )
@@ -203,14 +202,10 @@ def _add_common_flags(
 
 
 _SUBCOMMAND_ALIASES = {
-    "data-agent": "data_agent",
-    "data_agent": "data_agent",
-    "agent": "data_agent",
-    **dict.fromkeys(FEATURE_SPELLINGS["sqldb_test"], "sqldb_test"),
-    "pql-test": "pql_test",
-    "pql_test": "pql_test",
-    "pql-lint": "pql_lint",
-    "pql_lint": "pql_lint",
+    **{spelling: key for key in ("data_agent", "sqldb_test") for spelling in FEATURE_SPELLINGS[key]},
+    "pql-test": "pql_test", "pql_test": "pql_test",
+    "pql-lint": "pql_lint", "pql_lint": "pql_lint",
+    "fabric-app": "fabric_app", "fabric_app": "fabric_app", "app": "fabric_app", "rayfin": "fabric_app",
     "skills": "skill",
 }
 
@@ -221,6 +216,7 @@ _CANONICAL_TO_REGISTRY_KEY = {
     **{spellings[0]: key for key, spellings in FEATURE_SPELLINGS.items()},
     "pql-test": "pql_test",
     "pql-lint": "pql_lint",
+    "fabric-app": "fabric_app",
 }
 _REGISTRY_KEY_TO_CANONICAL = {v: k for k, v in _CANONICAL_TO_REGISTRY_KEY.items()}
 
@@ -836,7 +832,7 @@ def _add_local_subparser(subs: argparse._SubParsersAction) -> None:
 def _add_clean_tools_subparser(subs: argparse._SubParsersAction) -> None:
     clean_tools_p = subs.add_parser(
         "clean-tools",
-        help="Remove or inspect the .fab-test-tools downloaded-binary cache",
+        help="Remove or inspect the downloaded-tool caches (.fab-test-tools and the per-user cache)",
     )
     clean_tools_p.add_argument(
         "--dry-run",
@@ -1019,6 +1015,7 @@ _SUBPARSER_BUILDERS = (
     add_skill_parser,
     _add_list_subparser,
     _add_explain_subparser,
+    add_rules_parser,
     _add_help_subparser,
 )
 
@@ -1069,7 +1066,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     for add_subparser in _SUBPARSER_BUILDERS:
         add_subparser(subs)
-    add_enabled_parsers(subs, _add_common_flags)
+    add_flagged_parsers(subs, _add_common_flags)
     stubs = add_disabled_stubs(subs)
 
     # Read back from the subparser table rather than maintained by hand, so

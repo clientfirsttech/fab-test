@@ -45,7 +45,7 @@ DoctorAnalyzerEntry {
 Constraints {
   Every analyzer entry carries all five keys, version included, regardless of readiness
   The download cache is keyed by version, so bumping the pin in a fab-test upgrade downloads the new binary rather than reusing whatever an older checkout cached
-  (a local override — an env var or a default_path file — shadows the declared pin) => reason names the variable or file and states the resolved tool will not receive automatic updates, a state a user in it can't fix by upgrading fab-test alone
+  (a local override — an env var — shadows the declared pin) => reason names the variable and states the resolved tool will not receive automatic updates, a state a user in it can't fix by upgrading fab-test alone
 }
 ```
 

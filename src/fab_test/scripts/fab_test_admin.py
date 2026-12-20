@@ -38,6 +38,8 @@ from ._feature_flags import is_enabled, not_enabled_message
 from ._metadata import (
     ANALYZERS,
     BPA_RULES,
+    FABRIC_APP_RULES,
+    NOTEBOOK_RULES,
     PBIR_RULES,
     RDL_RULES,
     metadata_path,
@@ -59,10 +61,12 @@ from ._service_export import ServiceExportError, service_item_type, service_read
 from ._slicer_contract_run import prepare_contracts
 from ._target import TargetError, select_target
 from ._telemetry import eventhouse_rows, lakehouse_rows
-from .fab_test_local import _LOCAL_ANALYZERS, _local_readiness
+from .fab_test_local import _local_readiness, local_analyzers
 from .fab_test_parser import _SUBCOMMAND_ALIASES, _aliases_for, _canonical_name
 from .fab_test_registry import (
     _DEFAULT_BPA_RULES,
+    _DEFAULT_FABRIC_APP_RULES,
+    _DEFAULT_NOTEBOOK_RULES,
     _DEFAULT_PBIR_RULES,
     _DEFAULT_RDL_RULES,
 )
@@ -128,8 +132,9 @@ def _cache_entry_labels(cache_dir: Path) -> list[str]:
     return sorted(labels)
 
 
-def _clean_tools(repo_root: Path, dry_run: bool) -> int:
-    """Remove (or preview removing) the .fab-test-tools cache directory.
+def _clean_tools(repo_root: Path, dry_run: bool, user_cache: Path | None = None) -> int:
+    """Remove (or preview removing) the .fab-test-tools cache directory and, when given, the per-user tool cache
+    (``_tool_cache.py``), where fabric-app keeps gitleaks and its Node helper.
 
     Always a full wipe -- clean-tools is the "start over" command, not a
     selective prune. A version bump in analyzers.json already makes an old
@@ -138,10 +143,28 @@ def _clean_tools(repo_root: Path, dry_run: bool) -> int:
     what was in it.
     """
     cache_dir = repo_root / ".fab-test-tools"
+    user = user_cache if user_cache is not None and user_cache.exists() else None
     if not cache_dir.exists():
-        print("  ✓ fab-test clean-tools: nothing to clean (.fab-test-tools does not exist)")
+        if user is None:
+            print("  ✓ fab-test clean-tools: nothing to clean (.fab-test-tools does not exist)")
+        else:
+            _clean_user_cache(user, dry_run)
         return 0
+    _clean_repo_cache(cache_dir, dry_run)
+    if user is not None:
+        _clean_user_cache(user, dry_run)
+    return 0
 
+
+def _clean_user_cache(cache: Path, dry_run: bool) -> None:
+    if dry_run:
+        print(f"fab-test clean-tools — dry run, would remove {cache}")
+        return
+    shutil.rmtree(cache)
+    print(f"  ✓ fab-test clean-tools: removed {cache}")
+
+
+def _clean_repo_cache(cache_dir: Path, dry_run: bool) -> None:
     entries = _cache_entry_labels(cache_dir)
 
     if dry_run:
@@ -152,13 +175,12 @@ def _clean_tools(repo_root: Path, dry_run: bool) -> int:
         else:
             for f in sorted(p for p in cache_dir.rglob("*") if p.is_file()):
                 print(f"  • {f.relative_to(cache_dir)}")
-        return 0
+        return
 
     shutil.rmtree(cache_dir)
     for label in entries:
         print(f"  ✓ fab-test clean-tools: removed {label}")
     print(f"  ✓ fab-test clean-tools: removed {cache_dir}")
-    return 0
 
 
 # (key, env_var, packaged_default, cast) for every setting resolve_setting
@@ -209,7 +231,10 @@ def _ruleset_rows() -> list[dict[str, Any]]:
     needs to know which ruleset produced it.
     """
     rows = []
-    for key, relative in (("rules.bpa", BPA_RULES), ("rules.pbir", PBIR_RULES), ("rules.rdl", RDL_RULES)):
+    sections = [("rules.bpa", BPA_RULES), ("rules.pbir", PBIR_RULES), ("rules.rdl", RDL_RULES)]
+    flagged = (("notebook", NOTEBOOK_RULES), ("fabric_app", FABRIC_APP_RULES))
+    sections += [(f"rules.{name}", path) for name, path in flagged if is_enabled(name)]
+    for key, relative in sections:
         resolved, origin = resolve_metadata(relative, REPO_ROOT)
         rows.append({"key": key, "value": str(resolved), "origin": origin})
     return rows
@@ -251,7 +276,7 @@ def _doctor_local(args: argparse.Namespace) -> int:
 
     Python version and the Desktop-instance count are read directly, never
     downloaded; the Bridge CLI check is presence-only (see `bridge_cli_path`
-    for why). Each `_LOCAL_ANALYZERS` entry reuses `_local_readiness`, the
+    for why). Each `local_analyzers()` entry reuses `_local_readiness`, the
     same check `fab-test local` itself runs before starting.
     """
     output_format = getattr(args, "output_format", "text")
@@ -290,7 +315,7 @@ def _doctor_local(args: argparse.Namespace) -> int:
     })
 
     would_run = []
-    for name in _LOCAL_ANALYZERS:
+    for name in local_analyzers():
         readiness = _local_readiness(name, args)
         rows.append({"check": name, **readiness})
         if readiness["ready"]:
@@ -466,6 +491,8 @@ def _explain_analyzer(args: argparse.Namespace) -> int:
         "bpa": _DEFAULT_BPA_RULES,
         "pbir": _DEFAULT_PBIR_RULES,
         "rdl": _DEFAULT_RDL_RULES,
+        "notebook": _DEFAULT_NOTEBOOK_RULES,
+        "fabric_app": _DEFAULT_FABRIC_APP_RULES,
     }.get(name)
     rules_path = (
         getattr(args, "bpa_rules_path", None)

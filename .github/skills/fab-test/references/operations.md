@@ -22,6 +22,7 @@ fab-test all --dry-run --artifact SampleModel-PQLAssert
 ```bash
 fab-test bpa -q              # one line per artifact
 fab-test rdl -q              # the same line for a paginated report: `rdl failed e=3 w=3 <envelope>`
+fab-test notebook -q         # and for a notebook: `notebook warning e=0 w=1 <envelope>`
 fab-test bpa -v              # per-finding detail
 fab-test pbir -vv            # resolved command + stdout/stderr
 fab-test rdl -v              # findings table (wrapped, never cut); -vv adds the active/planned rule counts (rdl runs no subprocess, so there is no command or stdout to show)
@@ -84,6 +85,11 @@ fab-test-results/
       envelope.json
       native.json     ← the raw findings list, before test_results is built
       report.html     ← generated, only with --report
+  notebook/
+    <notebook-name>/
+      envelope.json
+      native.json     ← the raw findings list
+      report.html     ← generated, only with --report
   playwright/
     <artifact-stem-or-report-name>/
       envelope.json
@@ -123,29 +129,33 @@ differ in whether the analyzer ran:
 | `passed` | Ran, nothing failed | 0 | — |
 | `warning` | Ran nothing, or findings below the fail threshold | 0 | `::warning::` |
 | `skipped` | A prerequisite was absent, so the analyzer never ran | 0 | — |
-| `failed` | Real findings at or above the fail threshold | 1 | `::error::` |
+| `failed` | Error findings or a run-level policy failure | 1 | `::error::` |
 | `error` | The wrapped tool itself failed | 1 | `::error::` |
 | `timeout` | The tool exceeded `ANALYZER_TIMEOUT` | 1 | `::error::` |
 | `dry-run` | `--dry-run`: the plan only, nothing executed | 0 | — |
 
-A run that executed no tests is `warning`, never `passed`: zero tests passing is
-not a pass, and a green check is how a caller comes to believe tests ran when
-none did.
+For `pql-test`, an empty local run is a `warning`, never `passed`: zero tests
+passing is not a pass. A deployed-model run in CI fails if discovery is empty
+or all tests fail to connect; explicitly skipped results remain `skipped`.
+Unsupported platforms are refused with exit code 126.
 
 ## Tool Resolution and Local Caching
 
 External binaries are resolved in this order:
 
-1. CLI flag (`--tabular-editor-path`, `--inspector-path`)
-2. Environment variable (`TABULAR_EDITOR_PATH`, `PBIR_INSPECTOR_PATH`)
-3. Default relative path (`./TabularEditor/TabularEditor.exe`, `./PBIR-Inspector/PBIRInspectorCLI`)
-4. Cached executable in `.fab-test-tools/<analyzer>/`
-5. Install URL from environment variable (`TABULAR_EDITOR_INSTALL_URL`, `PBIR_INSPECTOR_INSTALL_URL`)
-6. Committed install URL from `analyzers.json` (`tool_install.install_url`)
+1. CLI flag (`--tabular-editor-path`, `--inspector-path`, `--a11y-path`)
+2. Environment variable (`TABULAR_EDITOR_PATH`, `PBIR_INSPECTOR_PATH`, `PBIR_A11Y_PATH`)
+3. Cached executable in the per-user tool cache (`<cache>/<analyzer>/<platform>/<version>/`)
+4. Install URL from environment variable (`TABULAR_EDITOR_INSTALL_URL`, `PBIR_INSPECTOR_INSTALL_URL`)
+5. Committed install URL from `analyzers.json` (`tool_install.install_url`)
+
+No tool is looked up inside the repository. Earlier versions also tried a path relative to the repository root (`./TabularEditor/TabularEditor.exe`, `./PBIR-Inspector/PBIRInspectorCLI`, `./pbir-a11y/dist/cli.js`), so a pull request could commit an executable there and CI would run it. A copy of your own is named with the flag or the environment variable.
 
 The committed `install_url` is useful for local development because it lets a team share a local tool URL (for example, `file:///shared/tools/TabularEditor.zip`) without requiring every developer to set environment variables. CI can still override it with the env var.
 
-Downloaded tools are extracted into `.fab-test-tools/<analyzer>/`, recorded in a marker file, and reused on subsequent runs. This directory is ignored by git so executables are never committed.
+Downloaded tools are extracted into a per-user tool cache, outside every checkout, recorded in a marker file, and reused on subsequent runs: `%LOCALAPPDATA%\fab-test\tools` on Windows, `~/Library/Caches/fab-test/tools` on macOS, `$XDG_CACHE_HOME/fab-test/tools` or `~/.cache/fab-test/tools` elsewhere. `FAB_TEST_TOOL_CACHE` overrides the folder, for a CI cache step. A cache inside the checkout would be whatever the checkout holds, so a pull request could add a "cached" executable that a fresh CI checkout would then run; the marker is read only when it names a file inside its own cache folder. Earlier versions cached under `.fab-test-tools/` at the repository root; fab-test no longer reads it, and `fab-test clean-tools` removes it along with the per-user cache.
+
+`fabric-app`'s gitleaks and Node helper are cached there too, so a project can never supply the tools that check it.
 
 ## Pre-flight Checks
 

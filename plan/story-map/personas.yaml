@@ -30,6 +30,14 @@ personas:
       short, readable result and the next step, without CI-only noise.
     createdAt: 1790708179951
     updatedAt: 1790708179951
+  - id: nroh31exc1jlhpebthvjn8to
+    name: App Developer
+    description: >
+      Builds a Fabric App (Rayfin project, TypeScript + React) and deploys it
+      with `rayfin up`. Wants type, lint, accessibility, budget, version and
+      Rayfin config problems caught locally before deploy, deterministically.
+    createdAt: 1791688081207
+    updatedAt: 1791688081207
   - id: bd5dhqpf414d91ulyndy3sph
     name: Maintainer
     description: >

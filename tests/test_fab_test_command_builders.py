@@ -314,8 +314,9 @@ def test_build_rdl_command_is_not_confused_by_all_s_shared_pbir_rules_path(tmp_p
 
 
 @pytest.mark.fab_test
-def test_build_a11y_command_uses_default_tool_path_when_unresolved(tmp_path):
-    """No _resolved_tool_path / --a11y-path / env var: falls back to the packaged default."""
+def test_build_a11y_command_uses_default_tool_path_when_unresolved(tmp_path, monkeypatch):
+    """No _resolved_tool_path / --a11y-path / env var: falls back to the default placeholder."""
+    monkeypatch.delenv("PBIR_A11Y_PATH", raising=False)
     artifact = tmp_path / "Model.Report"
     artifact.mkdir()
     args = argparse.Namespace(a11y_path=None, fail_on=None)
@@ -325,6 +326,34 @@ def test_build_a11y_command_uses_default_tool_path_when_unresolved(tmp_path):
     idx = cmd.index("--a11y-path")
     assert cmd[idx + 1] == _DEFAULT_A11Y_PATH
     assert "--fail-on" not in cmd
+
+
+@pytest.mark.fab_test
+@pytest.mark.parametrize(
+    ("build", "flag", "env_var", "args"),
+    [
+        (build_bpa_command, "--tabular-editor-path", "TABULAR_EDITOR_PATH",
+         {"tabular_editor_path": None, "file_config": {}}),
+        (build_pbir_command, "--inspector-path", "PBIR_INSPECTOR_PATH",
+         {"inspector_path": None, "file_config": {}}),
+        (build_a11y_command, "--a11y-path", "PBIR_A11Y_PATH", {"a11y_path": None, "fail_on": None}),
+    ],
+)
+def test_given_no_resolved_tool_should_never_name_a_tool_inside_the_repository(
+    build, flag, env_var, args, tmp_path, monkeypatch
+):
+    """A pull request could commit the tool at a path inside the repository, and CI would run it.
+
+    Real runs resolve the tool first; this is the value an unresolved run (``--explain``) shows.
+    """
+    monkeypatch.delenv(env_var, raising=False)
+    artifact = tmp_path / ("Model.SemanticModel" if build is build_bpa_command else "Model.Report")
+    artifact.mkdir()
+
+    cmd = build(artifact, argparse.Namespace(**args), tmp_path / "results")
+
+    named = cmd[cmd.index(flag) + 1]
+    assert named.startswith("<") and named.endswith(">"), named  # a placeholder, never a file a checkout holds
 
 
 @pytest.mark.fab_test

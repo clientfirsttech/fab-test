@@ -34,6 +34,7 @@ from fab_test import __version__ as _FAB_TEST_VERSION
 
 from ._authoring_parser import near_miss
 from ._cli_utils import narrate
+from ._clouds import CloudError
 from ._config import (
     ConfigError,
     apply_verbosity_default,
@@ -45,9 +46,11 @@ from ._fab_test_context import (
     REPO_ROOT,
     RESULTS_ROOT,  # noqa: F401 -- re-exported: tests import this directly from `fab_test`
 )
+from ._fabric_app_cli import prepare_base_ref, prepare_checks, refused_flag
 from ._mode import ModeError, resolve_mode
 from ._report_html import open_report_conflict
 from ._rule_overlay import RuleOverlayError, validate_rule_overlays
+from ._rules_command import run_rules
 from ._run_manifest import RunManifest
 from ._run_targets import (
     _manifest_target,
@@ -66,6 +69,7 @@ from ._slicer_contract_init import contract_args_main
 from ._slicer_contract_run import prepare_contracts
 from ._slicer_init_output import unknown_refusal
 from ._target import TargetError, select_target, workspace_conflict
+from ._tool_cache import user_tool_cache
 
 # Re-exported: `_dispatch_admin_command`'s handler table and `_prepare_target`
 # both still call these directly from fab_test.py's own code.
@@ -148,10 +152,11 @@ def _env(name: str, default: str = "") -> str:
 
 _ADMIN_COMMAND_HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "auth": _auth,
-    "clean-tools": lambda args: _clean_tools(REPO_ROOT, args.dry_run),
+    "clean-tools": lambda args: _clean_tools(REPO_ROOT, args.dry_run, user_tool_cache()),
     "doctor": _doctor,
     "list": _list_analyzers,
     "explain": _explain_analyzer,
+    "rules": run_rules,
     "config": _config_show,
     "init": _init,
     "skill": _skill,
@@ -334,6 +339,8 @@ _PREPARE_STEPS: tuple[Callable[[argparse.Namespace], int | None], ...] = (
     _prepare_target,
     _prepare_paths,
     prepare_contracts,
+    prepare_checks,
+    prepare_base_ref,
 )
 
 
@@ -416,6 +423,8 @@ def _authoring_dispatch(parser: argparse.ArgumentParser, args: argparse.Namespac
         print(f"  ✗ fab-test: {meant}", file=sys.stderr)
         return 2
     noun = getattr(args, "authoring_noun", None)
+    if noun and refused_flag(unknown):
+        parser.error(refused_flag(unknown))
     if noun == "contract":
         return contract_args_main(args, unknown_refusal(parser, args, unknown))
     if noun == "tests":
@@ -443,7 +452,7 @@ def main() -> int:
     if authoring_code is not None:
         return authoring_code
     if unknown:
-        parser.error(f"unrecognized arguments: {' '.join(unknown)}")
+        parser.error(refused_flag(unknown, args.analyzer) or f"unrecognized arguments: {' '.join(unknown)}")
     if args.analyzer == "help":
         # Answered before the config is read: help is what you reach for
         # when something is already wrong, including the config itself.
@@ -458,6 +467,10 @@ def main() -> int:
         return _dispatch_run(args)
     except ScanError as exc:
         print(f"  ✗ fab-test: {exc}. Check the folder's permissions, or pass --artifact-dir.", file=sys.stderr)
+        return 2
+    except CloudError as exc:
+        print(f"  ✗ fab-test: {exc}. Set FABRIC_CLOUD to one of the accepted spellings (PLAYWRIGHT_CLOUD also works).",
+              file=sys.stderr)
         return 2
     finally:
         # Exports are test inputs, not results: gone on every exit path.

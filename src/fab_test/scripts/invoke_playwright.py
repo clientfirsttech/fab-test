@@ -202,7 +202,7 @@ def _test_results_rows(
     test_cases_dir: Path,
     *,
     overall_success: bool,
-    cloud: str = "public",
+    cloud: str | None = None,
     fallback_error: str = "",
 ) -> list[dict[str, Any]]:
     """One row per generated case, using its own result.json when the spec wrote one.
@@ -680,7 +680,7 @@ def _write_embed_error_envelope(
     cases: list[TestCase],
     message: str,
     test_cases_dir: Path | None = None,
-    cloud: str = "public",
+    cloud: str | None = None,
 ) -> int:
     """Write an error envelope for an embed-context failure and return 1.
 

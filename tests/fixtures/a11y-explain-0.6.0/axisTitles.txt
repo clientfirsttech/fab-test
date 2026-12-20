@@ -1,0 +1,5 @@
+
+axisTitles
+  Chart axes need visible titles stating what they represent and the unit of measure.
+  Reference: WCAG 1.3.1
+

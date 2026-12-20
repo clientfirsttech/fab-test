@@ -1,8 +1,8 @@
 """Export deployed items as the on-disk shape the analyzers already read.
 
-Service Targeting epic: `bpa`, `pbir`, `a11y` and `rdl` (and `pql-test`
-under `all --workspace`) never learn about the service. A deployed
-semantic model, report or paginated report is materialized through Fabric
+Service Targeting epic: `bpa`, `pbir`, `a11y`, `rdl` and `notebook` (and
+`pql-test` under `all --workspace`) never learn about the service. A deployed
+semantic model, report, paginated report or notebook is materialized through Fabric
 `getDefinition` into a folder or `.rdl` file, and the existing invoke path
 runs on that -- a facade, not a fork.
 
@@ -26,6 +26,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from ._cli_utils import narrate
+from ._clouds import cloud_note, run_cloud
 from ._credentials import (
     AMBIENT_SOURCE,
     IncompleteServicePrincipalError,
@@ -43,11 +44,14 @@ SERVICE_ITEM_TYPES: dict[str, str] = {
     "a11y": "Report",
     "rdl": "PaginatedReport",
     "pql_test": "SemanticModel",
+    "notebook": "Notebook",
 }
 
 # A report is exported in its stored format: Fabric will not convert a
 # PBIR-Legacy report to PBIR, so asking for PBIR fails the whole operation.
-_DEFINITION_FORMATS = {"SemanticModel": "TMDL"}
+# A notebook asks for Git source by name (Fabric's default today) so the export
+# is always the notebook-content.<ext> a local .Notebook folder holds.
+_DEFINITION_FORMATS = {"SemanticModel": "TMDL", "Notebook": "fabricGitSource"}
 _LEGACY_REASON = "stored as PBIR-Legacy, which the analyzers cannot read; convert to PBIR to test"
 ENUMERATION_LIMIT = 50
 _GUID = re.compile(r"^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$")
@@ -57,7 +61,6 @@ _SECRET_ASSIGNMENT = re.compile(
 )
 _JSON_SECRET = re.compile(r'(?i)("(?:password|pwd|accountkey|sharedaccesskey|client_?secret)"\s*:\s*")[^"]*')
 _CI_VARIABLES = ("CI", "GITHUB_ACTIONS", "TF_BUILD")
-_FABRIC_SCOPE = "https://api.fabric.microsoft.com/.default"
 _WINDOWS_PATH_TOO_LONG = 206  # ERROR_FILENAME_EXCED_RANGE
 _WINDOWS_MAX_PATH = 260
 
@@ -130,13 +133,15 @@ def service_readiness(args: argparse.Namespace) -> str:
     """
     status = probe_credentials(getattr(args, "playwright_env_file", None))
     detail = redact_secrets(status.detail or "")
+    note = cloud_note()
     if status.verified:
-        return f"service mode: {detail} (unverified until a run; see `fab-test auth status`)"
+        return "; ".join(filter(None, (
+            f"service mode: {detail} (unverified until a run; see `fab-test auth status`)", note)))
     if status.source == AMBIENT_SOURCE and not az_cli_available():
         detail += "; the Azure CLI (`az`) is not installed, so `az login` is not available here"
     fix = redact_secrets(status.remediation or "")
     interactive = "" if interactive_refusal(_probe_args(args)) else "; or pass --interactive"
-    return f"service mode: {'. '.join(filter(None, (detail, fix)))}{interactive}"
+    return "; ".join(filter(None, (f"service mode: {'. '.join(filter(None, (detail, fix)))}{interactive}", note)))
 
 
 def _probe_args(args: argparse.Namespace) -> argparse.Namespace:
@@ -151,8 +156,10 @@ def _interactive_client() -> Any:
     from .playwright_validation.fabric_service_client import FabricServiceClient
 
     # No cache_persistence_options: the token lives in memory only.
-    token = InteractiveBrowserCredential().get_token(_FABRIC_SCOPE).token
-    return FabricServiceClient.from_access_token(token, credential_source="interactive")
+    cloud = run_cloud()
+    credential = InteractiveBrowserCredential(authority=cloud.authority_host)
+    token = credential.get_token(cloud.fabric_scope).token
+    return FabricServiceClient.from_access_token(token, cloud=cloud.name, credential_source="interactive")
 
 
 def build_service_client(args: argparse.Namespace) -> Any:

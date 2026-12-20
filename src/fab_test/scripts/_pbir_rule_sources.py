@@ -11,16 +11,15 @@ from __future__ import annotations
 
 import contextlib
 import json
-import os
 from pathlib import Path
 from typing import Any
 
+from ._ci import under_ci
 from ._slicer_contract_run import report_display_name, report_logical_id
 from ._slicer_rules import RULE_PREFIX
 
 RULES, CONTRACT = "rules", "contract"
 UNAPPLIED_RULE = f"{RULE_PREFIX}unapplied"
-_CI_VARIABLES = ("CI", "GITHUB_ACTIONS", "TF_BUILD")
 
 
 def source_of(rule_id: str) -> str:
@@ -63,15 +62,10 @@ def unpaired_reason(report: Path, unapplied: str = "") -> str:
     return f"no *.odcs.yaml under --artifact-dir or fab-tests/ has fabTestReport {logical_id}; only the PBIR rules run"
 
 
-def _set(value: str | None) -> bool:
-    """A CI variable that is on: `CI=false` and `CI=0` are not CI."""
-    return (value or "").strip().lower() not in ("", "0", "false", "no")
-
-
 def unapplied_finding(reason: str) -> dict[str, Any]:
     """A contract that exists for a report but couldn't apply: a warning, and an error under CI (Service Mode
     Parity decision 1), so a pipeline never goes green on checks it skipped."""
-    severity = "error" if any(_set(os.environ.get(name)) for name in _CI_VARIABLES) else "warning"
+    severity = "error" if under_ci() else "warning"
     return {"rule": UNAPPLIED_RULE, "severity": severity, "object": "slicer contract", "source": CONTRACT,
             "message": f"slicer contract not applied: {reason}"}
 

@@ -38,7 +38,7 @@ class FabricToken:
     """Access token and tenant/cloud context for Fabric REST calls."""
 
     access_token: str
-    cloud: str = "public"
+    cloud: str | None = None  # None: the run's cloud (FABRIC_CLOUD)
 
 
 def _api_headers(token: FabricToken) -> dict[str, str]:

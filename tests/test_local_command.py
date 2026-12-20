@@ -15,6 +15,7 @@ import subprocess
 import pytest
 
 from fab_test.scripts.fab_test import _LOCAL_ANALYZERS, _run_local
+from fab_test.scripts.fab_test_local import local_analyzers
 
 
 def _write_pbip_project(root, name):
@@ -72,7 +73,7 @@ def test_local_runs_every_analyzer_when_all_are_ready(tmp_path, monkeypatch):
     exit_code = _run_local(_local_args(tmp_path, output_dir))
 
     assert exit_code == 0
-    assert called == list(_LOCAL_ANALYZERS)
+    assert called == list(local_analyzers())
 
 
 @pytest.mark.fab_test
@@ -98,7 +99,19 @@ def test_local_skips_analyzer_with_missing_prerequisite_without_failing(tmp_path
 
     assert exit_code == 0
     assert "bpa" not in called
-    assert set(called) == set(_LOCAL_ANALYZERS) - {"bpa"}
+    assert set(called) == set(local_analyzers()) - {"bpa"}
+
+
+@pytest.mark.fab_test
+@pytest.mark.parametrize(("flag", "runs"), [("0", False), ("1", True)])
+@pytest.mark.parametrize("name", ["notebook", "fabric_app"])
+def test_given_a_flagged_analyzer_should_run_it_in_local_only_while_its_flag_is_on(monkeypatch, name, flag, runs):
+    for other in ("notebook", "fabric_app"):
+        monkeypatch.setenv(f"FAB_TEST_ENABLE_{other.upper()}", "1")
+    monkeypatch.setenv(f"FAB_TEST_ENABLE_{name.upper()}", flag)
+
+    assert (name in local_analyzers()) is runs
+    assert set(local_analyzers()) - {name} == set(_LOCAL_ANALYZERS) - {name}
 
 
 @pytest.mark.fab_test

@@ -1,6 +1,6 @@
 ---
 name: fab-test
-description: fab-test CLI reference for running Fabric artifact analyzers locally and against a workspace (fab-test 1.10.0b6). Covers all subcommands, flags, results, slicer contracts, and Data Agent test suites (writing, editing, running), and how fab-test differs from pytest. Use when invoking, troubleshooting, or extending artifact validation.
+description: fab-test CLI reference for running Fabric artifact analyzers locally and against a workspace (fab-test 1.10.0b11). Covers all subcommands, flags, results, slicer contracts, and Data Agent test suites (writing, editing, running), and how fab-test differs from pytest. Use when invoking, troubleshooting, or extending artifact validation.
 ---
 
 # fab-test
@@ -30,12 +30,13 @@ Discovery matches on folder suffix (`*.SemanticModel`, `*.Report`), never on con
 | `fab-test playwright` | Do my Power BI reports render without visual-load errors? (requires service-principal credentials) |
 | `pytest -m rdl` | Is the rdl rule engine correct? (always green, no external tool — pure Python) |
 | `fab-test rdl` | Do my paginated (`.rdl`) reports pass the active performance/correctness/accessibility rules? (no external tool required) |
+| `fab-test notebook` | Do my Fabric notebooks follow Fabric's Spark best practices? (no external tool required; rules in `docs/NOTEBOOK-RULES.md`) |
 
 ## Installation
 
 ```bash
 pip install -e .                          # from a checkout
-pip install "cft-fab-test==1.10.0b6"      # from PyPI (a beta: or pip install --pre cft-fab-test); the command is fab-test
+pip install "cft-fab-test==1.10.0b11"      # from PyPI (a beta: or pip install --pre cft-fab-test); the command is fab-test
 pip install "cft-fab-test[playwright]" && playwright install chromium   # before the first playwright run; Linux CI: --with-deps chromium
 ```
 
@@ -87,6 +88,10 @@ DataAgentTests {
 
 Everything else (pairing, prompts, suggestions, provider failures, identity, CI, suite safety): [references/data-agent.md](references/data-agent.md).
 
+### Fabric App results
+
+A pass is necessary, not sufficient: say "no fabric-app check found a problem", never "the app is safe"; `APP.unapplied` means a check didn't run. Read [references/flags.md](references/flags.md#fabric-app) before acting on a `fabric_app` envelope.
+
 ### Service mode
 
 ```
@@ -98,8 +103,8 @@ ServiceMode {
   }
   first stderr line: "mode=service workspace=<name> source=<target|flag|env|config|default>"   // silent under -q and --format json
   envelope: carries mode and source
-  analyzers: bpa | pbir | a11y | rdl export the definition read-only; pql-test connects over XMLA and exports nothing
-  all --workspace: runs fab_test_all from analyzers.json (bpa, pbir, pql-test, rdl) -- not playwright; use playwright --workspace for renders
+  analyzers: bpa | pbir | a11y | rdl | notebook export the definition read-only; pql-test connects over XMLA and exports nothing
+  all --workspace: runs fab_test_all from analyzers.json (bpa, pbir, pql-test, rdl, notebook) -- not playwright; use playwright --workspace for renders
 }
 
 Constraints {
@@ -153,6 +158,7 @@ fab-test doctor --local                  # readiness for the local Desktop workf
 fab-test doctor --workspace "Sales Dev"  # readiness for a service run against this workspace
 fab-test list                            # subcommands and how many artifacts match (respects --artifact-dir)
 fab-test explain bpa                     # the command fab-test bpa would run; never spawns it
+fab-test rules rdl --search parameter    # every rule as fab-test.yml leaves it; --all adds off/planned; --open-report writes rules.html
 ```
 
 `doctor` and `list` take `--format json`; the shapes are in [references/discoverability.md](references/discoverability.md).
@@ -170,6 +176,8 @@ Every analyzer run writes one `fab-test-results/run.json`: read it instead of gl
  fab-test pbir contract lint — Check contracts before a run: they read as the run reads them, are valid ODCS, and name what the model has
  fab-test a11y             — pbir-a11y accessibility checks (Report artifacts) — opt-in, not run by `fab-test all`
  fab-test rdl              — RDL static analysis: the active rules for paginated reports (.rdl files) — no external tool
+ fab-test notebook         — Notebook static analysis against Fabric's Spark best practices — no external tool [FAB_TEST_ENABLE_NOTEBOOK=0 turns it off]
+ fab-test fabric-app       — Fabric App (Rayfin) project checks: rules, the project's own tsc and linter, gitleaks — preview [FAB_TEST_ENABLE_FABRIC_APP=1 turns it on]
  fab-test pql-test         — pql-test DAX/PQL test runner (SemanticModel artifacts) [alias: pql_test]
  fab-test playwright       — Playwright visual/error validation (Report artifacts)
  fab-test dependencies     — Discover reports that depend on a deployed semantic model
@@ -180,6 +188,7 @@ Every analyzer run writes one `fab-test-results/run.json`: read it instead of gl
  fab-test doctor --local   — Check readiness for the local Desktop workflow specifically
  fab-test list             — List subcommands with artifact glob, matched count, and required tool
  fab-test explain ANALYZER — Show the resolved command for one analyzer without running it
+ fab-test rules [ANALYZER] — List every rule fab-test checks, as this project's config leaves them; --report/--open-report write rules.html
  fab-test config --show    — Print every effective setting with its value and origin
  fab-test config --validate — Confirm fab-test.yml's keys and types are valid
  fab-test init             — Scaffold fab-test.yml, .fab-test/.gitignore, and .fab-test/.env.example; append .fab-test-tools/ and fab-test-results/ to the root .gitignore
@@ -201,7 +210,7 @@ use the original underscore names regardless of which spelling you invoke.
 | [references/credentials.md](references/credentials.md) | You need to know how `fab-test` resolves an identity, or what `auth status`/`auth login` do |
 | [references/reports.md](references/reports.md) | You're generating or debugging the HTML `--report` output, the per-run index, or its search/sort/filter behavior |
 | [references/configuration.md](references/configuration.md) | You're touching `fab-test.yml`, precedence, telemetry, rule overlays, or metadata-file resolution |
-| [references/flags.md](references/flags.md) | You need the full global flag table or a specific subcommand's flags (`bpa`, `pbir`, `a11y`, `rdl`, `pql-test`, `playwright`, `dependencies`, `all`, `local`, `skill`) |
+| [references/flags.md](references/flags.md) | You need the full global flag table or a specific subcommand's flags (`bpa`, `pbir`, `a11y`, `rdl`, `notebook` (rule IDs, exit codes), `fabric-app`, `pql-test`, `playwright`, `dependencies`, `all`, `local`, `skill`) |
 | [references/slicer-contracts.md](references/slicer-contracts.md) | A user wants a report's slicer defaults checked (fixed or calendar-driven), you're building a contract with `fab-test pbir contract init` or checking one with `contract lint`, or a finding's rule starts with `CONTRACT.` |
 | [references/operations.md](references/operations.md) | You need `--dry-run`/verbosity behavior, the on-disk result layout, tool-resolution order, pre-flight checks, or installing this skill for an agent |
 | [references/source-files.md](references/source-files.md) | You're navigating or modifying the `fab-test` implementation itself |

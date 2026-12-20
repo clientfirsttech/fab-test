@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from fab_test.scripts._clouds import CloudError
 from fab_test.scripts.playwright_validation.config import PlaywrightValidationConfig
 from fab_test.scripts.playwright_validation.power_bi_api import (
     PowerBiApiError,
@@ -45,9 +46,10 @@ def test_authority_for_public_cloud() -> None:
     assert _authority_for("public") == "https://login.microsoftonline.com"
 
 
-def test_authority_defaults_to_public_for_unknown_cloud() -> None:
-    """Unknown clouds fall back to the public authority."""
-    assert _authority_for("unknown") == "https://login.microsoftonline.com"
+def test_authority_refuses_an_unknown_cloud_rather_than_using_public() -> None:
+    """A mistyped cloud must not send a government credential to the commercial authority."""
+    with pytest.raises(CloudError, match="unknown cloud 'unknown'"):
+        _authority_for("unknown")
 
 
 def test_api_root_for_public_cloud() -> None:

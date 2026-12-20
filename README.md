@@ -16,7 +16,7 @@ every command in this README are unchanged.
 
 ### From PyPI (beta)
 
-The current release is the beta `1.10.0b6`. pip skips pre-releases unless you
+The current release is the beta `1.10.0b11`. pip skips pre-releases unless you
 pass `--pre` or name the version, so a bare `pip install cft-fab-test` finds
 nothing until the first final release.
 
@@ -24,7 +24,7 @@ nothing until the first final release.
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 
-pip install --pre cft-fab-test          # or pin it: "cft-fab-test==1.10.0b6"
+pip install --pre cft-fab-test          # or pin it: "cft-fab-test==1.10.0b11"
 
 fab-test --version
 ```
@@ -179,7 +179,7 @@ fab-test local --dry-run    # see the plan first
 fab-test local              # BPA, PBIR Inspector, and Desktop-bound pql-test
 ```
 
-A missing prerequisite (e.g. `pqlint` not installed) is reported as skipped with a remediation hint, not a failure. Likewise, if Power BI Desktop is not open, `pql-test` cannot reach the model and no DAX tests execute — that artifact reports `warning` with zero counts and exits 0, rather than a misleading `failed` or a green `passed` over a run in which nothing happened. See [`docs/QUICKSTART-LOCAL.md`](https://github.com/clientfirsttech/fab-test/blob/main/docs/QUICKSTART-LOCAL.md) for the full walkthrough.
+A missing prerequisite (e.g. `pqlint` not installed) is reported as skipped with a remediation hint, not a failure. `pql-test` requires Windows because its XMLA driver, `pyadomd`, is Windows-only; other platforms refuse before running with exit code 126. On Windows, a local run that cannot reach Power BI Desktop remains a `warning` with zero counts and exit code 0. A deployed `pql-test` run in CI fails if discovery returns no tests or all discovered tests fail to connect, so a pipeline cannot pass silently without checking the model. Explicitly skipped tests retain their `skipped` status. See [`docs/QUICKSTART-LOCAL.md`](https://github.com/clientfirsttech/fab-test/blob/main/docs/QUICKSTART-LOCAL.md) for the full walkthrough.
 
 ### Wrapper contract tests with pytest
 
@@ -212,6 +212,13 @@ pytest -m analyzers
 # Discover which artifacts would be analyzed
 fab-test bpa --dry-run
 
+# List every rule fab-test checks, as your fab-test.yml leaves them: what is
+# turned off, and severities you changed. --open-report writes a searchable,
+# filterable fab-test-results/rules.html and opens it. Runs nothing.
+fab-test rules
+fab-test rules rdl --search parameter
+fab-test rules --open-report
+
 # Run BPA against SemanticModel artifacts
 fab-test bpa --tabular-editor-path "/path/to/TabularEditor.exe"
 
@@ -230,6 +237,18 @@ fab-test a11y
 # --verbose adds a findings table; each finding names its path (Dataset › Field)
 # and quotes the query or expression that broke the rule.
 fab-test rdl
+
+# Check Fabric notebooks (Git-source .Notebook folders or .ipynb) against Fabric's
+# Spark best practices -- pure Python, no external tool, always ready. Included in
+# `fab-test all` by default. Every rule, its Microsoft Learn links and what isn't
+# checked: docs/NOTEBOOK-RULES.md. Each finding names the cell and file line and
+# says why it matters. FAB_TEST_ENABLE_NOTEBOOK=0 turns the command off.
+fab-test notebook
+
+# Check a Fabric App (Rayfin) project before it deploys -- preview, off until
+# FAB_TEST_ENABLE_FABRIC_APP=1. Run `npm ci` first so the types and lint checks
+# have the project's own tsc, ESLint and Biome. See "Checking a Fabric App" below.
+FAB_TEST_ENABLE_FABRIC_APP=1 fab-test fabric-app
 
 # Run pql-test DAX tests
 fab-test pql-test --env DEV
@@ -334,6 +353,8 @@ bpa warning e=0 w=25 fab-test-results/bpa/Report with Bookmarks - Broken Visuals
 bpa warning e=0 w=103 fab-test-results/bpa/SampleModel-PQLAssert/envelope.json
 $ fab-test rdl -q
 rdl failed e=3 w=3 fab-test-results/rdl/QRY-02/envelope.json
+$ fab-test notebook -q
+notebook warning e=0 w=1 fab-test-results/notebook/Sales load/envelope.json
 ```
 
 One line per artifact: `<analyzer> <status> e=<errors> w=<warnings> <where>`, where `<where>` is the envelope with the findings. Exit codes and every file under `fab-test-results/` are unchanged, and a failure still says why: a missing credential, a timeout, or a crash prints its message above the lines.
@@ -571,6 +592,41 @@ a failure names the values that caused it.
 explicitly, for the rare case you need to -- never required for `--artifact`
 or local discovery. See [the fab-test skill's playwright flags reference](https://github.com/clientfirsttech/fab-test/blob/main/.github/skills/fab-test/references/flags.md) for the full behavior.
 
+### Checking a Fabric App (Rayfin) project
+
+`fab-test fabric-app` checks a Rayfin project's `rayfin.yml`, source and
+packages, and runs the project's own TypeScript compiler and linter, before the
+app deploys. It's a preview: set `FAB_TEST_ENABLE_FABRIC_APP=1` to turn it on.
+
+```bash
+npm ci                                          # the types and lint checks use the project's own tools
+FAB_TEST_ENABLE_FABRIC_APP=1 fab-test fabric-app
+FAB_TEST_ENABLE_FABRIC_APP=1 fab-test fabric-app --check rules,secrets   # run no project code
+FAB_TEST_ENABLE_FABRIC_APP=1 fab-test fabric-app --base-ref origin/main  # also check the version was bumped (VER-03)
+```
+
+- **Why it matters.** A Fabric App runs as the signed-in user, so a leaked
+  secret, an XSS sink or a compromised package acts with that user's access to
+  workspace data.
+- **What it gives you.** A check with no sign-in or workspace, where Rayfin has
+  none of its own; the same verdict for the same commit; and the failures that
+  deploy cleanly and then show an empty page (a connector that isn't wired in,
+  a query that names a connection that doesn't exist). A check that can't run,
+  such as `types` before `npm ci`, says so: a warning locally, an error in CI,
+  never a false pass.
+- **What it doesn't do.** A pass is necessary, not sufficient. Static checks
+  can't judge business logic, authorization design, row-level security,
+  test coverage or performance: tests written first and a person's review,
+  including of AI-generated code, still are.
+
+The `types` and `lint` checks run code from the project (`eslint.config.*` is
+JavaScript), so a run is as trusting as `npm run lint`. On a pull request, run it
+with no secrets and a read-only token: copy
+[docs/examples/github-actions/fabric-app.yml](https://github.com/clientfirsttech/fab-test/blob/main/docs/examples/github-actions/fabric-app.yml)
+or [the Azure DevOps one](https://github.com/clientfirsttech/fab-test/blob/main/docs/examples/azure-devops/fabric-app.yml).
+Every rule, its fix and its source, and why there's no allowlist:
+[docs/FABRIC-APP-RULES.md](https://github.com/clientfirsttech/fab-test/blob/main/docs/FABRIC-APP-RULES.md).
+
 ### Naming what to test
 
 Every analyzer subcommand takes an optional target. Omit it and `fab-test` discovers everything matching, as before. The grammar is the one `pql-test` and the Fabric CLI already use, so a target pasted from either works here unchanged.
@@ -595,13 +651,13 @@ Not every analyzer accepts every form. Run `fab-test list` for the Scopes column
 
 ### Testing what's deployed
 
-`bpa`, `pbir`, `a11y`, and `rdl` can test what is deployed in a workspace instead of what is on disk. They export each item's definition read-only, analyze it like a local folder, and delete the export afterwards. `pql-test` connects to the deployed model directly and downloads nothing.
+`bpa`, `pbir`, `a11y`, `rdl`, and `notebook` can test what is deployed in a workspace instead of what is on disk. They export each item's definition read-only, analyze it like a local folder, and delete the export afterwards. `pql-test` connects to the deployed model directly and downloads nothing. `fabric-app` can't check a deployed app yet: with it turned on, `fab-test all --workspace` reports one `APP.unapplied` finding for it (an error in CI) instead of passing.
 
 ```bash
 fab-test bpa "Sales Dev.Workspace/Sales.SemanticModel"   # one deployed model
 fab-test bpa "Sales Dev.Workspace/Sales"                 # untyped: resolved as the analyzer's own type
 fab-test pbir --workspace "Sales Dev"                    # every deployed report; local folders are ignored
-fab-test all --workspace "Sales Dev"                     # bpa, pbir, pql-test and rdl over deployed items
+fab-test all --workspace "Sales Dev"                     # bpa, pbir, pql-test, rdl and notebook over deployed items
 ```
 
 The target decides the mode, and every run says which it chose on its first line: `mode=service workspace=Sales Dev source=target`. `workspace:` in `fab-test.yml` and `FABRIC_WORKSPACE_ID` only supply a default; they never turn a bare `fab-test bpa` into a service run.
@@ -626,7 +682,9 @@ fab-test auth login         # delegates to `pql-test auth login`
 
 `fab-test doctor` uses the same chain but never acquires a token, so it reports an ambient credential as `unverified` and points at `auth status`. That is expected.
 
-> `--env` is the test environment label (`DEV`, `PROD`). `--cloud`, on `auth login` only, selects the Azure cloud. They are deliberately different names.
+> `--env` is the test environment label (`DEV`, `PROD`). `--cloud`, on `auth login`, selects the Azure cloud there; every other command reads `FABRIC_CLOUD`. They are deliberately different names.
+
+**Clouds.** Set `FABRIC_CLOUD` to `public` (the default), `usgov` (GCC), `usgovhigh` (GCC High), `usgovdod` (DoD) or `china`, and every Power BI, Fabric and Entra call goes to that cloud's host, signing in at its authority. A value fab-test doesn't know exits `2` rather than falling back to `public`. GCC, DoD and China have no documented Fabric REST API, so what lists or exports Fabric items stops there with a message; the Data Agent is public-only; only `public` has been confirmed on a live tenant, and `fab-test doctor` says so for the others. The table of hosts is in the fab-test skill's `credentials` reference.
 
 ### Readable reports
 
@@ -658,7 +716,7 @@ Each artifact gets a self-contained HTML page beside its envelope, and `fab-test
 
 Every analyzer's report is fab-test's `report.html`. For `pbir` it is the same page as `bpa`'s: one filterable table for both rule sets, whose *Source* column says where each row came from (*PBIR rules*, or *Slicer contract (file name)*), a line above it with the contract's path and each set's counts, and PBIR Inspector's own `TestRun.html` (screenshots, page wireframes, its own filters) collapsed in a frame at the bottom. `fab-test` never overwrites PBIR Inspector's page. Two upstream asset paths in it are repaired in place, both by inlining as base64 so nothing 404s once the report is copied out of the tool's install directory: the favicon link, and every per-object screenshot. Tabular Editor emits TRX and `pql-test` emits JSON, so neither has a page of its own.
 
-Every analyzer's envelope also records **every test conducted, not only the failures**: pass, fail, warning, and skip. The reports show that as a table with an All / Errors / Warnings / Passed filter, so a passing run no longer reads as an empty page.
+Every analyzer's envelope also records **every test conducted, not only the failures**: pass, fail, warning, and skip. The reports show that as a table with an All / Errors / Warnings / Passed filter, so a passing run no longer reads as an empty page. pbir-a11y reports only issues, so `a11y`'s table adds a *pass* row for each accessibility category (`altText`, `contrast`, `tabOrder`, ...) it checked and found nothing in; its *Rule* column is that category, and each message ends with pbir-a11y's fix. Each report's title names the command that produced it (`fab-test a11y`, `fab-test bpa`).
 
 That table also has a **search box and sortable column headers**: type to narrow to a rule, test, or object by name, or click a header to sort by that column (click again to reverse); the sorted column shows a ▲/▼ arrow so it's obvious which column and direction is active, and the arrow moves to whichever column you click next. Both work together with the status filter. The report stays fully offline and self-contained; the small script behind search and sort never fetches or links to anything outside the page itself.
 

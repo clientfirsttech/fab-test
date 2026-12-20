@@ -4,7 +4,11 @@ name: Security sweep
 # docs/SECURITY-SWEEP.md). Every day: audit the versions dev's uv.lock pins,
 # lock the smallest fix, open or update one PR into dev, and keep one issue
 # for what can't be fixed. When a fix lands on dev, open (or comment on) the
-# dev -> main PR for review. tools/security_sweep.py is its only helper.
+# dev -> main PR for review. tools/security_sweep.py plans the lock and
+# tools/security_release.py decides whether the fix needs a PyPI release: a
+# fix to a package users install raises its floor in pyproject.toml and moves
+# __version__ in the same commit, and security-release.yml publishes it from
+# main (Security Release Automation epic).
 #
 # A schedule fires only from the default branch's copy of this file, so the
 # daily run starts once this reaches main, and checks out dev explicitly.
@@ -22,6 +26,7 @@ on:
     paths:
       - .github/workflows/security-sweep.yml
       - tools/security_sweep.py
+      - tools/security_release.py
 
 # The default token only reads. Writes go through the GitHub App's token: a
 # PR opened with GITHUB_TOKEN would trigger no workflow, so build.yml would
@@ -118,6 +123,31 @@ jobs:
             if [ -s "$RUNNER_TEMP/issue.md" ]; then echo; cat "$RUNNER_TEMP/issue.md"; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # A PyPI install never reads uv.lock, so a fix to a package users install
+      # needs a floor in pyproject.toml and a release to carry it (Security
+      # Release Automation epic). What ships is what an install pulls in: the
+      # base dependencies and each extra but dev, exported one at a time so a
+      # floor lands in the extra that needs it. PyPI decides whether
+      # __version__ moves: only once it already has the current one.
+      - name: Decide the release
+        if: steps.lock.outputs.fixed != '0'
+        run: |
+          mkdir -p "$RUNNER_TEMP/exports"
+          uv export --frozen --no-default-groups --no-hashes --no-emit-project -q -o "$RUNNER_TEMP/exports/base.txt"
+          for extra in $(python tools/security_release.py extras pyproject.toml); do
+            uv export --frozen --no-default-groups --no-hashes --no-emit-project -q --extra "$extra" \
+              -o "$RUNNER_TEMP/exports/extra-$extra.txt"
+          done
+          dist=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["name"])')
+          curl -fsS "https://pypi.org/pypi/$dist/json" -o "$RUNNER_TEMP/pypi.json"
+          jq -r '.releases | keys[]' "$RUNNER_TEMP/pypi.json" > "$RUNNER_TEMP/published.txt"
+          python tools/security_release.py release "$RUNNER_TEMP/report.json" --pyproject pyproject.toml \
+            --init src/fab_test/__init__.py --exports "$RUNNER_TEMP/exports" --published "$RUNNER_TEMP/published.txt"
+          # A floor only restates the version the lock already holds; this records it without moving a pin.
+          if ! git diff --quiet -- pyproject.toml; then uv lock; fi
+          jq -r .pr_body "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/pr.md"
+          { echo; jq -r '.pr_body | split("\n\n") | last' "$RUNNER_TEMP/report.json"; } >> "$GITHUB_STEP_SUMMARY"
+
       # Decided by what the report counts as fixed, not by whether uv.lock
       # changed: a lock can change and fix nothing, and then there's no title.
       - name: Open or update the fix PR into dev
@@ -140,7 +170,7 @@ jobs:
           git config user.name "$BOT"
           git config user.email "$BOT@users.noreply.github.com"
           git switch -C security/sweep
-          git commit -q -m "$title" -- uv.lock
+          git commit -q -m "$title" -- uv.lock pyproject.toml src/fab_test/__init__.py
           # The same tree as the open branch: pushing again would rerun
           # build.yml on the PR and could dismiss an approval, for nothing.
           if git fetch -q origin security/sweep && git diff --quiet FETCH_HEAD HEAD; then
@@ -211,6 +241,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the release tools
+        run: pip install "packaging>=24"
+
+      # The release line forecasts security-release.yml's verdict on dev as
+      # it stands, so the person merging knows whether the merge publishes.
       - name: Open or comment on the dev -> main PR
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
@@ -220,7 +259,22 @@ jobs:
             echo "No security fix on dev waiting for main."
             exit 0
           fi
-          body=$(printf 'dev carries security fixes from the daily sweep that main does not have yet:\n\n%s\n\nReview and merge to ship them.' "$fixes")
+          version=$(git show origin/dev:src/fab_test/__init__.py | sed -n 's/^__version__ = "\(.*\)"$/\1/p')
+          since=$(git describe --tags --abbrev=0 --match 'v*' origin/dev)
+          dist=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["name"])')
+          curl -fsS "https://pypi.org/pypi/$dist/json" -o "$RUNNER_TEMP/pypi.json"
+          jq -r '.releases | keys[]' "$RUNNER_TEMP/pypi.json" > "$RUNNER_TEMP/published.txt"
+          git tag -l 'v*' > "$RUNNER_TEMP/tags.txt"
+          git log --no-merges --format='%H%x09%an%x09%s' "$since..origin/dev" > "$RUNNER_TEMP/commits.txt"
+          python tools/security_release.py publish-check --version "$version" --since "$since" \
+            --published "$RUNNER_TEMP/published.txt" --tags "$RUNNER_TEMP/tags.txt" \
+            --commits "$RUNNER_TEMP/commits.txt" > "$RUNNER_TEMP/verdict.json"
+          if [ "$(jq -r .publish "$RUNNER_TEMP/verdict.json")" = true ]; then
+            release="Merging publishes $version to PyPI (security-release.yml)."
+          else
+            release="Merging does not publish: $(jq -r .reason "$RUNNER_TEMP/verdict.json")"
+          fi
+          body=$(printf 'dev carries security fixes from the daily sweep that main does not have yet:\n\n%s\n\n%s\n\nReview and merge to ship them.' "$fixes" "$release")
           # The same fixes are named once, in the PR body or a comment.
           marker="<!-- security-sweep $(printf '%s' "$fixes" | sha1sum | cut -c1-12) -->"
           gh label create security --color B60205 --description "Security sweep" --force

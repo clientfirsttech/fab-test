@@ -105,8 +105,26 @@ fab-test bpa --dry-run
 fab-test pbir --dry-run
 fab-test a11y --dry-run
 fab-test rdl --dry-run
+fab-test notebook --dry-run
 fab-test pql-test --dry-run
 ```
+
+### List the rules fab-test checks
+
+```bash
+fab-test rules                           # every rule that will run, every analyzer; --all adds rules turned off or planned
+fab-test rules rdl --search parameter    # one analyzer; --search matches ID, name or description
+fab-test rules --severity error          # only rules at that severity, after your fab-test.yml
+fab-test rules --open-report             # also write fab-test-results/rules.html and open it
+```
+
+The list applies the `rules:` overlays in `fab-test.yml` as a run would: a rule
+you turned off shows as `off (config)` and a changed severity shows the
+packaged one, as in `error (was warning)`. a11y's checks come from the
+installed pbir-a11y; when it isn't installed, `rules` says so in one line and
+lists the rest. It never installs a tool. `rules.html` holds every rule, with
+All, Errors, Warnings, Info and Off buttons, Analyzer and Artifact type
+dropdowns, a search box and column sort.
 
 ### Run a single analyzer
 
@@ -115,6 +133,8 @@ fab-test bpa --tabular-editor-path "/path/to/TabularEditor.exe"
 fab-test pbir --inspector-path "/path/to/PBIRInspectorCLI"
 fab-test a11y                            # requires Node.js >= 18 + npm the first time (built from source, then cached)
 fab-test rdl                             # active rules for paginated (.rdl) reports -- no external tool; --verbose lists each finding
+fab-test notebook                        # Fabric notebooks against Spark best practices -- no external tool; rules: docs/NOTEBOOK-RULES.md
+FAB_TEST_ENABLE_FABRIC_APP=1 fab-test fabric-app   # a Fabric App (Rayfin) project, preview -- run npm ci first; see below
 fab-test pql-test --env DEV
 ```
 
@@ -208,6 +228,7 @@ fab-test pql-test SampleModel-PQLAssert --env DEV
 ```bash
 fab-test bpa -q
 fab-test rdl -q
+fab-test notebook -q
 fab-test local -q
 ```
 
@@ -231,6 +252,31 @@ A report with a slicer contract beside it (`<Report>.Report.odcs.yaml`) has its 
 fab-test pbir --artifact SampleModel-DefaultState                 # CONTRACT.* findings name the page, field, actual and expected
 fab-test pbir --artifact SampleModel-DefaultState --as-of 2027-01-15   # what a calendar-driven default will expect then
 ```
+
+### Check a Fabric App (Rayfin) project
+
+A preview, off until `FAB_TEST_ENABLE_FABRIC_APP=1`. A Fabric App runs as the
+signed-in user, so what it leaks or runs, it does with that user's access to
+workspace data. `fab-test fabric-app` checks the project before it deploys, with
+no sign-in or workspace. A pass is necessary, not sufficient: it can't judge
+business logic, authorization design, row-level security or test coverage. See
+[FABRIC-APP-RULES.md](FABRIC-APP-RULES.md) (`docs/FABRIC-APP-RULES.md`) for every
+rule and what the checks can't do.
+
+```bash
+npm ci --ignore-scripts                          # the types and lint checks run the project's own tsc, ESLint and Biome
+export FAB_TEST_ENABLE_FABRIC_APP=1
+fab-test fabric-app --format json                # every check: rules, types, lint, secrets
+fab-test fabric-app --check rules,secrets        # run no project code
+fab-test fabric-app --base-ref origin/main       # also VER-03: source changed, so the version must go up
+```
+
+In a pull-request job, the `types` and `lint` checks run code from the pull
+request, so give the job no secrets and a read-only token. Copy
+[the GitHub Actions snippet](examples/github-actions/fabric-app.yml) or
+[the Azure DevOps snippet](examples/azure-devops/fabric-app.yml). A check that
+can't run (`types` before `npm ci`, for example) adds `APP.unapplied`: a warning
+locally, and an error in CI, so the job fails rather than passing unchecked.
 
 ### Naming what to test
 
@@ -520,6 +566,24 @@ This is the case where uploading `run.json` alone still tells you what to fix. I
 
 To tune which rules gate the build, add a `rules.rdl` overlay in the committed `fab-test.yml` (`disable`, with an optional reason; `severity`; or `rules.rdl.settings` for a threshold such as `{QRY-07: {max_lines: 80}}`, validated before the run starts — see [Rule Overlays](../.github/skills/fab-test/references/configuration.md#rule-overlays)) rather than a CLI flag; there's no `--fail-on`-style flag here, since `rdl`'s severities are already the rule set's own High/Medium/Low, not a single runtime threshold.
 
+### Pipeline snippet: notebook static analysis (no runtime)
+
+`notebook` needs no external tool or runtime either: it reads each notebook's Git-source file (or `.ipynb`) in pure Python. An `error` finding fails the build and is annotated `::error::`; a `warning` or `info` finding is annotated `::warning::` and doesn't fail it. Each annotation names the cell and file line and says why the finding matters; the rules and their Microsoft Learn links are in [docs/NOTEBOOK-RULES.md](NOTEBOOK-RULES.md).
+
+```yaml
+- name: Run notebook static analysis
+  run: fab-test notebook --format json --artifact-dir fabric-artifacts
+
+- name: Upload run manifest
+  uses: actions/upload-artifact@v4
+  if: always()
+  with:
+    name: fab-test-notebook-manifest
+    path: fab-test-results/run.json
+```
+
+To check what's deployed instead, run `fab-test notebook --workspace "Dev"` with the service-principal secrets from [service-mode.yml](examples/github-actions/service-mode.yml). An export fab-test can't read is a warning locally and an error under CI, never a pass. To change which rules gate the build, add a `rules.notebook` overlay to the committed `fab-test.yml`: `disable` (with an optional reason) or `severity`, checked before the run starts. A mistake there exits `2`.
+
 ### Pipeline snippet: pbir-a11y accessibility checks (needs Node)
 
 Every other analyzer's CI job is just `fab-test <name>`; `a11y` is the one
@@ -546,9 +610,11 @@ from source on first use rather than downloading a pre-built binary:
     path: fab-test-results/run.json
 ```
 
-The first run builds and caches pbir-a11y under `.fab-test-tools/`; cache
-that directory (`actions/cache@v4`, keyed on the analyzers.json checksum)
-if the job runs often enough for the ~10s build to matter. `a11y` is not in
+The first run builds and caches pbir-a11y in fab-test's per-user tool cache;
+to keep it between jobs, set `FAB_TEST_TOOL_CACHE` to a folder outside the
+checkout (such as `${{ runner.temp }}/fab-test-tools`) and cache that folder
+(`actions/cache@v4`, keyed on the analyzers.json checksum) if the job runs
+often enough for the ~10s build to matter. `a11y` is not in
 `fab_test_all`, so this step is additive to an existing pipeline — nothing
 already green starts failing because this snippet was added elsewhere in
 the same workflow. See [THIRD-PARTY.md](../THIRD-PARTY.md) before using
@@ -712,7 +778,7 @@ still delivers, and `run.json`'s `telemetry_error` names only the failed one(s).
     path: fab-test-results/run.json
 ```
 
-The difference from running it on a laptop: no Power BI Desktop instance is open in CI, so `pql-test`'s DAX tests connect to nothing rather than binding to a `desktop` port. That artifact reports status `warning` with `0 tests, 0 passed, 0 failed, 0 skipped`, emits a `::warning::` annotation, and exits 0 — never a failure (see vision.md's "platform gaps degrade to skips"), and never a green `passed` either, so the log cannot be misread as "the DAX tests ran and were fine." BPA and PBIR Inspector are unaffected — they don't depend on Desktop at all.
+`pql-test` requires Windows because its XMLA driver, `pyadomd`, is Windows-only; other platforms refuse before running with exit code 126. In CI, a deployed `pql-test` run fails when discovery returns no tests or all discovered tests fail to connect. This keeps a pipeline from passing silently without checking the model. Explicitly skipped tests retain their `skipped` status. A local Windows run that cannot reach Power BI Desktop remains a warning with zero counts and exit code 0. BPA and PBIR Inspector are unaffected — they don't depend on Desktop at all.
 
 ## Clean up
 

@@ -17,6 +17,9 @@ from fab_test.scripts import _readiness as readiness
 from fab_test.scripts._analyzer_tool_bootstrap import probe_executable
 from fab_test.scripts._readiness import check_readiness
 
+# pql-test is Windows-only; these cases test what its readiness checks after that gate, on any runner.
+pytestmark = pytest.mark.usefixtures("pql_test_platform_supported")
+
 # A path guaranteed not to exist, so credential/env-file resolution in this
 # module never picks up a real `.fab-test/.env` or `.env` a developer keeps
 # in their own checkout -- these tests must always pass on any machine.
@@ -42,7 +45,7 @@ def test_probe_ready_when_explicit_path_resolves(tmp_path):
     _write_metadata(
         metadata,
         "tabular_editor_bpa",
-        {"env_var": "TABULAR_EDITOR_PATH", "default_path": ""},
+        {"env_var": "TABULAR_EDITOR_PATH"},
     )
 
     result = probe_executable(
@@ -64,7 +67,7 @@ def test_probe_ready_when_env_var_path_resolves(tmp_path, monkeypatch):
     existing = repo_root / "PBIRInspectorCLI"
     existing.write_text("binary", encoding="utf-8")
     _write_metadata(
-        metadata, "pbir_inspector", {"env_var": "PBIR_INSPECTOR_PATH", "default_path": ""}
+        metadata, "pbir_inspector", {"env_var": "PBIR_INSPECTOR_PATH"}
     )
     monkeypatch.setenv("PBIR_INSPECTOR_PATH", str(existing))
 
@@ -86,7 +89,6 @@ def test_probe_reports_would_download_without_downloading(tmp_path, monkeypatch)
         "tabular_editor_bpa",
         {
             "env_var": "TABULAR_EDITOR_PATH",
-            "default_path": "./TabularEditor/TabularEditor.exe",
             "install_url_env_var": "TABULAR_EDITOR_INSTALL_URL",
             "install_url": "https://cdn.tabulareditor.com/files/TabularEditor.2.28.0.zip",
         },

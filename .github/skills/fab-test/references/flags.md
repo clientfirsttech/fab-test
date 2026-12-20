@@ -104,7 +104,7 @@ Discovery walks `--artifact-dir` recursively — see [Discovery](targeting-and-d
 
 | Flag | Env var | Default |
 |------|---------|---------|
-| `--tabular-editor-path PATH` | `TABULAR_EDITOR_PATH` | `TabularEditor/TabularEditor.exe` |
+| `--tabular-editor-path PATH` | `TABULAR_EDITOR_PATH` | the pinned download, cached in the per-user tool cache |
 | `--bpa-rules-path PATH` | — | resolved via the metadata layers (`.fab-test/metadata/rules/BPARules.json` > `.github/metadata/...` > packaged) |
 
 ```bash
@@ -118,7 +118,7 @@ fab-test bpa
 
 | Flag | Env var | Default |
 |------|---------|---------|
-| `--inspector-path PATH` | `PBIR_INSPECTOR_PATH` | `PBIR-Inspector/PBIRInspectorCLI` |
+| `--inspector-path PATH` | `PBIR_INSPECTOR_PATH` | the pinned download, cached in the per-user tool cache |
 | `--rules-path PATH` | — | resolved via the metadata layers (`.fab-test/metadata/rules/pbi-inspector-custom-rules.json` > `.github/metadata/...` > packaged) |
 | `--contract FILE` | — | none: each report pairs with the `*.odcs.yaml` under `--artifact-dir` whose `fabTestReport` is its `.platform` logicalId. A named file applies to every report in the run |
 | `--as-of YYYY-MM-DD` | — | today; the date calendar-driven slicer defaults resolve against |
@@ -136,7 +136,7 @@ Accessibility checks for `.Report` artifacts — contrast, alt text, tab order, 
 
 | Flag | Env var | Default |
 |------|---------|---------|
-| `--a11y-path PATH` | `PBIR_A11Y_PATH` | `pbir-a11y/dist/cli.js`, or the cached build under `.fab-test-tools/pbir_a11y/` once one exists |
+| `--a11y-path PATH` | `PBIR_A11Y_PATH` | the pinned build, cached in the per-user tool cache |
 | `--fail-on SEVERITY` | — | Forwarded to pbir-a11y's own `--fail-on` (`warn`\|`fail`; pbir-a11y's own default is `fail`, so a warning is reported but does not fail the run unless tightened) |
 
 ```bash
@@ -146,11 +146,11 @@ fab-test a11y --fail-on warn            # tighten: a warn-level finding now fail
 fab-test a11y --format json             # machine-readable
 ```
 
-**Envelope status and exit code**: `pbir-a11y`'s own exit code decides the envelope's `status`, not a re-derivation from severities alone — `2` (a bad or unreadable project path) is a **tool error** (`status: "error"`), always distinct from `1` (a real accessibility finding at or above `--fail-on`'s threshold, `status: "failed"`) or `0` with findings still present below that threshold (`status: "warning"`). Under `--fail-on warn`, each warning finding is recorded with severity `error` and `tool_severity: "warning"`, since fab-test's exit code comes from finding severity: the run exits `1`. Findings carry the same four-column shape every analyzer's envelope does (`rule`/`severity`/`object`/`message`), plus three additive keys `pbir-a11y`'s output has and no other analyzer does — `category` (e.g. `altText`, `contrast`, `tabOrder`), `page`, and `visual` (`null` for a page-level finding) — useful to a caller filtering the raw envelope JSON; the shared summary table and `--report` HTML page read only the canonical four, with `category` folded into the `message` text (`[altText] Missing alt text: ...`) so a category is still findable there via the report's search box or by sorting the Message column.
+**Envelope status and exit code**: `pbir-a11y`'s own exit code decides the envelope's `status`, not a re-derivation from severities alone — `2` (a bad or unreadable project path) is a **tool error** (`status: "error"`), always distinct from `1` (a real accessibility finding at or above `--fail-on`'s threshold, `status: "failed"`) or `0` with findings still present below that threshold (`status: "warning"`). Under `--fail-on warn`, each warning finding is recorded with severity `error` and `tool_severity: "warning"`, since fab-test's exit code comes from finding severity: the run exits `1`. Findings carry the same four-column shape every analyzer's envelope does (`rule`/`severity`/`object`/`message`). The `rule` is pbir-a11y's category (`altText`, `contrast`, `tabOrder`, ...), since its own issue ids are per instance (`7dd92b68db890cebe277-alt-missing`, `...-noncontrast-#41A4FF`); `object` is `Page / visual`, an untitled visual named by type and id (`Page 2 / tableEx 7dd92b68db890cebe277`); and `message` is pbir-a11y's title and detail followed by its fix (`Missing alt text: ... Fix: ...`). Additive keys for a caller reading the raw envelope: `issue_id` (pbir-a11y's own id), `category`, `page`, `visual` (`null` for a page-level finding) and `why`. The envelope's `test_results` lists every issue plus a `pass` row for each category pbir-a11y checked and found nothing in (its own pass counts are always 0, so a pass means no issue in that category), so `--report` shows the same filterable, searchable, sortable list every analyzer's report does; a `warn` or `info` issue is a `warning` row. A tool error lists nothing as checked. pbir-a11y's review notes (its `notes`: tab order vs layout, overlapping visuals, groups, default group names, bookmarks, hidden visuals no bookmark shows) are unscored and never change its exit code, so they stay in `native.json` and are not findings.
 
 ### Node toolchain and the pbir-a11y build cache
 
-Every other bootstrapped analyzer (`bpa`, `pbir`) downloads a pre-built binary and caches it. `a11y` is the one exception: pbir-a11y ships no pre-built release artifact, only source, so the first run clones its pinned tag, runs `npm install` and `npm run build` inside `.fab-test-tools/pbir_a11y/<platform>/<version>/`, and caches the resulting `dist/cli.js` — after that, resolution is instant and touches no network, exactly like the other two. A version bump in `analyzers.json` forces a fresh build the same way it forces a fresh download for `bpa`/`pbir`; nothing has to be cleared by hand (`fab-test clean-tools` still works if you want to).
+Every other bootstrapped analyzer (`bpa`, `pbir`) downloads a pre-built binary and caches it. `a11y` is the one exception: pbir-a11y ships no pre-built release artifact, only source, so the first run clones its pinned tag, runs `npm install` and `npm run build` inside the per-user tool cache (`pbir_a11y/<platform>/<version>/`, see operations.md), and caches the resulting `dist/cli.js` — after that, resolution is instant and touches no network, exactly like the other two. A version bump in `analyzers.json` forces a fresh build the same way it forces a fresh download for `bpa`/`pbir`; nothing has to be cleared by hand (`fab-test clean-tools` still works if you want to).
 
 If `npm` or `node` is missing before the first build, `doctor` says which one distinctly (Node absent vs. npm absent are different remediations) rather than a generic "tool not found." `doctor` also checks for Node.js >= 18 on every run, not only the first — a cache copied from elsewhere, or Node uninstalled after the fact, is reported as not-ready by `doctor` itself rather than only surfacing once `fab-test a11y` is actually run. If it somehow still runs without Node present, the wrapper reports a clear envelope error rather than a traceback, the same way a missing binary is handled for every other analyzer.
 
@@ -172,6 +172,94 @@ fab-test rdl --format json
 A `.rdl` file is discovered the same way a folder artifact is — by suffix, recursively under `--artifact-dir` — except the suffix is a file extension, not a folder name, so `discover_artifacts` matches it with `find_files_by_suffix` instead of the directory-suffix scan every other analyzer uses (see [Discovery](targeting-and-discovery.md#discovery)). Every finding carries `rule`/`severity`/`object`/`message`; `test_results` (in the same rule shape as `pbir`, see [Reports](reports.md)) covers every active rule, passed or fired (one row per hit) — `status` is `pass`, `skip` (disabled in the overlay), `warning`, or `error` per row; planned rules never appear. Tune a rule with a `rules.rdl` overlay in `fab-test.yml` — see [Rule Overlays](configuration.md#rule-overlays).
 
 `LAY-03` and `SUB-01` both name "a Subreport nested in a Tablix" — the same check produces one finding tagged `"LAY-03/SUB-01"` rather than two separate findings for the same gap; both catalog rows in `test_results` show that one finding.
+
+### notebook
+
+Static analysis for Fabric notebooks against Fabric's Spark best practices. Pure Python, **no external tool, no install step**: `doctor` always reports it ready. Rules, their Microsoft Learn links, the Ruff rule each overlaps, and what isn't checked: `docs/NOTEBOOK-RULES.md`. `FAB_TEST_ENABLE_NOTEBOOK=0` turns the command off until release.
+
+```
+NotebookLint {
+  input: a *.Notebook folder (notebook-content.py | .sql | .scala | .r), a bare notebook-content.* file, or an .ipynb
+  service: WS.Workspace/NAME or --workspace => each deployed notebook exported as fabricGitSource, checked like a local folder
+  rules: NB-01 NB-02 NB-03 NB-06 NB-07 NB-08 NB-09 NB-10 SPK-01 SPK-02 SPK-03 SPK-04 SPK-05 SPK-06 SPK-07 SPK-08  // NB-04, NB-05 retired 2026-12-09
+  SPK-* except SPK-07 => only when a cell imports pyspark or names spark/sc (a heuristic)
+  finding: {rule, severity, object: "cell 2, line 1 (notebook-content.py:9)", message: "<what> -- <why>; <fix>", source_urls}
+  test_results: one row per catalog rule => pass | skip (with its reason: not applicable, couldn't be checked, or disabled) | the finding's severity
+  (an error finding) => exit 1, ::error::
+  (only warning or info findings) => exit 0, status warning, ::warning::
+  (a local notebook or the rules file can't be read) => one PARSE or RULES error finding, exit 1
+  (an export can't be read) => PARSE warning locally, error under CI; never a pass
+  (a rules.notebook overlay names an unknown rule ID or severity) => exit 2 before any notebook is read
+}
+```
+
+| Flag | Default |
+|------|---------|
+| `--rules-path PATH` | resolved via the metadata layers (`.fab-test/metadata/rules/notebook-rules.json` > `.github/metadata/...` > packaged) |
+| `--workspace`, `--keep-export`, `--all`, `--interactive` | see [Service-mode flags](#service-mode-flags-bpa-pbir-a11y-rdl-notebook-all) |
+
+```bash
+fab-test notebook                          # every discovered *.Notebook folder
+fab-test notebook Sales                    # one notebook by name
+fab-test notebook -q                       # notebook warning e=0 w=1 <envelope>
+fab-test notebook -v                       # adds a Rule/Severity/Where/Message findings table
+fab-test notebook "Dev.Workspace/Sales"    # one deployed notebook
+fab-test notebook --workspace Dev --format json
+```
+
+Tune a rule with a `rules.notebook` overlay in `fab-test.yml` (`disable`, optionally with a reason, and `severity`; nothing else): see [Rule Overlays](configuration.md#rule-overlays). Under `fab-test all` the notebook catalog resolves through the metadata layers; `all` has no notebook rules-path flag.
+
+### fabric-app
+
+Checks a Fabric App (Rayfin) project before it deploys. A preview: `FAB_TEST_ENABLE_FABRIC_APP=1` turns it on, and it is not in `fab-test all`'s default list. Every rule, its fix and its source, what the checks can't judge, and why there's no allowlist: `docs/FABRIC-APP-RULES.md`. Linux, macOS and Windows; Node.js 20 or later for the helper-based rules.
+
+**Acting on a result.** A Fabric App runs as the signed-in user, so a leaked secret, an XSS sink or a compromised package acts with that user's access to workspace data. `fab-test fabric-app` checks the project before it deploys, with no sign-in or workspace, and catches what deploys cleanly then shows an empty page. A pass is necessary, not sufficient: static checks can't judge business logic, authorization design, row-level security, test coverage or performance.
+
+```
+FabricApp {
+  (status passed) => say "no fabric-app check found a problem"; never "the app is safe" or "ready to ship"
+  (APP.unapplied) => a check didn't run: name it and its fix (npm ci, install Node.js); never report the run as a pass
+  (types or lint selected) => the project's own tsc, ESLint and Biome run, with its config: as trusting as npm run lint
+  (an untrusted pull request) => run it with no secrets and a read-only token, or --check rules,secrets
+  (an eslint:, biome: or tsc: finding) => fix the code or the project's own lint/tsconfig, never rules.fabric_app
+  (asked to silence a rule) => fix the file; there is no allowlist; rules.fabric_app.disable only with a reason the person gives
+  (the person asks whether the app is done) => the gate is a floor: tests first, a person's review (AI-generated code included), threat modeling of auth and data paths
+}
+```
+
+```
+FabricAppLint {
+  input: a project root (the parent of rayfin/rayfin.yml with a package.json beside it); *.AppBackend folders are listed, never checked as source
+  checks: rules (CFG CON AUTH SEC-01 SEC-02 DEP VER TS BUD) | types (the project's tsc) | lint (the project's ESLint and/or Biome) | secrets (gitleaks, SEC-03)
+  default: every check; --check, then FAB_TEST_FABRIC_APP_CHECK, then fabric_app.check in fab-test.yml narrow it
+  types | lint => run from the project's node_modules with its own config: project code runs, as with npm run lint
+  finding: {rule, severity, object: "src/App.tsx:42" | "src/App.tsx:42:7" (tsc, ESLint, Biome), message: "<what> -- <why>; <fix>", source_urls}
+  rule ids: catalog IDs | tsc:TSnnnn | eslint:<rule> | biome:<rule> | APP.unapplied
+  test_results: one row per catalog rule, plus tsc and lint rows => pass | skip (reason) | the finding's severity
+  (a selected check can't run: no node_modules, no Node.js, no gitleaks) => APP.unapplied: warning locally, error under CI; its rows skip
+  (fab-test all --workspace, fabric-app on) => one APP.unapplied for the workspace; local folders are not analyzed as its apps
+  (an error finding, or APP.unapplied under CI) => exit 1
+  (no --base-ref) => VER-03 skips
+  (rules.fabric_app names an unknown rule ID, including eslint:/biome:/tsc: ones) => exit 2 before any project is read
+}
+```
+
+| Flag | Default |
+|------|---------|
+| `--check CHECKS` | `FAB_TEST_FABRIC_APP_CHECK`, then `fabric_app.check` in `fab-test.yml`, then `rules,types,lint,secrets` |
+| `--base-ref REF` | none: VER-03 skips. CI must fetch the ref (`fetch-depth: 0`) |
+| `--rules-path PATH` | resolved via the metadata layers (`.fab-test/metadata/rules/fabric-app-rules.json` > `.github/metadata/...` > packaged) |
+
+```bash
+export FAB_TEST_ENABLE_FABRIC_APP=1
+npm ci --ignore-scripts                         # types and lint need the project's own tools
+fab-test fabric-app                             # every Rayfin project under the working directory
+fab-test fabric-app my-app --format json        # one project by folder name
+fab-test fabric-app --check rules,secrets       # run no project code
+fab-test fabric-app --base-ref origin/main -v   # VER-03, and a findings table
+```
+
+Tune catalog rules with a `rules.fabric_app` overlay (`disable` with a reason, `severity`): see [Rule Overlays](configuration.md#rule-overlays). `eslint:` and `biome:` findings are tuned in the project's own lint config, `tsc:` ones in its `tsconfig.json`, and a SEC-03 finding by its fingerprint in `.gitleaksignore`. Pull-request snippets that give the job no secrets and a read-only token: `docs/examples/github-actions/fabric-app.yml`, `docs/examples/azure-devops/fabric-app.yml`.
 
 ### pql-test
 
@@ -195,30 +283,36 @@ For local runs, `pql-test` connects to a locally-open Power BI Desktop instance 
 
 `desktop` is absent from the envelope when nothing is bound (no Desktop instance running, or more than one running — `fab-test` never guesses which one). Passing `--workspace-id` skips this Desktop-matching step entirely and uses the remote XMLA path instead.
 
-**When the model is unreachable, nothing ran — and that is a `warning`, not a
-pass or a failure.** `pql-test` enumerates its tests statically from the
-`.SemanticModel`'s TMDL and `DAXQueries`, so it reports a test count even with
-no connection, then fails each one with an ADOMD "a connection cannot be made"
-error. `fab-test` recognizes that signature and does not let it read as either
-outcome:
+`pql-test` requires Windows because its XMLA driver, `pyadomd`, is Windows-only.
+Other platforms refuse before running with exit code 126. When a local model is
+unreachable outside CI, nothing ran; `fab-test` reports a warning instead of a
+pass or failure. `pql-test` enumerates tests from TMDL and `DAXQueries`, so it
+may report a test count even when every test fails with an ADOMD connection
+error. A deployed-model run in CI fails when discovery returns no tests or all
+discovered tests fail to connect. Explicitly skipped tests retain their
+`skipped` status. CI is detected from active `CI`, `GITHUB_ACTIONS`, or
+`TF_BUILD` values:
 
 ```
 Constraints {
-  (exit 0, zero tests discovered)          => "warning", "pql-test found no tests to run in this model"
-  (exit non-zero, zero tests discovered)   => "warning", "pql-test ran no tests"
-  (every failure is a connection error)    => "warning", "pql-test ran no tests: could not connect to the model"
+  (platform != win32) => preflight refusal, exit 126, remediation names Windows
+  (deployed-model run in CI, zero tests discovered) => "failed", exit 1
+  (deployed-model run in CI, every failure is a connection error) => "failed", exit 1
+  (other zero-test run) => "warning", "pql-test found no tests to run in this model"
+  (other run where every failure is a connection error) => "warning", "pql-test ran no tests: could not connect to the model"
   (any failure is a real assertion)        => "failed"   // never hidden behind a platform skip
   (every test reported skipped)            => "skipped"
   (tests ran, none failed)                 => "passed"
 }
 ```
 
-Each `warning` case reports `0 tests, 0 passed, 0 failed, 0 skipped` in the
-envelope's `test_summary` — the statically-discovered count would overstate what
-happened — renders as `⚠️` in the per-artifact line and the aggregate table,
-emits `::warning::` on stderr, and exits 0, so a closed Desktop session does not
-turn CI red. `native.json` keeps `pql-test`'s own unmodified numbers. One genuine
-assertion failure among connection errors still fails the run.
+Warnings report `0 tests, 0 passed, 0 failed, 0 skipped` in the envelope's
+`test_summary` — the statically-discovered count would overstate what happened.
+They render as `⚠️` in the per-artifact line and aggregate table and emit
+`::warning::` on stderr. A deployed-model run in CI with no discovered tests
+or only connection failures instead emits an error and exits 1. `native.json`
+keeps `pql-test`'s own unmodified numbers. One genuine assertion failure among
+connection errors still fails the run.
 
 ### playwright
 
@@ -238,6 +332,9 @@ Playwright validation can run in three modes: static `.env` mode, service-resolv
 | `--roles {auto,none}` | Discover RLS/OLS roles from the semantic model and test the page matrix under each one whenever RLS is in play — `PLAYWRIGHT_USE_RLS`, **or** an effective-identity user being configured at all (default: `auto`); `none` tests only `PLAYWRIGHT_ROLE` |
 | `--user-name UPN` | Effective-identity user for RLS embed tokens. Outranks `PLAYWRIGHT_USER_NAME`, which outranks `playwright_user_name` in `fab-test.yml` |
 | `--plan-only` | Discover the matrix, write `test-cases.csv`/`.json`, and stop — no embed token, no browser. Unlike `--dry-run`, which only lists matching artifacts, this resolves each one |
+
+
+**Cloud.** Every command that calls Power BI, Fabric or Entra reads the cloud from `FABRIC_CLOUD` (`public`, `usgov`, `usgovhigh`, `usgovdod`, `china`; `PLAYWRIGHT_CLOUD` is the older spelling) and exits `2` on a value it doesn't know. `auth login --cloud` is a separate setting for sign-in only. The hosts, what each cloud lacks and which are confirmed live are in the `credentials` reference. Telemetry destinations and the Data Agent are public-cloud only.
 | `--workers N` | Max `pytest-xdist` workers for running generated cases concurrently (default: `4`) [env: `PLAYWRIGHT_XDIST_WORKERS`] |
 | `--playwright-config PATH` | Optional validated local/Azure browser YAML [env: `PLAYWRIGHT_CONFIG_PATH`; config: `playwright_config`]. Not the global `--config` flag |
 | `--headed` | Show the local browser windows; off by default. Overrides `launch.headless` in the YAML and `PLAYWRIGHT_HEADLESS`. Ignored with a warning on Azure-hosted browsers |
@@ -719,7 +816,7 @@ Current default list:
 
 ```json
 {
-  "fab_test_all": ["bpa", "pbir", "pql_test", "rdl"]
+  "fab_test_all": ["bpa", "pbir", "pql_test", "rdl", "notebook"]
 }
 ```
 
@@ -763,7 +860,7 @@ NAME:                  {"version", "name", "source_path", "content"}  (+ "refere
 --install/--uninstall: {"version", "dry_run", "files": [{"harness", "path", "action"}]}
 ```
 
-## Service-mode flags (`bpa`, `pbir`, `a11y`, `rdl`, `all`)
+## Service-mode flags (`bpa`, `pbir`, `a11y`, `rdl`, `notebook`, `all`)
 
 | Flag | Meaning |
 |------|---------|

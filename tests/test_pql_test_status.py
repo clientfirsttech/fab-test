@@ -49,6 +49,39 @@ def test_given_nothing_ran_in_a_reachable_model_should_say_it_has_no_tests():
     assert (status, message) == ("warning", "pql-test found no tests to run in this model")
 
 
+def test_given_ci_requires_tests_should_fail_when_no_tests_were_discovered():
+    status, message = classify(_NO_TESTS, [], 0, fail_on_no_tests=True)
+
+    assert status == "failed"
+    assert "CI requires at least one test to execute" in message
+
+
+def test_given_ci_requires_tests_should_fail_when_all_tests_could_not_connect():
+    connection_failure = {
+        "error": "A connection cannot be made. Ensure that the server is running."
+    }
+    summary = {"passed": 0, "failed": 1, "skipped": 0, "total": 1}
+
+    status, message = classify(
+        summary, [connection_failure], 1, fail_on_no_tests=True
+    )
+
+    assert status == "failed"
+    assert "could not connect" in message
+    assert "CI requires at least one test to execute" in message
+
+
+def test_given_ci_reports_only_explicit_skips_should_preserve_skipped_status():
+    summary = {"passed": 0, "failed": 0, "skipped": 3, "total": 3}
+
+    status, message = classify(summary, [], 0, fail_on_no_tests=True)
+
+    assert (status, message) == (
+        "skipped",
+        "pql-test skipped: 3 tests, 0 passed, 0 failed, 3 skipped",
+    )
+
+
 def test_given_passing_tests_should_pass_with_counts():
     status, message = classify({"passed": 3, "failed": 0, "skipped": 0, "total": 3}, [], 0)
     assert status == "passed"

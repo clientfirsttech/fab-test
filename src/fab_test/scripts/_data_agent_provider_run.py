@@ -1,12 +1,13 @@
-"""Data Agent request lifecycle and retry coordination for the promptfoo provider."""
+"""Data Agent request lifecycle (MCP) and retry coordination for the promptfoo provider."""
 
 from __future__ import annotations
 
 import contextlib
+import itertools
 import json
 import os
+import re
 import time
-import urllib.error
 import urllib.parse
 from typing import Any, Protocol
 
@@ -24,11 +25,6 @@ def validated_base_url(runtime: Runtime, raw_url: str) -> str:
     base_url = raw_url.rstrip("/")
     runtime._check_destination(base_url)
     return base_url
-
-
-def _segment(value: Any) -> str:
-    """A server-issued id as one path segment: ``/`` and ``?`` can't steer the request."""
-    return urllib.parse.quote(str(value), safe="")
 
 
 def _base_url(runtime: Runtime, options: dict[str, Any], context: dict[str, Any]) -> str:
@@ -54,129 +50,108 @@ def _conversation_key(base_url: str, vars_: dict[str, Any]) -> str:
     return f"{base_url}::{conversation}" if conversation else ""
 
 
-def _thread_id(runtime: Runtime, base_url: str, vars_: dict[str, Any], timeout: int) -> str:
-    key = _conversation_key(base_url, vars_)
-    if key:
-        with runtime._THREAD_LOCK:
-            if vars_.get("reset") or vars_.get("reset_conversation"):
-                runtime._THREAD_CACHE.pop(key, None)
-            cached = runtime._THREAD_CACHE.get(key)
-        if cached:
-            return cached
-    url = f"{base_url}/threads?api-version={runtime.DATA_AGENT_API_VERSION}"
-    thread_id = runtime._field(runtime._authed_json("POST", url, timeout=timeout, json={}), "id", url)
-    if key:
-        with runtime._THREAD_LOCK:
-            runtime._THREAD_CACHE[key] = thread_id
-    return thread_id
+# A suite written before 2026-12-07 may still name the retired Assistants endpoint.
+_ASSISTANTS_URL = re.compile(r"(https://[^/]+)/v1/workspaces/([^/]+)/dataagents/([^/]+)/aiassistant/openai")
+# The agent's MCP endpoint (Microsoft Learn, "Data agent as Model Context Protocol server"; probed 2026-12-07).
+_MCP_PROTOCOL = "2025-06-18"
+_MCP_HEADERS = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+_QUESTION_ARGUMENT = "userQuestion"
+_IDS = itertools.count(1)
 
 
-def _is_missing_thread(runtime: Runtime, exc: Exception) -> bool:
-    if isinstance(exc, urllib.error.HTTPError):
-        return exc.code == 404 or "no thread found" in runtime._http_error_body(exc).lower()
-    return getattr(exc, "status", None) == 404 or "no thread found" in str(exc).lower()
+def reply_json(payload: str) -> dict[str, Any]:
+    """A reply body as JSON; a server-sent event stream gives its last message carrying a result or an error."""
+    if not payload.lstrip().startswith(("event:", "data:", "id:", ":")):
+        return json.loads(payload) if payload else {}
+    reply: dict[str, Any] = {}
+    for line in payload.splitlines():
+        if line.startswith("data:"):
+            message = json.loads(line[5:].strip())
+            if isinstance(message, dict) and ("result" in message or "error" in message):
+                reply = message
+    return reply
 
 
-def _post_message(
-    runtime: Runtime, base_url: str, vars_: dict[str, Any], thread_id: str, prompt: str, timeout: int,
-) -> str:
-    """Post a prompt, recreating a conversation thread the service has dropped."""
-    url = f"{base_url}/threads/{{}}/messages?api-version={runtime.DATA_AGENT_API_VERSION}"
-    message = {"role": "user", "content": prompt}
+def mcp_url(base_url: str) -> str:
+    """The agent's MCP endpoint; a suite still naming the retired Assistants endpoint asks the same agent."""
+    match = _ASSISTANTS_URL.fullmatch(base_url)
+    return f"{match[1]}/v1/mcp/workspaces/{match[2]}/dataagents/{match[3]}/agent" if match else base_url
+
+
+def _rpc(runtime: Runtime, url: str, session: str, method: str, params: dict[str, Any] | None, timeout: int,
+         *, sink: dict[str, str] | None = None) -> dict[str, Any]:
+    """One JSON-RPC request; a notification (no ``params``) expects no reply. An MCP error is the agent's verdict."""
+    message: dict[str, Any] = {"jsonrpc": "2.0", "method": method}
+    headers = {**_MCP_HEADERS, **({"Mcp-Session-Id": session} if session else {})}
+    if params is None:
+        runtime._authed_json("POST", url, timeout=timeout, json=message, headers=headers)
+        return {}
+    message.update(id=next(_IDS), params=params)
+    reply = runtime._authed_json("POST", url, timeout=timeout, json=message, headers=headers, response_headers=sink)
+    if isinstance(reply, dict) and isinstance(reply.get("error"), dict):
+        error = reply["error"]
+        raise runtime._Final(runtime._redact(
+            f"the Data Agent answered MCP error {error.get('code', '?')}: {error.get('message') or 'no message'}"))
+    return runtime._field(reply, "result", url)
+
+
+def _open(runtime: Runtime, url: str, timeout: int) -> str:
+    """The MCP handshake; the session the server names, if it names one, goes on every later request."""
+    sink: dict[str, str] = {}
+    _rpc(runtime, url, "", "initialize", {"protocolVersion": _MCP_PROTOCOL, "capabilities": {},
+                                          "clientInfo": {"name": "fab-test", "version": "1"}}, timeout, sink=sink)
+    session = sink.get("mcp-session-id", "")
+    _rpc(runtime, url, session, "notifications/initialized", None, timeout)
+    return session
+
+
+def _tool(runtime: Runtime, url: str, session: str, timeout: int) -> tuple[str, str]:
+    """The agent's one tool and the name of its question argument, read once per agent."""
+    with runtime._STATE_LOCK:
+        cached = runtime._TOOL_CACHE.get(url)
+    if cached:
+        return cached
+    tools = _rpc(runtime, url, session, "tools/list", {}, timeout).get("tools") or []
+    if not tools or not tools[0].get("name"):
+        host = urllib.parse.urlsplit(url).hostname
+        raise runtime._Final(f"{host} lists no tool for this Data Agent; publish the agent, then run again")
+    properties = (tools[0].get("inputSchema") or {}).get("properties") or {}
+    argument = _QUESTION_ARGUMENT if _QUESTION_ARGUMENT in properties else next(iter(properties), _QUESTION_ARGUMENT)
+    found = (str(tools[0]["name"]), str(argument))
+    with runtime._STATE_LOCK:
+        runtime._TOOL_CACHE[url] = found
+    return found
+
+
+def _ask(runtime: Runtime, url: str, session: str, tool: tuple[str, str], question: str, timeout: int) -> str:
     try:
-        runtime._authed_json("POST", url.format(_segment(thread_id)), timeout=timeout, json=message)
-    except Exception as exc:
-        if not _is_missing_thread(runtime, exc):
-            raise
-    else:
-        return thread_id
-    with runtime._THREAD_LOCK:
-        runtime._THREAD_CACHE.pop(_conversation_key(base_url, vars_), None)
-    thread_id = _thread_id(runtime, base_url, vars_, timeout)
-    runtime._authed_json("POST", url.format(_segment(thread_id)), timeout=timeout, json=message)
-    return thread_id
-
-
-def _await_run(runtime: Runtime, base_url: str, thread_id: str, run: dict[str, Any], timeout: int) -> None:
-    status, started = str(run.get("status", "")), runtime._monotonic()
-    while status not in runtime._TERMINAL:
-        if runtime._monotonic() - started > timeout:
-            raise runtime._Final(
-                f"Timed out waiting for Data Agent run after {timeout}s; raise the suite's "
-                "providers[].config.timeout or --timeout if the agent is slow"
-            )
-        runtime._sleep(runtime._POLL_SECONDS)
-        url = (
-            f"{base_url}/threads/{_segment(thread_id)}/runs/{_segment(run['id'])}"
-            f"?api-version={runtime.DATA_AGENT_API_VERSION}"
-        )
-        run = runtime._authed_json("GET", url, timeout=timeout)
-        status = str(run.get("status", ""))
-    if status != "completed":
-        error = run.get("last_error") or {}
-        detail = f": {error.get('code') or 'error'}: {error.get('message')}" if error.get("message") else ""
-        raise runtime._Final(f"Data Agent run ended with status '{status}'{detail}")
-
-
-def _last_assistant_text(messages: dict[str, Any]) -> str:
-    for item in reversed(messages.get("data", [])):
-        if item.get("role") != "assistant":
-            continue
-        for content in item.get("content", []):
-            if content.get("type") == "text":
-                return str((content.get("text") or {}).get("value", ""))
-    return ""
-
-
-def _post_turn(
-    runtime: Runtime, base_url: str, vars_: dict[str, Any], thread_id: str, prompt: str, timeout: int,
-) -> str:
-    """Post a conversation turn without repeating one that may already exist."""
-    try:
-        return _post_message(runtime, base_url, vars_, thread_id, prompt, timeout)
+        result = _rpc(runtime, url, session, "tools/call",
+                      {"name": tool[0], "arguments": {tool[1]: question}}, timeout)
     except runtime._Retry as exc:
-        if exc.status == 429:
-            raise
-        raise runtime._Final(
-            f"{exc} (not asked again: the turn may already be in the conversation, and asking again "
-            "would post it twice)"
-        ) from exc
-
-
-def _answer_posted_turn(
-    runtime: Runtime, base_url: str, thread_id: str, assistant_id: str, timeout: int,
-) -> dict[str, str]:
-    """Answer a posted conversation turn without retrying a possible duplicate."""
-    try:
-        return _answer(runtime, base_url, thread_id, assistant_id, timeout)
-    except runtime._Final:
+        if exc.timed_out:  # asking again would wait the whole timeout again
+            raise runtime._Final(
+                f"Timed out waiting for the Data Agent's answer after {timeout}s; raise the suite's "
+                "providers[].config.timeout or --timeout if the agent is slow") from exc
         raise
-    except Exception as exc:
-        final = runtime._Final(
-            f"{runtime._error_text(exc)} (not asked again: a retry would post this turn twice in the conversation)"
-        )
-        if isinstance(exc, runtime._Retry) and exc.delay is not None:
-            final.wait = exc.delay
-        raise final from exc
+    text = "\n".join(str(item.get("text", "")) for item in result.get("content") or []
+                     if isinstance(item, dict) and item.get("type") == "text")
+    if result.get("isError"):
+        raise runtime._Final(runtime._redact(f"the Data Agent could not answer: {text or 'it gave no reason'}"))
+    return text
 
 
-def _answer(
-    runtime: Runtime, base_url: str, thread_id: str, assistant_id: str, timeout: int,
-) -> dict[str, str]:
-    thread = f"{base_url}/threads/{_segment(thread_id)}"
-    run = runtime._authed_json(
-        "POST",
-        f"{thread}/runs?api-version={runtime.DATA_AGENT_API_VERSION}",
-        timeout=timeout,
-        json={"assistant_id": assistant_id},
-    )
-    _await_run(runtime, base_url, thread_id, run, timeout)
-    messages = runtime._authed_json(
-        "GET",
-        f"{thread}/messages?order=asc&api-version={runtime.DATA_AGENT_API_VERSION}",
-        timeout=timeout,
-    )
-    return {"output": _last_assistant_text(messages)}
+def _question(runtime: Runtime, key: str, vars_: dict[str, Any], prompt: str) -> str:
+    """The prompt, with a conversation's earlier answered turns before it: MCP keeps no conversation."""
+    if not key:
+        return prompt
+    with runtime._STATE_LOCK:
+        if vars_.get("reset") or vars_.get("reset_conversation"):
+            runtime._CONVERSATIONS.pop(key, None)
+        turns = list(runtime._CONVERSATIONS.get(key, []))
+    if not turns:
+        return prompt
+    earlier = "\n\n".join(f"Question: {question}\nYour answer: {answer}" for question, answer in turns)
+    return f"Earlier in this conversation:\n\n{earlier}\n\nNow answer this follow-up question: {prompt}"
 
 
 def _run_once(
@@ -184,28 +159,16 @@ def _run_once(
 ) -> dict[str, str]:
     timeout = int(options.get("config", {}).get("timeout", 60))
     base_url = _base_url(runtime, options, context)
+    url = mcp_url(base_url)
     vars_ = context.get("vars", {})
-    own_thread = not _conversation_key(base_url, vars_)
-    thread_id = ""
-    try:
-        url = f"{base_url}/assistants?api-version={runtime.DATA_AGENT_API_VERSION}"
-        assistant_id = runtime._field(
-            runtime._authed_json("POST", url, timeout=timeout, json={}), "id", url
-        )
-        thread_id = _thread_id(runtime, base_url, vars_, timeout)
-        if own_thread:
-            thread_id = _post_message(runtime, base_url, vars_, thread_id, prompt, timeout)
-            return _answer(runtime, base_url, thread_id, assistant_id, timeout)
-        thread_id = _post_turn(runtime, base_url, vars_, thread_id, prompt, timeout)
-        return _answer_posted_turn(runtime, base_url, thread_id, assistant_id, timeout)
-    finally:
-        if own_thread and thread_id:
-            with contextlib.suppress(Exception):
-                runtime._authed_json(
-                    "DELETE",
-                    f"{base_url}/threads/{_segment(thread_id)}?api-version={runtime.DATA_AGENT_API_VERSION}",
-                    timeout=timeout,
-                )
+    key = _conversation_key(base_url, vars_)
+    question = _question(runtime, key, vars_, prompt)
+    session = _open(runtime, url, timeout)
+    answer = _ask(runtime, url, session, _tool(runtime, url, session, timeout), question, timeout)
+    if key:
+        with runtime._STATE_LOCK:
+            runtime._CONVERSATIONS.setdefault(key, []).append((prompt, answer))
+    return {"output": answer}
 
 
 def _report_progress(runtime: Runtime, prompt: str, started: float, result: dict[str, Any]) -> None:
@@ -233,13 +196,13 @@ def _block(
     runtime: Runtime, base_url: str, why: str, delay: float | None, *, for_run: bool = False,
 ) -> dict[str, Any]:
     until = runtime._now() + (delay or runtime._BLOCK_SECONDS_WITHOUT_HEADER)
-    with runtime._THREAD_LOCK:
+    with runtime._STATE_LOCK:
         runtime._BLOCKED[base_url] = (until, why, for_run)
     return _blocked_result(why, until)
 
 
 def _still_blocked(runtime: Runtime, base_url: str) -> dict[str, Any] | None:
-    with runtime._THREAD_LOCK:
+    with runtime._STATE_LOCK:
         until, why, for_run = runtime._BLOCKED.get(base_url, (0.0, "", False))
     return _blocked_result(f"Not asked: {why}", until) if for_run or runtime._now() < until else None
 

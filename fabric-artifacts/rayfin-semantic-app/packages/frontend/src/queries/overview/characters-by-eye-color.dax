@@ -1,0 +1,7 @@
+// One row per eye color.
+EVALUATE
+SUMMARIZECOLUMNS(
+    'EyeColorDim'[Eye Color],
+    "Characters", [Number of Characters]
+)
+ORDER BY [Characters] DESC, 'EyeColorDim'[Eye Color] ASC

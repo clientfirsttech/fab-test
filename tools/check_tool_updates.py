@@ -280,6 +280,17 @@ _CHECKERS = {
 }
 
 
+def _watched(registry: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """``(name, tool)`` for each tool with a ``release_source``: an analyzer's ``tool_install``, and each tool in
+    its ``toolchain`` (fabric-app's gitleaks and helper packages), named ``analyzer/tool``."""
+    watched = []
+    for name, config in registry.items():
+        tools = [(name, config.get("tool_install") or {})]
+        tools += [(f"{name}/{tool}", spec) for tool, spec in (config.get("toolchain") or {}).items()]
+        watched += [(label, tool) for label, tool in tools if tool.get("release_source")]
+    return watched
+
+
 def check_all() -> list[dict[str, Any]]:
     """Return one report record per tool that declares a `release_source`.
 
@@ -288,13 +299,9 @@ def check_all() -> list[dict[str, Any]]:
     because nothing is being watched, which is a different fact than "we
     tried to watch it and failed".
     """
-    registry = _load_registry()
     results = []
-    for name, config in registry.items():
-        tool_install = config.get("tool_install") or {}
-        release_source = tool_install.get("release_source")
-        if not release_source:
-            continue
+    for name, tool_install in _watched(_load_registry()):
+        release_source = tool_install["release_source"]
         checker = _CHECKERS.get(release_source.get("type", ""))
         if checker is None:
             results.append(

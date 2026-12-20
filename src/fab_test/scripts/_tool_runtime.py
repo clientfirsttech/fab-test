@@ -11,9 +11,10 @@ declares it; these checks run a cheap, local, read-only subprocess
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 from typing import Any
+
+from ._executables import find_executable
 
 _DOTNET_RUNTIME_PATTERN = re.compile(r"Microsoft\.NETCore\.App (\d+)\.")
 _NODE_VERSION_PATTERN = re.compile(r"v?(\d+)\.")
@@ -23,7 +24,7 @@ def _installed_dotnet_majors() -> list[int]:
     """Return the major versions of every .NET *runtime* (not SDK) installed,
     via ``dotnet --list-runtimes``. Empty when dotnet is absent or unreadable.
     """
-    exe = shutil.which("dotnet")
+    exe = find_executable("dotnet")
     if exe is None:
         return []
     try:
@@ -37,7 +38,7 @@ def _installed_dotnet_majors() -> list[int]:
 
 def _installed_node_major() -> int | None:
     """Return Node's major version via ``node --version``, or None if absent."""
-    exe = shutil.which("node")
+    exe = find_executable("node")
     if exe is None:
         return None
     try:

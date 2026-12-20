@@ -14,11 +14,21 @@ import os
 from pathlib import Path
 
 from ._artifact_types import load_artifact_map
+from ._fabric_app_project import ITEM_SUFFIX, is_fabric_app, is_source_project
 from ._feature_flags import disabled_analyzers, is_enabled
-from ._metadata import ANALYZERS, BPA_RULES, PBIR_RULES, RDL_RULES, default_repo_root, metadata_path
+from ._metadata import (
+    ANALYZERS,
+    BPA_RULES,
+    FABRIC_APP_RULES,
+    NOTEBOOK_RULES,
+    PBIR_RULES,
+    RDL_RULES,
+    default_repo_root,
+    metadata_path,
+)
 from ._pbip_discovery import discover_pbip_projects
-from ._results_stem import register_stems
-from ._scan import find_artifact_dirs, find_files_by_suffix
+from ._results_stem import artifact_stem, register_stems
+from ._scan import find_artifact_dirs, find_files_by_suffix, find_matching_dirs
 from ._target import ResolvedTarget
 
 # Shares _metadata.default_repo_root with fab_test.py, so the two cannot
@@ -39,17 +49,24 @@ def _script_module(script_name: str) -> str:
     return f"fab_test.scripts.{script_name}"
 
 
-# Default tool locations (match analyzers.json registry)
-_DEFAULT_TE_PATH = str(REPO_ROOT / "TabularEditor" / "TabularEditor.exe")
+# What a tool flag defaults to: the pinned download in the per-user tool cache,
+# never a path inside the repository, where a pull request could commit the
+# tool. A real run resolves the tool before building its command, so this
+# placeholder only shows where nothing was resolved (--explain).
+_TOOL_CACHE_DEFAULT = "<pinned download in the per-user tool cache>"
+_DEFAULT_TE_PATH = _TOOL_CACHE_DEFAULT
 # Resolved through metadata_path so an install outside a checkout falls back
 # to the copy in the wheel. The repository copy still wins where one exists.
 _DEFAULT_BPA_RULES = str(metadata_path(BPA_RULES, REPO_ROOT))
-_DEFAULT_INSPECTOR_PATH = str(REPO_ROOT / "PBIR-Inspector" / "PBIRInspectorCLI")
-_DEFAULT_A11Y_PATH = str(REPO_ROOT / "pbir-a11y" / "dist" / "cli.js")
+_DEFAULT_INSPECTOR_PATH = _TOOL_CACHE_DEFAULT
+_DEFAULT_A11Y_PATH = _TOOL_CACHE_DEFAULT
 _DEFAULT_PBIR_RULES = str(metadata_path(PBIR_RULES, REPO_ROOT))
 _DEFAULT_RDL_RULES = str(metadata_path(RDL_RULES, REPO_ROOT))
+_DEFAULT_NOTEBOOK_RULES = str(metadata_path(NOTEBOOK_RULES, REPO_ROOT))
+_DEFAULT_FABRIC_APP_RULES = str(metadata_path(FABRIC_APP_RULES, REPO_ROOT))
 PACKAGED_RULE_FILES = {
-    "bpa": Path(_DEFAULT_BPA_RULES), "pbir": Path(_DEFAULT_PBIR_RULES), "rdl": Path(_DEFAULT_RDL_RULES)
+    "bpa": Path(_DEFAULT_BPA_RULES), "pbir": Path(_DEFAULT_PBIR_RULES), "rdl": Path(_DEFAULT_RDL_RULES),
+    "notebook": Path(_DEFAULT_NOTEBOOK_RULES), "fabric_app": Path(_DEFAULT_FABRIC_APP_RULES),
 }
 
 ANALYZERS_JSON = metadata_path(ANALYZERS, REPO_ROOT)
@@ -65,6 +82,9 @@ ANALYZER_REGISTRY: dict[str, tuple[str, str]] = {
     "dependencies": ("", "Report dependency discovery"),
     "rdl": ("*.rdl", "RDL (paginated report) static analysis"),
     "data_agent": ("*.DataAgent", "Deployed Data Agent tests (promptfoo)"),
+    "notebook": ("*.Notebook", "Fabric notebook static analysis"),
+    # Also matches a Rayfin source project, whose folder name has no type: see discover_artifacts.
+    "fabric_app": (f"*{ITEM_SUFFIX}", "Fabric App (Rayfin) static analysis"),
     "sqldb_test": ("*.SQLDatabase", "Fabric SQL database unit tests (T-TEST)"),
 }
 
@@ -91,7 +111,7 @@ def visible_analyzers() -> tuple[str, ...]:
 # Only pql_test truly *binds* to a running instance, which is why the
 # running-instance preflight keys off _DESKTOP_CAPABLE_ANALYZERS instead.
 #
-# bpa, pbir, a11y and rdl accept `workspace` too (Service Targeting epic):
+# bpa, pbir, a11y, rdl and notebook accept `workspace` too (Service Targeting epic):
 # a deployed item is exported read-only through Fabric getDefinition into
 # the on-disk shape they already read (see `_service_export`). Deploying
 # remains fabric-cicd-deployment's job; only test-input export is in scope.
@@ -105,6 +125,8 @@ ANALYZER_SCOPES: dict[str, frozenset[str]] = {
     "playwright": frozenset({"path", "workspace"}),
     "dependencies": frozenset({"path", "workspace"}),
     "data_agent": frozenset({"path", "workspace"}),
+    "notebook": frozenset({"path", "desktop", "workspace"}),
+    "fabric_app": frozenset({"path"}),  # an app is never open in Power BI Desktop
     "sqldb_test": frozenset({"path", "workspace"}),
 }
 
@@ -233,7 +255,7 @@ _EXPORTED_FILE_SUFFIX = {".PaginatedReport": ".rdl"}
 
 def applicable_analyzers(artifact: Path) -> tuple[str, ...]:
     """Return the analyzer names whose artifact glob matches this path's suffix."""
-    suffix = _EXPORTED_FILE_SUFFIX.get(artifact.suffix, artifact.suffix)
+    suffix = ITEM_SUFFIX if is_source_project(artifact) else _EXPORTED_FILE_SUFFIX.get(artifact.suffix, artifact.suffix)
     return _suffix_to_analyzers().get(suffix, ())
 
 
@@ -286,23 +308,29 @@ def discover_artifacts(
     else is a file. Both paths share the rest of this function's
     filtering, so a flat-file analyzer gets the same target/path/type
     narrowing a folder one already has.
+
+    A Fabric App is the third shape: besides a ``NAME.AppBackend`` folder, a
+    Rayfin source project is found by the files it holds.
     """
     suffix = glob.lstrip("*")
     is_folder_suffix = suffix in load_artifact_map(REPO_ROOT)
 
     if target is not None and target.path is not None:
         resolved = target.path.resolve()
+        if suffix == ITEM_SUFFIX:
+            return [resolved] if is_fabric_app(resolved) else []
         matches_shape = resolved.is_dir() if is_folder_suffix else resolved.is_file()
         return [resolved] if matches_shape and resolved.name.endswith(suffix) else []
 
     if not artifact_dir.exists():
         return []
     excluded_paths = [output_dir] if output_dir is not None else ()
-    artifacts = (
-        find_artifact_dirs(artifact_dir, (suffix,), excluded_paths=excluded_paths)
-        if is_folder_suffix
-        else find_files_by_suffix(artifact_dir, suffix, excluded_paths=excluded_paths)
-    )
+    if suffix == ITEM_SUFFIX:
+        artifacts = find_matching_dirs(artifact_dir, is_fabric_app, excluded_paths=excluded_paths)
+    elif is_folder_suffix:
+        artifacts = find_artifact_dirs(artifact_dir, (suffix,), excluded_paths=excluded_paths)
+    else:
+        artifacts = find_files_by_suffix(artifact_dir, suffix, excluded_paths=excluded_paths)
     artifacts = sorted(artifacts, key=lambda path: (path.name.casefold(), str(path).casefold()))
     # Collisions are judged over everything the scan found, before any target narrows it, so the
     # stems do not depend on which analyzer's discovery ran last.
@@ -313,7 +341,7 @@ def discover_artifacts(
             return []
         # Accept either the artifact stem or the full artifact name
         # (e.g. "SampleModel-PQLAssert" or "SampleModel-PQLAssert.SemanticModel").
-        artifacts = [a for a in artifacts if a.stem == target.name or a.name == target.name]
+        artifacts = [a for a in artifacts if target.name in (artifact_stem(a), a.name)]
     return artifacts
 
 

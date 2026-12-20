@@ -292,7 +292,7 @@ class TestInitTemplate:
 
         line = next(row for row in _FAB_TEST_YML_TEMPLATE.splitlines() if "QRY-07: {max_lines:" in row)
 
-        assert "whole number 1-10000" in line and "Move complex SQL into views or procs" in line
+        assert "whole number 1-10000" in line and "Enforce the query length budget" in line
 
     def test_the_uncommented_block_is_a_valid_config_that_changes_no_threshold(self):
         from fab_test.scripts._config import validate_config

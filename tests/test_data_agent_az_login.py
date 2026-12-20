@@ -131,42 +131,36 @@ def provider(monkeypatch):
     from fab_test.scripts import fabric_data_agent_provider as module
 
     module._TOKEN_CACHE.clear()
-    module._THREAD_CACHE.clear()
+    module._CONVERSATIONS.clear()
+    module._TOOL_CACHE.clear()
     module._BLOCKED.clear()
     monkeypatch.setattr(module, "_sleep", lambda _seconds: None)
     return module
 
 
 def _agent(provider, monkeypatch, *, status=None):
+    from tests.test_data_agent_provider import FakeAgent
+
+    fake = FakeAgent()
     calls = []
 
     def http_json(method, url, **kwargs):
         calls.append((method, url, kwargs.get("token")))
         if "oauth2" in url:
             raise AssertionError("az mode must not call the token endpoint")
-        if status is not None and url.endswith("/assistants?api-version=2024-05-01-preview"):
+        if status is not None:
             import io
             import urllib.error
 
             raise urllib.error.HTTPError(url, status, "no", hdrs=None, fp=io.BytesIO(b"{}"))
-        if url.endswith("/assistants?api-version=2024-05-01-preview"):
-            return {"id": "assistant-1"}
-        if url.endswith("/threads?api-version=2024-05-01-preview"):
-            return {"id": "thread-1"}
-        if "/messages?api-version" in url:
-            return {"id": "message-1"}
-        if "/runs" in url:
-            return {"id": "run-1", "status": "completed"}
-        if "/messages?order=asc" in url:
-            return {"data": [{"role": "assistant", "content": [{"type": "text", "text": {"value": "42"}}]}]}
-        return {}
+        return fake(method, url, **kwargs)
 
     monkeypatch.setattr(provider, "_http_json", http_json)
     return calls
 
 
 def _ask(provider):
-    base = "https://api.fabric.microsoft.com/v1/workspaces/ws/dataagents/agent/aiassistant/openai"
+    base = "https://api.fabric.microsoft.com/v1/mcp/workspaces/ws/dataagents/agent/agent"
     options = {"config": {"base_url": base, "timeout": 5, "max_retries": 1, "retry_delay": 0}}
     return provider.call_api("How many?", options, {"vars": {}})
 

@@ -24,6 +24,7 @@ from fab_test.scripts._analyzer_tool_bootstrap import (
     resolve_executable,
 )
 from fab_test.scripts._npm_toolchain import run_npm_build
+from fab_test.scripts._tool_cache import user_tool_cache
 
 
 def _write_npm_build_zip(zip_path: Path, nested_dir_name: str, build_script: str) -> None:
@@ -65,7 +66,6 @@ def _metadata_for_npm_build(
                     analyzer_name: {
                         "tool_install": {
                             "env_var": "PBIR_A11Y_PATH",
-                            "default_path": "",
                             "install_url_env_var": "PBIR_A11Y_INSTALL_URL",
                             "install_url": install_url,
                             "archive_type": "npm_build",
@@ -153,7 +153,7 @@ def test_a_version_bump_triggers_a_fresh_build_for_npm_build(tmp_path, monkeypat
     monkeypatch.delenv("PBIR_A11Y_INSTALL_URL", raising=False)
 
     first = resolve_executable(analyzer_name, metadata, repo_root)
-    old_cache_dir = repo_root / ".fab-test-tools" / analyzer_name / _current_platform() / "1.0.0"
+    old_cache_dir = user_tool_cache() / analyzer_name / _current_platform() / "1.0.0"
     assert old_cache_dir.exists()
 
     new_zip = tmp_path / "new.zip"
@@ -192,7 +192,7 @@ def test_npm_build_failure_leaves_no_partial_cache(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="npm run build"):
         resolve_executable(analyzer_name, metadata, repo_root)
 
-    cache_dir = repo_root / ".fab-test-tools" / analyzer_name / _current_platform() / "1.0.0"
+    cache_dir = user_tool_cache() / analyzer_name / _current_platform() / "1.0.0"
     assert not (cache_dir / "extracted").exists()
     assert not (cache_dir / "resolved-executable.txt").exists()
 

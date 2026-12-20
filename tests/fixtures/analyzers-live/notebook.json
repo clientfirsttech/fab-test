@@ -1,0 +1,492 @@
+{
+ "as_of": "2026-11-23",
+ "local": {
+  "NB-01": {
+   "findings": [
+    [
+     "NB-01",
+     "error",
+     "cell 2, line 1 (notebook-content.py:24)"
+    ]
+   ],
+   "status": "failed"
+  },
+  "NB-01-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-02": {
+   "findings": [
+    [
+     "NB-02",
+     "error",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "failed"
+  },
+  "NB-02-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-03": {
+   "findings": [
+    [
+     "NB-03",
+     "info",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-03-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-06": {
+   "findings": [
+    [
+     "NB-06",
+     "warning",
+     "cell 1, line 2 (notebook-content.py:14)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-06-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-07": {
+   "findings": [
+    [
+     "NB-07",
+     "warning",
+     "cell 1, line 2 (notebook-content.py:14)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-07-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-08": {
+   "findings": [
+    [
+     "NB-03",
+     "info",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ],
+    [
+     "NB-08",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-08-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-09": {
+   "findings": [
+    [
+     "NB-09",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-09-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-10": {
+   "findings": [
+    [
+     "NB-10",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-10-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-01": {
+   "findings": [
+    [
+     "SPK-01",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-01-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-02": {
+   "findings": [
+    [
+     "SPK-02",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-02-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-03": {
+   "findings": [
+    [
+     "SPK-03",
+     "warning",
+     "cell 1, line 2 (notebook-content.py:14)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-03-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-04": {
+   "findings": [
+    [
+     "SPK-04",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-04-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-05": {
+   "findings": [
+    [
+     "SPK-05",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-05-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-06": {
+   "findings": [
+    [
+     "SPK-06",
+     "info",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-06-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-07": {
+   "findings": [
+    [
+     "NB-03",
+     "info",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ],
+    [
+     "SPK-07",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-07-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-08": {
+   "findings": [
+    [
+     "SPK-08",
+     "info",
+     "cell 1, line 2 (notebook-content.py:14)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-08-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "nb-article-publisher-dev": {
+   "findings": [],
+   "status": "passed"
+  },
+  "nb-verified-backups": {
+   "findings": [],
+   "status": "passed"
+  }
+ },
+ "service": {
+  "NB-01": {
+   "findings": [
+    [
+     "NB-01",
+     "error",
+     "cell 2, line 1 (notebook-content.py:24)"
+    ]
+   ],
+   "status": "failed"
+  },
+  "NB-01-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-02": {
+   "findings": [
+    [
+     "NB-02",
+     "error",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "failed"
+  },
+  "NB-02-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-03": {
+   "findings": [
+    [
+     "NB-03",
+     "info",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-03-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-06": {
+   "findings": [
+    [
+     "NB-06",
+     "warning",
+     "cell 1, line 2 (notebook-content.py:14)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-06-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-07": {
+   "findings": [
+    [
+     "NB-07",
+     "warning",
+     "cell 1, line 2 (notebook-content.py:14)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-07-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-08": {
+   "findings": [
+    [
+     "NB-03",
+     "info",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ],
+    [
+     "NB-08",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-08-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-09": {
+   "findings": [
+    [
+     "NB-09",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-09-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "NB-10": {
+   "findings": [
+    [
+     "NB-10",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "NB-10-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-01": {
+   "findings": [
+    [
+     "SPK-01",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-01-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-02": {
+   "findings": [
+    [
+     "SPK-02",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-02-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-03": {
+   "findings": [
+    [
+     "SPK-03",
+     "warning",
+     "cell 1, line 2 (notebook-content.py:14)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-03-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-04": {
+   "findings": [
+    [
+     "SPK-04",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-04-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-05": {
+   "findings": [
+    [
+     "SPK-05",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-05-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-06": {
+   "findings": [
+    [
+     "SPK-06",
+     "info",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-06-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-07": {
+   "findings": [
+    [
+     "NB-03",
+     "info",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ],
+    [
+     "SPK-07",
+     "warning",
+     "cell 1, line 1 (notebook-content.py:13)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-07-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "SPK-08": {
+   "findings": [
+    [
+     "SPK-08",
+     "info",
+     "cell 1, line 2 (notebook-content.py:14)"
+    ]
+   ],
+   "status": "warning"
+  },
+  "SPK-08-Pass": {
+   "findings": [],
+   "status": "passed"
+  },
+  "nb-article-publisher-dev": {
+   "findings": [],
+   "status": "passed"
+  },
+  "nb-verified-backups": {
+   "findings": [],
+   "status": "passed"
+  }
+ },
+ "workspace": "fab-test-working-area"
+}

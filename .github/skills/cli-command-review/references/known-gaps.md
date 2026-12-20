@@ -6,7 +6,7 @@ it's fixed. fab-test's own authoring grammar and its gaps are in `aidd-command-g
 
 ## `skill`
 
-Brought to C6.1 by `tasks/skill-command-parity-epic.md` (2026-12-03): the `skills` alias, `--list`, bare `--uninstall`, the `claude` and `agents` harnesses with hidden aliases, the old `.github/instructions/fab-test/` as `legacy`, the HTML-comment marker (an install with the old `(fab-test X)` description reads `outdated`), and the C6.1.3 to C6.1.5 shapes, states and actions.
+Brought to C6.1 by `tasks/archive/2026-12-10-skill-command-parity-epic.md` (2026-12-03): the `skills` alias, `--list`, bare `--uninstall`, the `claude` and `agents` harnesses with hidden aliases, the old `.github/instructions/fab-test/` as `legacy`, the HTML-comment marker (an install with the old `(fab-test X)` description reads `outdated`), and the C6.1.3 to C6.1.5 shapes, states and actions.
 
 | Rule | What fab-test does | Fix |
 |---|---|---|

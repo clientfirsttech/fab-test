@@ -10,12 +10,30 @@ import pytest
 
 from fab_test.scripts._analyzer_envelope import EnvelopeIdentity, build_envelope
 from fab_test.scripts._analyzer_report import AnalyzerReporter, _resolve_verbosity
+from fab_test.scripts._tool_cache import TOOL_CACHE_ENV
 
 # Under FAB_TEST_REQUIRE_TOOLS=1 (live CI) a skip fails unless the runner can't run the test.
 from tests._skip_policy import pytest_make_collect_report, pytest_runtest_makereport  # noqa: F401
 
+# Downloaded tools live in a per-user cache in a real run. The tests share the repository's own (gitignored)
+# `.fab-test-tools` instead, so a CLI test reuses what an earlier run downloaded and no test downloads from GitHub
+# as it runs; set FAB_TEST_TOOL_CACHE to choose another. Modules that install fake tools get a fresh cache per test
+# (`_isolated_tool_cache`), so a fake executable never lands where a real one is looked for.
+os.environ.setdefault(TOOL_CACHE_ENV, str(Path(__file__).resolve().parent.parent / ".fab-test-tools"))
+_FAKE_TOOL_MODULES = {
+    "test_bootstrap_notices", "test_doctor_severity", "test_fab_test_exit_codes", "test_fab_test_tool_bootstrap",
+    "test_pbir_a11y_tool_bootstrap", "test_promptfoo_tool_bootstrap", "test_readiness", "test_tool_runtime_fallback",
+}
+
+
+@pytest.fixture(autouse=True)
+def _isolated_tool_cache(request, tmp_path_factory, monkeypatch):
+    if request.module.__name__.rsplit(".", 1)[-1] in _FAKE_TOOL_MODULES:
+        monkeypatch.setenv(TOOL_CACHE_ENV, str(tmp_path_factory.mktemp("tool-cache") / "tools"))  # not made yet
+
+
 # pytest markers that belong to the analyzer contract tier.
-_ANALYZER_MARKERS = {"bpa", "pbir", "pql_test", "pql_lint", "rdl", "data_agent", "sqldb_test"}
+_ANALYZER_MARKERS = {"bpa", "pbir", "pql_test", "pql_lint", "rdl", "data_agent", "notebook", "fabric_app", "sqldb_test"}
 
 # Artifact glob per marker — used by zero-artifact detection. sqldb_test has
 # none until fabric-artifacts/ holds a .SQLDatabase from the example repository
@@ -27,6 +45,8 @@ _MARKER_SUFFIX = {
     "pql_lint": "*.SemanticModel",
     "rdl": "*.rdl",
     "data_agent": "*.DataAgent",
+    "notebook": "*.Notebook",
+    "fabric_app": "*.AppBackend",
 }
 
 
@@ -41,6 +61,21 @@ _reporter: AnalyzerReporter = AnalyzerReporter()
 def analyzer_reporter() -> AnalyzerReporter:
     """Session-scoped reporter shared by all analyzer integration tests."""
     return _reporter
+
+
+@pytest.fixture(autouse=True)
+def _fabric_app_rules_without_tools(request, monkeypatch):
+    """fabric-app rule tests never start Node or gitleaks: BUD-03 scores no functions and SEC-03 finds nothing unless
+    a test passes its own ``measure`` or ``scan``.
+
+    The tools' own tests (test_fabric_app_helper.py, test_fabric_app_secret_scan.py) and the CLI runs over the
+    fixtures use the real ones.
+    """
+    if request.node.get_closest_marker("fabric_app"):
+        from fab_test.scripts import _fabric_app_lint
+
+        monkeypatch.setattr(_fabric_app_lint, "_measure_with_helper", lambda _files: {})
+        monkeypatch.setattr(_fabric_app_lint, "_scan_with_gitleaks", lambda _folder: [])
 
 
 # --------------------------------------------------------------------------- #
@@ -82,7 +117,7 @@ def pytest_sessionfinish(session, exitstatus):
         if marker not in markexpr:
             continue
         suffix = _MARKER_SUFFIX.get(marker, "*")
-        artifacts = list(artifact_root.glob(suffix))
+        artifacts = list(artifact_root.rglob(suffix))
         if not artifacts:
             message = (
                 f"\n⚠️  [analyzers] No artifacts matched '{suffix}' under {artifact_root}.\n"
@@ -282,6 +317,15 @@ def _no_real_az(monkeypatch):
         raise _credentials.AzureCliSignInError("tests never run the real az; patch AzureCliCredential")
 
     monkeypatch.setattr(_credentials, "_cli_credential", refuse)
+
+
+@pytest.fixture
+def pql_test_platform_supported(monkeypatch):
+    """Lift pql-test's Windows-only gate so a test of what comes after it (workspace, credentials,
+    Desktop) gets the same answer on a Linux runner. The gate itself: `test_pql_test_platform.py`."""
+    from fab_test.scripts import _readiness
+
+    monkeypatch.setattr(_readiness, "_pql_test_platform_issue", lambda name: None)
 
 
 @pytest.fixture(autouse=True)

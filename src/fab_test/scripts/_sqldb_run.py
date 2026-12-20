@@ -20,6 +20,7 @@ from typing import Any
 
 from azure.core.exceptions import AzureError
 
+from ._clouds import fabric_api_root, run_cloud
 from ._credentials import AzureCliSignInError, IncompleteServicePrincipalError, azure_cli_token, data_agent_auth
 from ._fabric_get import FabricGetError, get_json
 from ._mode import ModeError, ResolvedMode, resolve_service_only_mode
@@ -33,8 +34,6 @@ from .playwright_validation.resolver import ServiceResolutionError, list_invento
 __all__ = ["Database", "ModeError", "discover_sqldb_databases", "resolve_sqldb_mode"]
 
 ITEM_TYPE = "SQLDatabase"
-FABRIC_API = "https://api.fabric.microsoft.com"
-_FABRIC_SIGN_IN_SCOPE = "https://analysis.windows.net/powerbi/api/.default"  # what FabricServiceClient signs in for
 _LOOKUP_BUDGET_SECONDS = 60.0
 _LISTED_CANDIDATES = 10
 _GUID = re.compile(r"^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")
@@ -72,7 +71,7 @@ def _client(args: argparse.Namespace) -> Any:  # the seam tests replace
     if requested and data_agent_auth(requested, getattr(args, "playwright_env_file", None)) == "az":
         from .playwright_validation.fabric_service_client import FabricServiceClient
 
-        token, _expires = azure_cli_token(_FABRIC_SIGN_IN_SCOPE)
+        token, _expires = azure_cli_token(run_cloud().powerbi_scope)  # what FabricServiceClient signs in for
         return FabricServiceClient.from_access_token(token, credential_source="azure-cli")
     return build_service_client(args)
 
@@ -93,7 +92,7 @@ def _pair(wanted: str, deployed: list[dict[str, Any]], workspace: str) -> Databa
 
 def _connection(database: Database, workspace: str, token: str) -> Database:
     """Where to connect: ``properties.serverFqdn`` and ``databaseName`` from Fabric."""
-    url = f"{FABRIC_API}/v1/workspaces/{workspace}/sqlDatabases/{database.item_id}"
+    url = f"{fabric_api_root(run_cloud())}/v1/workspaces/{workspace}/sqlDatabases/{database.item_id}"
     try:
         data = get_json(url, token, budget=_LOOKUP_BUDGET_SECONDS)
     except FabricGetError as exc:

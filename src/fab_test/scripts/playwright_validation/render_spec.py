@@ -50,7 +50,7 @@ def browser_type_launch_args(browser_type_launch_args: dict[str, Any]) -> dict[s
     """Disable Chromium's same-origin policy for the embed sandbox.
 
     Without this, the Power BI JS SDK's own calls to
-    api.powerbi.com/metadata/cluster/... and .../globalservice/... come
+    the Power BI API host's /metadata/cluster/... and .../globalservice/... come
     back 403 from the about:blank origin this spec embeds into, and the
     SDK falls into its generic "Something went wrong" error page without
     ever firing `rendered` or `error` on the report object -- so the race

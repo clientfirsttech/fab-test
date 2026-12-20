@@ -1,6 +1,6 @@
 ---
 name: aidd-analyzer-contract
-description: Minimum requirements every fab-test analyzer subcommand and invoke_*.py wrapper must meet so the facade stays one contract. Use when planning, adding, reviewing, or changing an analyzer, its wrapper, or its registration.
+description: Minimum requirements every fab-test analyzer subcommand and invoke_*.py wrapper must meet so the facade stays one contract. Use when planning, adding, reviewing, or changing an analyzer, its wrapper, its registration, or a rule in its catalog.
 ---
 
 # Analyzer Contract
@@ -22,7 +22,8 @@ import references/known-gaps.md
 ## Contract
 
 Finding {
-  rule: String          // stable rule ID, e.g. "DS-02"
+  rule: String          // stable rule ID, e.g. "DS-02"; never a per-instance id (a tool's
+                        // id carrying a page, visual or value): keep that as an additive key
   severity: "error" | "warning" | "info"   // missing or unknown counts as error
   object: String        // the offending item's name, or its path when unnamed
   message: String       // what is wrong and how to fix it: the flag, key, or edit
@@ -32,8 +33,9 @@ Envelope {
   ...ENVELOPE_REQUIRED_KEYS   // _analyzer_envelope.py, via build_envelope(EnvelopeIdentity)
   status: "passed" | "warning" | "failed" | "error" | "skipped"
   findings: Finding[]
-  test_results?             // rule shape (rule/severity/object/message/status) or
-                            // test shape (suite_name/test_name/passed/expected/actual)
+  test_results              // every rule or test evaluated, passes included: rule shape
+                            // (rule/severity/object/message/status pass|error|warning|skip)
+                            // or test shape (suite_name/test_name/passed/expected/actual)
   duration_ms, started_at   // from Timer; keep started_at, don't discard it
   native_output_path?       // only if native.<ext> was actually written
 }
@@ -47,6 +49,9 @@ Constraints {
   (a wrapper-level threshold like --fail-on) => express it as finding severity, since
     _artifact_exit_code decides from findings, not from the wrapper's exit code
   Call attach_report(envelope, output_path) before write_envelope, so --report/--open-report work
+  The report is render_report's, never the wrapper's own HTML: it shows test_results as the full list (status filter, search, sort) and started_at as the run time, so a wrapper missing either renders a page unlike every other analyzer's
+  (the tool reports only violations) => derive the passes from what it says it checked (BPA's rules, rdl's catalog, pbir-a11y's categories), never claim a pass for something it did not check, and list nothing as checked after a tool error
+  (a failed check below the error line: warn, info, low severity) => status "warning", as BPA's rows do
   (ANALYZER_OUTPUT_MODE=json) => log() goes to stderr; stdout stays pure JSON
   Honor ANALYZER_VERBOSITY and --verbose; verbosity never changes files on disk
   (ANALYZER_VERBOSITY=summary) => print nothing to stdout on a passing run: `-q` prints its one line per artifact from the envelope, so any banner, path, or result line the wrapper adds is a token the caller pays for twice
@@ -58,6 +63,14 @@ Constraints {
   The registry key, the results folder, and the envelope's analyzer field agree
   Telemetry artifact_type is the Fabric type name (Report, PaginatedReport), not a file suffix
   (analyzer is dynamic) => route it to fabric_dynamic_analysis in _telemetry_table
+
+  // Rules — how a rule in a catalog fab-test writes reads (metadata/rules/*.json); a tool's own catalog, such as BPA's or PBIR Inspector's, keeps its wording
+  A rule's name is an instruction that starts with Disallow, Require or Enforce (ESLint's convention), never the passing state: "Require a lockfile", not "A lockfile exists", which reads as a pass on a failing row
+  A rule's description says why first, what goes wrong without the practice, then the fix, as Tabular Editor's BPA rules do: "Without a committed lockfile, two installs of the same commit can resolve different packages. Commit the lockfile."
+  Ground the why in a page the rule cites in source_urls, Microsoft Learn first, checked live; never invent a consequence
+  No rule's name, description or source link, and no rule reference page, names AIDD or another part of fab-test's own process: a reader needn't know how fab-test is built
+  (rewording a shipped rule) => keep its id, so overlays and telemetry still match; change name and description only
+  tests/test_rule_wording.py checks every catalog fab-test writes and every rule reference page (docs/*-RULES.md, planned rows included) against these constraints; (a new catalog or reference page) => add it to that file's lists
 
   // Reach — discoverable like its siblings
   Register in ANALYZER_REGISTRY, ANALYZER_SCOPES, _COMMAND_BUILDERS, the parser, and analyzers.json
@@ -97,6 +110,15 @@ addAnalyzer(name) {
   6. Close with the vision's Definition of Done: ruff, document, skill sync
 }
 
+addRule(catalog, rule) {
+  1. Write the rule into its epic as Given/should lines, its name and description
+     already in the form the Rules constraints above give
+  2. Find the page that explains why (Microsoft Learn first) and check it live
+  3. TDD the check (aidd-tdd): a failing case, then the check, then a near miss that passes
+  4. Regenerate the catalog's reference page, if it has one, and update the CHANGELOG
+  (rewording or changing an existing rule) => the same steps; keep its id
+}
+
 reviewAnalyzer(diff) {
   Check the diff against every Constraint above |> report each unmet one with its checklist row
   (a check, overlay or pairing that only one mode applies, or that no live test runs in both) => a finding
@@ -105,4 +127,5 @@ reviewAnalyzer(diff) {
 Commands {
   /analyzer-contract plan [name] — produce the touch-point list and epic requirements for a new analyzer
   /analyzer-contract review [name] — check an existing analyzer against the contract
+  /analyzer-contract rule [catalog] [id] — plan a new rule, or reword an existing one, in the Rules form
 }

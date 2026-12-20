@@ -3,7 +3,8 @@
     "bpa",
     "pbir",
     "pql_test",
-    "rdl"
+    "rdl",
+    "notebook"
   ],
   "analyzer_registry": {
     "rdl": {
@@ -12,6 +13,44 @@
       "command": "python",
       "args": ["scripts/invoke_rdl_lint.py", "--artifact-path", "{artifact_path}", "--rules-path", "{rules_path}", "--output-path", "{output_path}"],
       "description": "fab-test's own RDL (paginated report) static analysis -- performance, correctness, and accessibility rules, no external tool",
+      "exit_code_success": 0,
+      "native_output": {"extension": "json", "format": "JSON"}
+    },
+    "fabric_app": {
+      "type": "static",
+      "implementation": "python",
+      "command": "python",
+      "args": ["scripts/invoke_fabric_app.py", "--artifact-path", "{artifact_path}", "--rules-path", "{rules_path}", "--output-path", "{output_path}"],
+      "description": "fab-test's own Fabric App static analysis of a Rayfin project or a committed .AppBackend item: rayfin.yml, packages, lockfile, tsconfig and source, with fab-test's pinned Node helper and gitleaks",
+      "exit_code_success": 0,
+      "native_output": {"extension": "json", "format": "JSON"},
+      "toolchain": {
+        "gitleaks": {
+          "version": "8.30.1",
+          "url_template": "https://github.com/gitleaks/gitleaks/releases/download/v{version}/gitleaks_{version}_{platform}.{ext}",
+          "sha256": {
+            "darwin_arm64": "b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5",
+            "darwin_x64": "dfe101a4db2255fc85120ac7f3d25e4342c3c20cf749f2c20a18081af1952709",
+            "linux_arm64": "e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080",
+            "linux_x64": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+            "windows_arm64": "b95f5e4f5c425cedca7ee203d9afd29597e692c4924a12ed42f970537c72cc0f",
+            "windows_x64": "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e"
+          },
+          "release_source": {"type": "github_release", "repo": "gitleaks/gitleaks", "allow_prerelease": false}
+        },
+        "tsmetrics-core": {
+          "version": "1.4.1",
+          "pinned_in": "src/fab_test/node/fabric-app-helper/package.json",
+          "release_source": {"type": "npm", "package": "tsmetrics-core"}
+        }
+      }
+    },
+    "notebook": {
+      "type": "static",
+      "implementation": "python",
+      "command": "python",
+      "args": ["scripts/invoke_notebook.py", "--artifact-path", "{artifact_path}", "--rules-path", "{rules_path}", "--output-path", "{output_path}"],
+      "description": "fab-test's own Fabric notebook static analysis -- structure, analysis-coverage, and Spark rules for Git-source and ipynb notebooks, no external tool",
       "exit_code_success": 0,
       "native_output": {"extension": "json", "format": "JSON"}
     },
@@ -36,7 +75,6 @@
       "reference": "https://www.kerski.tech/making-your-power-bi-teams-more-analytic-with-fabric-4-static-report-analysis/",
       "tool_install": {
         "env_var": "PBIR_INSPECTOR_PATH",
-        "default_path": "./PBIR-Inspector/PBIRInspectorCLI",
         "install_url_env_var": "PBIR_INSPECTOR_INSTALL_URL",
         "install_urls": {
           "linux": "https://github.com/NatVanG/fab-inspector/releases/download/v4.0.1/linux-x64-FabInspCLI.zip",
@@ -100,14 +138,13 @@
       "reference": "https://github.com/Juls-BI/pbir-a11y",
       "tool_install": {
         "env_var": "PBIR_A11Y_PATH",
-        "default_path": "./pbir-a11y/dist/cli.js",
         "install_url_env_var": "PBIR_A11Y_INSTALL_URL",
-        "install_url": "https://github.com/Juls-BI/pbir-a11y/archive/refs/tags/v0.5.0.zip",
+        "install_url": "https://github.com/Juls-BI/pbir-a11y/archive/refs/tags/v0.6.0.zip",
         "archive_type": "npm_build",
         "build_entrypoint": "dist/cli.js",
         "build_extra_dependencies": ["docx@^9.6.1"],
-        "version": "0.5.0",
-        "install_sha256": "3b55721659c1f1bad5bd82e4f733d8c3a1b9f7fc9871e01c7817bb76c869b7ba",
+        "version": "0.6.0",
+        "install_sha256": "76a8fb94c8a21a587284a5bdb23319568881ba2c8b882ff5b6ef1ef165b043cd",
         "requires_runtime": {
           "name": "node",
           "min_major": 18
@@ -130,11 +167,11 @@
       "args": ["scripts/invoke_pql_test.py", "--artifact-path", "{artifact_path}", "--artifact-name", "{artifact_name}", "--output-path", "{output_path}"],
       "description": "Runs DAX/PQL tests from the pql-test PyPI package through a Python wrapper.",
       "exit_code_success": 0,
+      "requires_platform": "win32",
       "native_output": {"extension": "json", "format": "JSON"},
       "reference": "https://pypi.org/project/pql-test/",
       "tool_install": {
         "env_var": "PQL_TEST_PATH",
-        "default_path": "",
         "install_url_env_var": "PQL_TEST_INSTALL_URL",
         "archive_type": "zip",
         "requires_platform": null,
@@ -170,7 +207,6 @@
       "reference": "https://github.com/promptfoo/promptfoo",
       "tool_install": {
         "env_var": "PROMPTFOO_PATH",
-        "default_path": "",
         "install_url_env_var": "PROMPTFOO_INSTALL_URL",
         "archive_type": "npm_package",
         "package": "promptfoo",
@@ -206,7 +242,6 @@
       "reference": "https://www.kerski.tech/making-your-power-bi-teams-more-analytic-with-fabric-5-semantic-model-analysis/",
       "tool_install": {
         "env_var": "TABULAR_EDITOR_PATH",
-        "default_path": "./TabularEditor/TabularEditor.exe",
         "install_url_env_var": "TABULAR_EDITOR_INSTALL_URL",
         "install_url": "https://cdn.tabulareditor.com/files/TabularEditor.2.29.0.zip",
         "archive_type": "zip",
@@ -254,8 +289,16 @@
         "prompt_eval"
       ]
     },
+    "AppBackend": {
+      "static": [
+        "fabric_app"
+      ],
+      "dynamic": []
+    },
     "Notebook": {
-      "static": [],
+      "static": [
+        "notebook"
+      ],
       "dynamic": []
     },
     "Dataflow": {

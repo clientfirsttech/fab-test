@@ -155,8 +155,8 @@ def execute_dax_query(
 ) -> list[dict[str, Any]]:
     """Execute a DAX query against a semantic model's XMLA endpoint.
 
-    ``server`` is the full XMLA URI (``powerbi://api.powerbi.com/v1.0/myorg/
-    <WorkspaceName>``); ``catalog`` is the dataset's *display name*, not its
+    ``server`` is the full XMLA URI (the cloud's Power BI API host with ``powerbi://`` for
+    its scheme, then ``/v1.0/myorg/<WorkspaceName>``); ``catalog`` is the dataset's *display name*, not its
     GUID -- the XMLA endpoint addresses both by name. Raises
     ``XmlaQueryError`` on any failure to load ADOMD.NET, connect, or run the
     query, so a caller can distinguish "asked and got zero rows back" from

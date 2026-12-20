@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "SPK-02-Pass"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "d21fc0fc-8e0b-8430-49e0-31cae97b9d82"
+  }
+}

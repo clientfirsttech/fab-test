@@ -14,6 +14,7 @@ from fab_test.scripts.invoke_pbir_a11y import (
     _classify_a11y_result,
     _map_a11y_severity,
     build_a11y_command,
+    build_test_results,
     extract_findings,
     log,
     main,
@@ -113,6 +114,13 @@ _SAMPLE_RESULT = {
 }
 
 
+def _one_visual_issue(issue: dict, visual: dict | None = None) -> dict:
+    """pbir-a11y output holding exactly one issue, on one visual of `Page 1`."""
+    visual = visual if visual is not None else {"id": "v", "displayName": "Card", "type": "card"}
+    return {"pages": [{"page": {"id": "p1", "displayName": "Page 1"}, "issues": [],
+                       "visuals": [{"visual": visual, "issues": [issue]}]}]}
+
+
 class TestParseA11yJson:
     def test_parses_valid_json(self):
         raw = json.dumps(_SAMPLE_RESULT)
@@ -131,22 +139,137 @@ class TestExtractFindings:
         findings = extract_findings(_SAMPLE_RESULT)
         assert len(findings) == 2
 
-        page_finding = next(f for f in findings if f["rule"] == "p1-title-missing")
+        page_finding = next(f for f in findings if f["issue_id"] == "p1-title-missing")
         assert page_finding["severity"] == "warning"
         assert page_finding["object"] == "Page 1"
         assert page_finding["category"] == "pageTitles"
         assert page_finding["page"] == "Page 1"
         assert page_finding["visual"] is None
-        assert "[pageTitles]" in page_finding["message"]
 
-        visual_finding = next(f for f in findings if f["rule"] == "v1-alt-missing")
+        visual_finding = next(f for f in findings if f["issue_id"] == "v1-alt-missing")
         assert visual_finding["severity"] == "error"
         assert visual_finding["object"] == "Page 1 / Sales Card"
         assert visual_finding["visual"] == "Sales Card"
 
+    @pytest.mark.parametrize(
+        "issue_id,category",
+        [
+            # pbir-a11y prefixes the owning page's or visual's id ...
+            ("7dd92b68db890cebe277-alt-missing", "altText"),
+            ("0e66f25d564bd6d4c710-page-title-missing", "pageTitles"),
+            # ... and some checks embed the value they found, so no id is a stable rule.
+            ("7dd92b68db890cebe277-noncontrast-#41A4FF", "contrast"),
+        ],
+    )
+    def test_given_an_instance_id_should_report_the_category_as_the_rule(self, issue_id, category):
+        result = _one_visual_issue({"id": issue_id, "category": category, "severity": "fail"})
+
+        (finding,) = extract_findings(result)
+
+        assert (finding["rule"], finding["issue_id"]) == (category, issue_id)
+
+    def test_given_no_category_should_report_pbir_a11ys_other_category(self):
+        (finding,) = extract_findings(_one_visual_issue({"id": "v-x", "severity": "warn"}))
+
+        assert finding["rule"] == "other"
+
+    @pytest.mark.parametrize(
+        "visual,label",
+        [
+            # PBIR gives an untitled visual its folder id as displayName: name it by type too.
+            ({"id": "7dd92b68db890cebe277", "displayName": "7dd92b68db890cebe277", "type": "tableEx"},
+             "tableEx 7dd92b68db890cebe277"),
+            ({"id": "7dd92b68db890cebe277", "type": "tableEx"}, "tableEx 7dd92b68db890cebe277"),
+            # A real title wins.
+            ({"id": "7dd92b68db890cebe277", "displayName": "Sales by Region", "type": "tableEx"},
+             "Sales by Region"),
+            ({"id": "7dd92b68db890cebe277"}, "7dd92b68db890cebe277"),
+            ({}, "?"),
+        ],
+    )
+    def test_given_a_visual_should_name_it_readably(self, visual, label):
+        result = _one_visual_issue({"id": "x-alt-missing", "category": "altText", "severity": "fail"}, visual)
+
+        (finding,) = extract_findings(result)
+
+        assert (finding["object"], finding["visual"]) == (f"Page 1 / {label}", label)
+
+    def test_given_fix_text_should_end_the_message_with_it_and_keep_why(self):
+        issue = {
+            "id": "v-alt-missing", "category": "altText", "severity": "fail",
+            "title": "Missing alt text", "detail": "Table has no alt text.",
+            "why": "Screen readers announce alt text.", "fix": "Set Alt text in General > Alt text.",
+        }
+
+        (finding,) = extract_findings(_one_visual_issue(issue))
+
+        assert finding["message"] == "Missing alt text: Table has no alt text. Fix: Set Alt text in General > Alt text."
+        assert finding["why"] == "Screen readers announce alt text."
+
+    def test_given_no_fix_text_should_not_add_an_empty_fix(self):
+        issue = {"id": "v-alt-missing", "category": "altText", "severity": "fail",
+                 "title": "Missing alt text", "detail": "Table has no alt text."}
+
+        (finding,) = extract_findings(_one_visual_issue(issue))
+
+        assert finding["message"] == "Missing alt text: Table has no alt text."
+        assert finding["why"] == ""
+
     def test_no_pages_yields_no_findings(self):
         assert extract_findings({"pages": []}) == []
         assert extract_findings({}) == []
+
+
+def _by_category(*names: str) -> dict:
+    """pbir-a11y's summary, with its real-world pass counts: always 0."""
+    return {"summary": {"byCategory": {name: {"fail": 0, "warn": 0, "pass": 0} for name in names}}}
+
+
+def _rows_by_status(rows: list[dict]) -> dict[str, list[str]]:
+    grouped: dict[str, list[str]] = {}
+    for row in rows:
+        grouped.setdefault(row["status"], []).append(row["rule"])
+    return grouped
+
+
+class TestBuildTestResults:
+    def test_given_a_clean_run_should_list_a_pass_row_per_category(self):
+        """pbir-a11y's own pass counts are 0 even here: a pass is "no issues", not a count."""
+        rows = build_test_results([], _by_category("contrast", "altText", "tabOrder"))
+
+        assert _rows_by_status(rows) == {"pass": ["contrast", "altText", "tabOrder"]}
+        assert rows[0] == {"rule": "contrast", "severity": "", "object": "",
+                           "message": "No contrast issues found.", "status": "pass"}
+
+    def test_given_issues_should_list_each_and_pass_only_the_clean_categories(self):
+        findings = [
+            {"rule": "altText", "severity": "error", "object": "Page 1 / a", "message": "m"},
+            {"rule": "altText", "severity": "error", "object": "Page 1 / b", "message": "m"},
+            {"rule": "tabOrder", "severity": "warning", "object": "Page 1", "message": "m"},
+            {"rule": "clutter", "severity": "info", "object": "Page 1", "message": "m"},
+        ]
+
+        rows = build_test_results(findings, _by_category("altText", "tabOrder", "clutter", "contrast"))
+
+        # An info issue is a failed check below the error line: a warning row, as BPA's are.
+        assert _rows_by_status(rows) == {
+            "error": ["altText", "altText"], "warning": ["tabOrder", "clutter"], "pass": ["contrast"],
+        }
+        assert rows[3]["severity"] == "info"
+
+    def test_given_a_category_fab_test_has_not_seen_should_still_give_it_a_row(self):
+        findings = [{"rule": "motion", "severity": "warning", "object": "Page 1", "message": "m"}]
+
+        rows = build_test_results(findings, _by_category("altText", "sound"))
+
+        assert _rows_by_status(rows) == {"warning": ["motion"], "pass": ["altText", "sound"]}
+
+    @pytest.mark.parametrize("result", [{}, {"summary": {}}, {"summary": {"byCategory": None}}])
+    def test_given_no_category_summary_should_claim_no_passes(self, result):
+        """Without pbir-a11y saying what it checked, a pass row would be invented."""
+        findings = [{"rule": "altText", "severity": "error", "object": "o", "message": "m"}]
+
+        assert _rows_by_status(build_test_results(findings, result)) == {"error": ["altText"]}
 
 
 class TestClassifyA11yResult:
@@ -281,13 +404,15 @@ class TestRunA11y:
         a11y_path.write_text("//", encoding="utf-8")
         output = tmp_path / "out.json"
 
-        mock_run.return_value = mock.Mock(returncode=2, stdout="", stderr="fatal: bad path")
+        # A summary still on stdout: nothing was checked, so nothing may be listed as passed.
+        stdout = json.dumps({"pages": [], **_by_category("contrast")})
+        mock_run.return_value = mock.Mock(returncode=2, stdout=stdout, stderr="fatal: bad path")
 
         exit_code = run_a11y(self._args(artifact, a11y_path, output))
         assert exit_code == 1
         data = json.loads(output.read_text(encoding="utf-8"))
         assert data["status"] == "error"
-        assert data["findings"] == []
+        assert (data["findings"], data["test_results"]) == ([], [])
 
     @mock.patch("fab_test.scripts.invoke_pbir_a11y.shutil.which", return_value="node")
     @mock.patch("fab_test.scripts.invoke_pbir_a11y.subprocess.run")
@@ -369,13 +494,19 @@ class TestRunA11y:
         a11y_path.write_text("//", encoding="utf-8")
         output = tmp_path / "out.json"
 
-        mock_run.return_value = mock.Mock(returncode=0, stdout=json.dumps({"pages": []}), stderr="")
+        clean = {"pages": [], **_by_category("contrast", "altText")}
+        mock_run.return_value = mock.Mock(returncode=0, stdout=json.dumps(clean), stderr="")
 
         run_a11y(self._args(artifact, a11y_path, output))
 
-        report = output.parent / "report.html"
-        assert report.exists()
-        assert "R.Report" in report.read_text(encoding="utf-8")
+        data = json.loads(output.read_text(encoding="utf-8"))
+        assert [(r["rule"], r["status"]) for r in data["test_results"]] == [("contrast", "pass"), ("altText", "pass")]
+        assert data["started_at"].endswith("+00:00")
+        report = (output.parent / "report.html").read_text(encoding="utf-8")
+        assert "R.Report" in report
+        # The full filterable list every analyzer's report gives, not "No findings."
+        assert '<div class="filter-bar">' in report and "<th>Status</th>" in report
+        assert "No findings." not in report
 
     @mock.patch("fab_test.scripts.invoke_pbir_a11y.shutil.which", return_value="node")
     @mock.patch(
