@@ -7,6 +7,7 @@ sql-fab-testbed (Live Test task).
 
 import builtins
 import importlib
+import sys
 
 import pytest
 from azure.core.exceptions import ClientAuthenticationError
@@ -275,3 +276,31 @@ def test_given_no_t_test_in_the_database_should_exit_2_naming_procedures_init(tm
     assert (code, envelope["status"], closed) == (2, "error", True)
     assert envelope["message"] == ("T-TEST isn't installed in Orders: run `fab-test sqldb-test procedures init` "
                                    "first, then commit its objects from Fabric Source control")
+
+
+def test_given_a_driver_that_cannot_load_its_libraries_at_import_should_exit_127_naming_them(tmp_path, monkeypatch):
+    # On Linux the driver's extension can fail at import (an ImportError, not ModuleNotFoundError) without libltdl.
+    package = tmp_path / "mssql_python"
+    package.mkdir()
+    (package / "__init__.py").write_text(
+        "raise ImportError('libltdl.so.7: cannot open shared object file: No such file or directory')\n",
+        encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.delitem(sys.modules, "mssql_python", raising=False)
+
+    with pytest.raises(sql.SqlConnectError) as exc:
+        sql._driver_connect()
+
+    assert exc.value.code == 127
+    assert "sudo apt-get install libltdl7 libkrb5-3 libgssapi-krb5-2" in str(exc.value)
+
+
+@pytest.mark.parametrize("said", ["Failed to load library: libltdl.so.7",
+                                  "libgssapi_krb5.so.2: cannot open shared object file"])
+def test_given_other_driver_words_for_a_missing_library_should_fail_once_with_127(driver, said):
+    driver["outcomes"] = [_DriverError(None, None, said)]
+
+    with pytest.raises(sql.SqlConnectError) as exc:
+        sql.connect(_SERVER, "db-1", _identity(), budget=60)
+
+    assert (exc.value.code, len(driver["calls"])) == (127, 1)

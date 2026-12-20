@@ -170,13 +170,13 @@ Get the latest `install.sql`, know exactly which one it is, and keep working off
 
 ## Procedures Lint
 
-`fab-test sqldb-test procedures lint [TARGET]` checks the local test procedures offline, with no database or Fabric call.
+`fab-test sqldb-test procedures lint [TARGET]` checks the local test procedures with no database or Fabric call. It downloads T-TEST's `install.sql` from github.com once, to name upstream's own tests, and caches it per user.
 
 **Requirements**:
 - Given `[tests]` procedure files in a `.SQLDatabase` folder, should report a name that isn't `[tests].[<schema>.<object>@<case>]`, a tested object missing from the local project, and a file that doesn't parse as one `CREATE PROCEDURE`, each as a finding (exit 1), and exit 0 when clean.
 - Given no TARGET, should check every `.SQLDatabase` folder under `--artifact-dir`, with one `{ok, procedures: [...], next}` JSON shape either way, writing nothing and no envelope.
 
-**Status**: ✅ 2026-12-20. `_sqldb_lint.py` reads each folder's `.sql` files as Fabric's Git layout writes them. Findings: `PROC-PARSE` (not exactly one `CREATE`, or not a procedure), `PROC-NAME` (not `[tests].[<schema>.<object>@<case>]`, with a suggested name), `PROC-OBJECT` (the tested object isn't defined in the project; `sys` and `INFORMATION_SCHEMA` are exempt). Upstream's own tests are left out by name from `install.sql` at the reviewed commit, read from the packaged `analyzers.json` (a checkout can't change it) and the per-user cache; a script that can't be had exits 127. JSON `{ok, procedures: [{database, folder, ok, checked, problems}], next}`; `-q` prints `procedures passed|failed e=N FOLDER` with findings on stderr. Live on `working-area`'s folders: both pass, 0 of their own tests and all 17 upstream ones left out. Pipelines run it first, before `procedures init --dry-run`.
+**Status**: ✅ 2026-12-20. `_sqldb_lint.py` reads each folder's `.sql` files as Fabric's Git layout writes them. Findings: `PROC-PARSE` (not exactly one object, or not a procedure; a `CREATE` in a comment, a string or a body doesn't count), `PROC-NAME` (a file under `tests/` whose procedure isn't in `[tests]`, or a name with no object before `@`; names are read as T-TEST's `test.test_procedures` view reads them, schema and case optional), `PROC-OBJECT` (the tested object isn't defined in the project; `sys` and `INFORMATION_SCHEMA` are exempt). Upstream's own tests are left out by name from `install.sql` at the reviewed commit, read from the packaged `analyzers.json` (a checkout can't change it) and the per-user cache; a script that can't be had exits 127. JSON `{ok, procedures: [{database, folder, ok, checked, problems}], next}`; `-q` prints `procedures passed|failed e=N FOLDER` with findings on stderr. Live on `working-area`'s folders: both pass, 0 of their own tests and all 17 upstream ones left out. Pipelines run it first, before `procedures init --dry-run`.
 
 ---
 

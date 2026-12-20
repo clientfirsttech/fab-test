@@ -128,3 +128,13 @@ def test_given_github_unreachable_and_the_commit_not_cached_should_name_how_to_r
     assert str(exc.value) == (f"could not download T-TEST's install.sql at commit {_OLD[:12]}, which names "
                               "upstream's own tests: api.github.com did not answer. Rerun with network access "
                               "to github.com.")
+
+
+def test_given_a_cache_folder_that_cannot_be_written_should_still_return_the_downloaded_script(tmp_path, github):
+    # The cache only saves a download; a read-only or blocked folder must not stop the command.
+    github["files"][_OLD] = "OLD"
+    (tmp_path / "t_test").write_text("a file where the cache folder goes", encoding="utf-8")
+
+    result = script.install_script_at(tmp_path, _OLD)
+
+    assert (result.commit, result.text) == (_OLD, "OLD")

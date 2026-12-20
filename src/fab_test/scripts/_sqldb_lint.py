@@ -2,10 +2,12 @@
 
 No database and no Fabric call: each ``.SQLDatabase`` folder's ``.sql`` files
 are read as Fabric's Git integration writes them, one object per file. A test
-procedure must be the file's one ``CREATE``, be named
-``[tests].[<schema>.<object>@<case>]`` as T-TEST expects, and test an object the
-project defines. Upstream's own tests, which install.sql puts in ``[tests]``,
-are named by that script at the reviewed commit and never checked.
+procedure must be the file's one object, be in schema ``[tests]``, name the
+object it tests as T-TEST reads ``[tests].[<schema>.<object>@<case>]`` (schema
+and case optional, as in T-TEST's ``test.test_procedures`` view), and test an
+object the project defines. Upstream's own tests, which install.sql puts in
+``[tests]``, are named by that script at the reviewed commit and never checked;
+the script is downloaded from GitHub once and kept in the per-user cache.
 """
 
 from __future__ import annotations
@@ -24,11 +26,13 @@ from ._ttest_script import TTestScriptError, install_script_at
 from .fab_test_registry import discover_artifacts
 
 ITEM_TYPE = "SQLDatabase"
-_NAME = r"(\[[^\]]+\]|[\w@.]+)"
-_KINDS = r"(TABLE|VIEW|PROC(?:EDURE)?|FUNCTION)"
-_CREATE = re.compile(rf"^[ \t]*CREATE\s+(?:OR\s+ALTER\s+)?{_KINDS}\s+{_NAME}\s*\.\s*{_NAME}",
-                     re.IGNORECASE | re.MULTILINE)
-_TEST_NAME = re.compile(r"^(?P<schema>[^.@]+)\.(?P<object>[^@]+)@(?P<case>.+)$")
+_PART = r'(\[(?:[^\]]|\]\])+\]|"(?:[^"]|"")+"|[\w@#$]+)'
+_KINDS = r"(TABLE|VIEW|PROC(?:EDURE)?|FUNCTION|SYNONYM|TYPE|SEQUENCE|TRIGGER)"
+_CREATE = re.compile(rf"\bCREATE\s+(?:OR\s+ALTER\s+)?{_KINDS}\s+(?:{_PART}\s*\.\s*)?{_PART}", re.IGNORECASE)
+# What T-TEST skips: comments (block comments nest) and string literals; identifiers in [] or "" are kept.
+_TOKEN = re.compile(r"\[(?:[^\]]|\]\])*\]|\"(?:[^\"]|\"\")*\"|'(?:[^']|'')*'|--[^\n]*|/\*|\*/|.", re.DOTALL)
+_GO = re.compile(r"^[ \t]*GO[ \t]*(?:\d+[ \t]*)?\r?$", re.IGNORECASE | re.MULTILINE)
+_DEFAULT_SCHEMA = "dbo"
 _TEST_SCHEMA = "tests"
 _SYSTEM_SCHEMAS = frozenset({"sys", "information_schema"})  # tested, never defined in the project
 
@@ -48,31 +52,81 @@ def reviewed_commit() -> str:
 
 
 def _bare(part: str) -> str:
-    return part[1:-1] if part.startswith("[") and part.endswith("]") else part
+    if part.startswith("[") and part.endswith("]"):
+        return part[1:-1].replace("]]", "]")
+    if part.startswith('"') and part.endswith('"'):
+        return part[1:-1].replace('""', '"')
+    return part
+
+
+def _read(path: Path) -> str:
+    """The file's text: UTF-16 when it starts with a UTF-16 BOM (SSMS saves that), else UTF-8."""
+    data = path.read_bytes()
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return data.decode("utf-16", errors="replace")
+    return data.decode("utf-8-sig", errors="replace")
+
+
+def _code(text: str) -> str:
+    """``text`` with comments and string literals blanked, so a CREATE inside them isn't read."""
+    out, depth = [], 0
+    for piece in _TOKEN.findall(text):
+        if piece == "/*":
+            depth += 1
+        elif piece == "*/" and depth:
+            depth -= 1
+        elif depth or piece.startswith("--") or (piece.startswith("'") and len(piece) > 1):
+            out.append("\n" if "\n" in piece else " ")
+        else:
+            out.append(piece)
+    return "".join(out)
 
 
 def _creates(path: Path) -> list[tuple[str, str, str]]:
-    text = path.read_text(encoding="utf-8-sig", errors="replace")
-    return [(kind.upper(), _bare(schema), _bare(name)) for kind, schema, name in _CREATE.findall(text)]
+    """Each batch's object: the first CREATE of each batch between GO lines, never one inside a body."""
+    objects = []
+    for batch in _GO.split(_code(_read(path))):
+        match = _CREATE.search(batch)
+        if match:
+            kind, schema, name = match.groups()
+            objects.append((kind.upper(), _bare(schema) if schema else _DEFAULT_SCHEMA, _bare(name)))
+    return objects
 
 
 def _problem(rule: str, folder: Path, path: Path, message: str) -> dict:
     return {"rule": rule, "file": path.relative_to(folder).as_posix(), "message": message}
 
 
+def _tested(name: str) -> tuple[str | None, str, str | None]:
+    """(schema, object, case) as T-TEST's test.test_procedures view reads a test's name: the first '.' before
+    the first '@' ends the schema, and the first '@' starts the case; both are optional."""
+    stem, at, case = name.partition("@")
+    schema, dot, obj = stem.partition(".")
+    return (schema, obj, case if at else None) if dot else (None, stem, case if at else None)
+
+
 def _check_test(folder: Path, path: Path, name: str, defined: set[str]) -> dict | None:
     full = f"[{_TEST_SCHEMA}].[{name}]"
-    match = _TEST_NAME.match(name)
-    if match is None:
-        stem = name.split("@")[0]
-        example = stem if "." in stem else f"dbo.{stem}"
-        return _problem("PROC-NAME", folder, path, f"{full} isn't named [tests].[<schema>.<object>@<case>], so T-TEST "
-                        f"can't tell which object it tests: rename it, e.g. [tests].[{example}@<case>]")
-    tested = f"{match['schema']}.{match['object']}"
-    if match["schema"].lower() not in _SYSTEM_SCHEMAS and tested.lower() not in defined:
+    schema, obj, case = _tested(name)
+    if not obj:
+        return _problem("PROC-NAME", folder, path, f"{full} names no object before '@', so T-TEST can't tell which "
+                        f"object it tests: rename it, e.g. [tests].[{schema or 'dbo'}.<object>@{case or '<case>'}]")
+    if schema is not None and schema.lower() in _SYSTEM_SCHEMAS:
+        return None
+    tested = f"{schema}.{obj}" if schema is not None else obj
+    known = tested.lower() in defined if schema is not None else any(
+        qualified.split(".", 1)[1] == obj.lower() for qualified in defined)
+    if not known:
         return _problem("PROC-OBJECT", folder, path, f"{full} tests {tested}, which the project doesn't define, so it "
                         "fails once deployed: fix the name, or add the object")
     return None
+
+
+def _outside_tests(folder: Path, path: Path, creates: list) -> dict:
+    _kind, schema, name = creates[0]
+    return _problem("PROC-NAME", folder, path, f"the file is under tests/ but its procedure [{schema}].[{name}] isn't "
+                    f"in schema [{_TEST_SCHEMA}], so T-TEST never runs it: move it to [{_TEST_SCHEMA}], or move the "
+                    "file out of tests/")
 
 
 def _parse_problem(folder: Path, path: Path, creates: list) -> dict | None:
@@ -97,7 +151,8 @@ def lint_folder(folder: Path, shipped: frozenset[str]) -> dict:
         if not (in_tests or tests) or any(f"[{_TEST_SCHEMA}].[{name}]".lower() in shipped for name in tests):
             continue
         checked += 1
-        problem = _parse_problem(folder, path, creates) or _check_test(folder, path, tests[0], defined)
+        problem = _parse_problem(folder, path, creates) or (
+            _check_test(folder, path, tests[0], defined) if tests else _outside_tests(folder, path, creates))
         problems += [problem] if problem else []
     name = _display_name(folder)
     return {"database": name, "folder": str(folder), "ok": not problems, "checked": checked, "problems": problems}

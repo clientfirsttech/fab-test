@@ -70,10 +70,13 @@ def _cached(folder: Path) -> InstallScript | None:
 def _download(cache: Path, commit: str) -> InstallScript:
     text = get_text(RAW_URL.format(repo=REPO, commit=commit), budget=_BUDGET_SECONDS)
     folder = cache / commit
-    folder.mkdir(parents=True, exist_ok=True)
-    with (folder / _SCRIPT).open("w", encoding="utf-8", newline="") as handle:
-        handle.write(text)
-    (folder / _DIGEST).write_text(_digest(text), encoding="utf-8")
+    try:  # the cache only saves the next download: a folder that can't be written must not stop the command
+        folder.mkdir(parents=True, exist_ok=True)
+        with (folder / _SCRIPT).open("w", encoding="utf-8", newline="") as handle:
+            handle.write(text)
+        (folder / _DIGEST).write_text(_digest(text), encoding="utf-8")
+    except OSError:
+        pass
     return InstallScript(text, _digest(text), commit)
 
 

@@ -11,6 +11,7 @@ import argparse
 import difflib
 import os
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 AUTH_CHOICES = ("az", "service-principal")
@@ -76,6 +77,28 @@ def apply_settings(args: argparse.Namespace) -> None:
             continue
         from_environment = _from_environment(key)
         setattr(args, dest, from_environment if from_environment is not None else block.get(key, DEFAULTS[key]))
+
+
+_LIBRARY_ROOTS = (Path("/lib"), Path("/lib64"), Path("/usr/lib"), Path("/usr/lib64"), Path("/usr/local/lib"))
+
+
+def system_library_finder(find: Callable[[str], str | None],
+                          roots: tuple[Path, ...] = _LIBRARY_ROOTS) -> Callable[[str], str | None]:
+    """``find`` (ctypes.util.find_library), then a look in the usual library folders.
+
+    find_library needs ldconfig, gcc or ld, which slim images such as Alpine lack.
+    """
+    def _find(name: str) -> str | None:
+        found = find(name)
+        if found:
+            return found
+        for root in roots:
+            for folder in (root, *(p for p in root.glob("*-linux-*") if p.is_dir())) if root.is_dir() else ():
+                hit = next(iter(sorted(folder.glob(f"lib{name}.so*"))), None)
+                if hit is not None:
+                    return str(hit)
+        return None
+    return _find
 
 
 def missing_system_libraries(system: str, find: Callable[[str], str | None]) -> list[str]:

@@ -39,7 +39,8 @@ _LOGIN_REFUSED = frozenset({18456, 18470, 916, 4060})
 _TRANSIENT_SQLSTATES = frozenset({"HYT00", "HYT01", "08S01", "08007", "40001", "40003", "08001"})
 _DNS = re.compile(r"no such host|getaddrinfo|name or service not known|could not resolve", re.IGNORECASE)
 _CERTIFICATE = re.compile(r"certificate", re.IGNORECASE)
-_NO_LIBRARIES = re.compile(r"failed to load the driver", re.IGNORECASE)
+_NO_LIBRARIES = re.compile(r"failed to load (?:the driver|library)|cannot open shared object|libltdl|libgssapi",
+                           re.IGNORECASE)
 
 
 class SqlConnectError(Exception):
@@ -90,6 +91,9 @@ def _driver_connect() -> Any:
         import mssql_python
     except ModuleNotFoundError:
         raise SqlConnectError(f"sqldb-test needs the SQL driver: {_INSTALL}", 127) from None
+    except ImportError as exc:  # on Linux the driver's extension fails at import without its system libraries
+        raise SqlConnectError(f"the SQL driver could not load its system libraries ({exc}): "
+                              f"{SYSTEM_LIBRARIES_INSTALL}. Then run `fab-test doctor`.", 127) from None
     return mssql_python.connect
 
 

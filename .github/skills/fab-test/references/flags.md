@@ -118,7 +118,7 @@ artifact type `SQLDatabase`.
 | `--format text\|json`, `-q`/`--quiet`, `-v`/`--verbose` | `procedures installed added=N kept=N FOLDER` per database / each starter file |
 
 A flag of the run (`--test-names`, `--report`, ...) on `procedures init` exits 2 naming the run.
-`fab-test sqldb-test procedures lint [TARGET]` checks the local test procedures offline: `TARGET` /
+`fab-test sqldb-test procedures lint [TARGET]` checks the local test procedures with no database call: `TARGET` /
 `--artifact STEM` and `--artifact-dir DIR` as for the run (none checks every database folder),
 `--format text|json` (`{ok, procedures, next}`), `-q`/`--quiet` (`procedures passed|failed e=N FOLDER`;
 findings on stderr), `-v`/`--verbose`. Findings: `PROC-PARSE`, `PROC-NAME`, `PROC-OBJECT`

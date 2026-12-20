@@ -74,12 +74,18 @@ def test_given_good_tests_and_upstreams_own_should_pass_and_name_the_run_next(pr
 
 
 @pytest.mark.parametrize(("name", "text", "rule", "message"), [
-    ("Orders.sql", "CREATE PROCEDURE [tests].[Orders] AS SELECT 1\n", "PROC-NAME",
-     ("[tests].[Orders] isn't named [tests].[<schema>.<object>@<case>], so T-TEST can't tell which object it "
-     "tests: rename it, e.g. [tests].[dbo.Orders@<case>]")),
-    ("dbo.Orders.sql", "CREATE PROCEDURE [tests].[dbo.Orders] AS SELECT 1\n", "PROC-NAME",
-     ("[tests].[dbo.Orders] isn't named [tests].[<schema>.<object>@<case>], so T-TEST can't tell which object it "
-     "tests: rename it, e.g. [tests].[dbo.Orders@<case>]")),
+    ("@totals.sql", "CREATE PROCEDURE [tests].[@totals] AS SELECT 1\n", "PROC-NAME",
+     ("[tests].[@totals] names no object before '@', so T-TEST can't tell which object it tests: rename it, "
+      "e.g. [tests].[dbo.<object>@totals]")),
+    ("Missing@x.sql", "CREATE PROCEDURE [tests].[Missing@x] AS SELECT 1\n", "PROC-OBJECT",
+     ("[tests].[Missing@x] tests Missing, which the project doesn't define, so it fails once deployed: fix the "
+      "name, or add the object")),
+    ("helper.sql", "CREATE PROCEDURE [test].[dbo.Orders@x] AS SELECT 1\n", "PROC-NAME",
+     ("the file is under tests/ but its procedure [test].[dbo.Orders@x] isn't in schema [tests], so T-TEST never "
+      "runs it: move it to [tests], or move the file out of tests/")),
+    ("bare.sql", "CREATE PROCEDURE helper AS SELECT 1\n", "PROC-NAME",
+     ("the file is under tests/ but its procedure [dbo].[helper] isn't in schema [tests], so T-TEST never runs "
+      "it: move it to [tests], or move the file out of tests/")),
     ("dbo.Missing@totals.sql", "CREATE PROCEDURE [tests].[dbo.Missing@totals] AS SELECT 1\n", "PROC-OBJECT",
      ("[tests].[dbo.Missing@totals] tests dbo.Missing, which the project doesn't define, so it fails once "
      "deployed: fix the name, or add the object")),
@@ -117,28 +123,29 @@ def test_given_a_test_of_a_view_function_or_procedure_should_find_its_object(pro
 
 
 def test_given_quiet_should_print_one_line_per_database_and_the_findings_on_stderr(project, capsys):
-    _write(project, "Orders.sql", "CREATE PROCEDURE [tests].[Orders] AS SELECT 1\n")
+    _write(project, "@totals.sql", "CREATE PROCEDURE [tests].[@totals] AS SELECT 1\n")
 
     code = _lint("-q")
 
     out, err = capsys.readouterr()
     assert (code, out.strip()) == (1, f"procedures failed e=1 {project}")
-    assert err.strip().startswith("Sales: PROC-NAME tests/StoredProcedures/Orders.sql: [tests].[Orders] isn't named")
+    assert err.strip().startswith(
+        "Sales: PROC-NAME tests/StoredProcedures/@totals.sql: [tests].[@totals] names no object")
 
 
 def test_given_default_output_should_list_each_finding_under_its_database(project, capsys):
-    _write(project, "Orders.sql", "CREATE PROCEDURE [tests].[Orders] AS SELECT 1\n")
+    _write(project, "@totals.sql", "CREATE PROCEDURE [tests].[@totals] AS SELECT 1\n")
 
     _lint()
 
     lines = capsys.readouterr().out.splitlines()
     assert lines[0] == f"procedures failed e=1 {project}"
-    assert lines[1].startswith("  PROC-NAME tests/StoredProcedures/Orders.sql: [tests].[Orders] isn't named")
+    assert lines[1].startswith("  PROC-NAME tests/StoredProcedures/@totals.sql: [tests].[@totals] names no object")
 
 
 def test_given_a_target_should_lint_only_that_database(project, capsys):
     other = project.parent / "Other.SQLDatabase"
-    _write(other, "Orders.sql", "CREATE PROCEDURE [tests].[Orders] AS SELECT 1\n")
+    _write(other, "@totals.sql", "CREATE PROCEDURE [tests].[@totals] AS SELECT 1\n")
     _write(project, "dbo.Orders@totals.sql", _GOOD)
 
     code, payload = _payload(capsys, "Sales")
@@ -177,3 +184,66 @@ def test_given_lint_should_write_nothing(project, capsys):
     _lint()
 
     assert sorted(path for path in project.parent.parent.rglob("*") if "cache" not in path.parts) == before
+
+
+@pytest.mark.parametrize("name", ["Orders@totals", "dbo.Orders", "Orders", "dbo.Orders@a@b"])
+def test_given_a_name_t_test_accepts_without_a_schema_or_case_should_pass(project, capsys, name):
+    # T-TEST's test.test_procedures view makes the schema and the @case parts optional.
+    _write(project, f"{name}.sql", f"CREATE PROCEDURE [tests].[{name}] AS SELECT 1\n")
+
+    code, payload = _payload(capsys)
+
+    assert (code, payload["procedures"][0]["checked"], payload["procedures"][0]["problems"]) == (0, 1, [])
+
+
+@pytest.mark.parametrize("encoding", ["utf-16", "utf-8-sig", "utf-8"])
+def test_given_a_file_saved_as_utf16_or_with_a_bom_should_read_it(project, capsys, encoding):
+    # SSMS saves UTF-16 LE with a BOM; Fabric's Git layout writes UTF-8.
+    (project / "dbo" / "Tables" / "Orders.sql").write_text("CREATE TABLE [dbo].[Orders] (Id int)\n",
+                                                          encoding=encoding)
+    _write(project, "dbo.Orders@totals.sql", _GOOD).write_text(_GOOD, encoding=encoding)
+
+    code, payload = _payload(capsys)
+
+    assert (code, payload["procedures"][0]["checked"], payload["procedures"][0]["problems"]) == (0, 1, [])
+
+
+def test_given_creates_in_comments_strings_or_the_body_should_count_only_the_files_object(project, capsys):
+    _write(project, "dbo.Orders@scratch.sql",
+           "/* CREATE PROCEDURE [tests].[dbo.Orders@old] AS SELECT 1 */\n"
+           "-- CREATE PROCEDURE [tests].[dbo.Orders@older]\n"
+           "CREATE PROCEDURE [tests].[dbo.Orders@scratch]\nAS\nBEGIN\n"
+           "    CREATE TABLE #work (Id int);\n"
+           "    CREATE TABLE dbo.scratch (Id int);\n"
+           "    EXEC ('CREATE VIEW dbo.later AS SELECT 1');\n"
+           "END\n")
+
+    code, payload = _payload(capsys)
+
+    assert (code, payload["procedures"][0]["checked"], payload["procedures"][0]["problems"]) == (0, 1, [])
+
+
+@pytest.mark.parametrize("definition", ["CREATE SYNONYM [dbo].[Orders] FOR [other].[dbo].[Orders]",
+                                        "CREATE TYPE dbo.Orders AS TABLE (Id int)",
+                                        "CREATE SEQUENCE dbo.Orders START WITH 1"])
+def test_given_a_test_of_a_synonym_type_or_sequence_should_find_its_object(project, capsys, definition):
+    (project / "dbo" / "Tables" / "Orders.sql").write_text(definition + "\n", encoding="utf-8")
+    _write(project, "dbo.Orders@totals.sql", _GOOD)
+
+    code, payload = _payload(capsys)
+
+    assert (code, payload["procedures"][0]["problems"]) == (0, [])
+
+
+@pytest.mark.parametrize(("text", "tested"), [
+    ('CREATE PROCEDURE "tests"."dbo.Gone@q" AS SELECT 1\n', "dbo.Gone"),
+    ("CREATE PROCEDURE [tests].[dbo.Gone]]x@a]]b] AS SELECT 1\n", "dbo.Gone]x"),
+])
+def test_given_quoted_or_escaped_identifiers_should_read_the_whole_name(project, capsys, text, tested):
+    _write(project, "odd.sql", text)
+
+    code, payload = _payload(capsys)
+
+    assert code == 1
+    assert [p["message"].split(" tests ")[1].split(",")[0] for p in payload["procedures"][0]["problems"]] == [
+        f"{tested}"]

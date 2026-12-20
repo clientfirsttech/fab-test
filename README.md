@@ -364,7 +364,7 @@ in the database.
 export FAB_TEST_ENABLE_SQLDB_TEST=1
 fab-test sqldb-test procedures init --workspace Dev --dry-run   # check each connection and T-TEST, change nothing
 fab-test sqldb-test procedures init "Dev.Workspace/Sales.SQLDatabase"
-fab-test sqldb-test procedures lint                                  # offline: names, one procedure per file, tested objects
+fab-test sqldb-test procedures lint                                  # no database call: names, one procedure per file, tested objects
 ```
 
 Then run the tests:

@@ -172,3 +172,13 @@ def test_given_linux_without_the_drivers_libraries_should_make_the_doctor_row_an
     assert (result["ready"], result["status"]) == (False, "error")
     assert result["reason"] == "the SQL driver's system libraries are missing: ltdl"
     assert "sudo apt-get install libltdl7 libkrb5-3 libgssapi-krb5-2" in result["remediation"]
+
+
+def test_given_find_library_misses_a_library_in_a_lib_folder_should_still_find_it(tmp_path):
+    # ctypes.util.find_library needs ldconfig, gcc or ld, which slim Alpine images lack.
+    (tmp_path / "usr" / "lib").mkdir(parents=True)
+    (tmp_path / "usr" / "lib" / "libltdl.so.7").write_bytes(b"")
+
+    find = settings.system_library_finder(lambda name: None, roots=(tmp_path / "lib", tmp_path / "usr" / "lib"))
+
+    assert (bool(find("ltdl")), bool(find("gssapi_krb5"))) == (True, False)

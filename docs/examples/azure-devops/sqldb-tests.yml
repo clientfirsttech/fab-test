@@ -35,7 +35,8 @@ steps:
     displayName: Install the SQL driver's system libraries
   - script: pip install "cft-fab-test[sqldb]==1.10.0b11"
     displayName: Install fab-test
-  # Offline: test procedure names, one procedure per file, tested objects. Exit 1 on a finding.
+  # No database call: test procedure names, one procedure per file, tested objects. Exit 1 on a
+  # finding; 127 when T-TEST's install.sql can't be downloaded from github.com (it is cached after).
   - script: fab-test sqldb-test procedures lint --format json
     displayName: Lint test procedures
     env:
