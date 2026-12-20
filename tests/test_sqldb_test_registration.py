@@ -16,6 +16,7 @@ tests/test_sqldb_test_live.py (Live Test task, blocked on the example repository
 import argparse
 import itertools
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -73,7 +74,9 @@ def test_given_an_unknown_auth_choice_should_exit_2_naming_the_choices(_enabled,
         build_parser().parse_args(["sqldb-test", "--auth", "browser"])
 
     assert exc.value.code == 2
-    assert "invalid choice: 'browser' (choose from 'az', 'service-principal')" in capsys.readouterr().err
+    # Python 3.12.8+ prints argparse's choices without quotes; older versions quote them.
+    assert re.search(r"invalid choice: 'browser' \(choose from '?az'?, '?service-principal'?\)",
+                     capsys.readouterr().err)
 
 
 def test_given_no_export_should_not_offer_keep_export(_enabled, capsys):
