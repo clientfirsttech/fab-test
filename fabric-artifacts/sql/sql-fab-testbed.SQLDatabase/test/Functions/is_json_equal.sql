@@ -27,10 +27,16 @@ begin
 					coalesce(p.type, r.type) as type
 				from openjson(@right) r
 				outer apply openjson(case when r.type = 5 then r.value end) p
-			) a on a.row_key = e.row_key and a.[key] is not distinct from e.[key]
+			) a on a.row_key = e.row_key and (
+				(a.[key] is null and e.[key] is null)
+				or (datalength(a.[key]) = datalength(e.[key])
+					and convert(varbinary(max), a.[key]) = convert(varbinary(max), e.[key])))
 			where e.row_key is null or a.row_key is null
 				or e.type is distinct from a.type
-				or e.value is distinct from a.value
+				or (e.type in (2, 4, 5) and (
+					datalength(e.value) is distinct from datalength(a.value)
+					or convert(varbinary(max), e.value) is distinct from convert(varbinary(max), a.value)))
+				or (e.type not in (2, 4, 5) and e.value is distinct from a.value)
 		) then 0 else 1 end
 
 	return @result

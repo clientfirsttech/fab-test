@@ -7,9 +7,9 @@ CREATE   proc [test].[log]
 , @p3 sql_variant = N'!unassigned'
 , @p4 sql_variant = N'!unassigned'
 , @p1_str nvarchar(max) = N'!unassigned' -- the same as @p1, cause varchar/nvarchar(max) can't be passed through sql_variant
-, @p2_str nvarchar(max) = N'!unassigned' 
-, @p3_str nvarchar(max) = N'!unassigned' 
-, @p4_str nvarchar(max) = N'!unassigned' 
+, @p2_str nvarchar(max) = N'!unassigned'
+, @p3_str nvarchar(max) = N'!unassigned'
+, @p4_str nvarchar(max) = N'!unassigned'
 , @proc_id int = null
 , @rowcount int = null
 as
@@ -25,13 +25,39 @@ declare @tail nvarchar(max) = concat(
 									, ' (SP: ' + @procedure_name + ')'
 										)
 
-select 
-	  @p1 = iif(@p1 = @unassigned, cast(@p1_str as nvarchar(4000)), @p1)
-	, @p2 = iif(@p2 = @unassigned, cast(@p2_str as nvarchar(4000)), @p2)
-	, @p3 = iif(@p3 = @unassigned, cast(@p3_str as nvarchar(4000)), @p3)
-	, @p4 = iif(@p4 = @unassigned, cast(@p4_str as nvarchar(4000)), @p4)
-
-select @message = test.format_message(@message, @p1, @p2, @p3, @p4)
+-- Assignment state must not be confused with the formatter's different sentinel.
+if datalength(cast(@p1 as nvarchar(4000))) = datalength(@unassigned)
+		and convert(varbinary(max), cast(@p1 as nvarchar(4000))) = convert(varbinary(max), @unassigned)
+begin
+	if @p1_str is null or not (datalength(@p1_str) = datalength(@unassigned)
+		and convert(varbinary(max), @p1_str) = convert(varbinary(max), @unassigned))
+		set @message = replace(@message collate Latin1_General_100_BIN2, N'%1', coalesce(cast(@p1_str as nvarchar(4000)), N'<null>'))
+end
+else set @message = replace(@message collate Latin1_General_100_BIN2, N'%1', coalesce(cast(@p1 as nvarchar(4000)), N'<null>'))
+if datalength(cast(@p2 as nvarchar(4000))) = datalength(@unassigned)
+		and convert(varbinary(max), cast(@p2 as nvarchar(4000))) = convert(varbinary(max), @unassigned)
+begin
+	if @p2_str is null or not (datalength(@p2_str) = datalength(@unassigned)
+		and convert(varbinary(max), @p2_str) = convert(varbinary(max), @unassigned))
+		set @message = replace(@message collate Latin1_General_100_BIN2, N'%2', coalesce(cast(@p2_str as nvarchar(4000)), N'<null>'))
+end
+else set @message = replace(@message collate Latin1_General_100_BIN2, N'%2', coalesce(cast(@p2 as nvarchar(4000)), N'<null>'))
+if datalength(cast(@p3 as nvarchar(4000))) = datalength(@unassigned)
+		and convert(varbinary(max), cast(@p3 as nvarchar(4000))) = convert(varbinary(max), @unassigned)
+begin
+	if @p3_str is null or not (datalength(@p3_str) = datalength(@unassigned)
+		and convert(varbinary(max), @p3_str) = convert(varbinary(max), @unassigned))
+		set @message = replace(@message collate Latin1_General_100_BIN2, N'%3', coalesce(cast(@p3_str as nvarchar(4000)), N'<null>'))
+end
+else set @message = replace(@message collate Latin1_General_100_BIN2, N'%3', coalesce(cast(@p3 as nvarchar(4000)), N'<null>'))
+if datalength(cast(@p4 as nvarchar(4000))) = datalength(@unassigned)
+		and convert(varbinary(max), cast(@p4 as nvarchar(4000))) = convert(varbinary(max), @unassigned)
+begin
+	if @p4_str is null or not (datalength(@p4_str) = datalength(@unassigned)
+		and convert(varbinary(max), @p4_str) = convert(varbinary(max), @unassigned))
+		set @message = replace(@message collate Latin1_General_100_BIN2, N'%4', coalesce(cast(@p4_str as nvarchar(4000)), N'<null>'))
+end
+else set @message = replace(@message collate Latin1_General_100_BIN2, N'%4', coalesce(cast(@p4 as nvarchar(4000)), N'<null>'))
 
 set @message = concat(
 					upper(@severity)

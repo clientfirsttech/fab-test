@@ -46,8 +46,18 @@ if parsename(@test_name, 2) is not null
 
 if @canonical_name is null
 	exec test.throw @message = N'Vector test must be a schema-qualified discovered test in this database.';
-if @arguments_sql is null or trim(replace(replace(replace(@arguments_sql,
-	nchar(9), N' '), nchar(10), N' '), nchar(13), N' ')) = N''
+declare @whitespace nvarchar(64) = concat(nchar(133), nchar(160), nchar(5760),
+	nchar(8192), nchar(8193), nchar(8194), nchar(8195), nchar(8196), nchar(8197),
+	nchar(8198), nchar(8199), nchar(8200), nchar(8201), nchar(8202), nchar(8203),
+	nchar(8232), nchar(8233), nchar(8239), nchar(8287), nchar(12288)),
+	@whitespace_index int = 0;
+-- SQL lexer whitespace includes controls as well as Unicode separators.
+while @whitespace_index <= 32
+begin
+	set @whitespace += nchar(@whitespace_index);
+	set @whitespace_index += 1;
+end;
+if @arguments_sql is null or trim(@whitespace from @arguments_sql collate Latin1_General_100_BIN2) = N''
 	exec test.throw @message = N'Vector parameters cannot be NULL or blank.';
 
 if convert(varbinary(max), @canonical_name) <> convert(varbinary(max),

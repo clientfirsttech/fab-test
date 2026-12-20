@@ -19,7 +19,7 @@ as
 		);
 	end
 
-	set @message = replace(@message, '%', '%%');
+	set @message = replace(@message collate Latin1_General_100_BIN2, '%', '%%');
 
 	throw @error_number, @message, 1;
 
