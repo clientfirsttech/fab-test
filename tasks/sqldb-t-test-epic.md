@@ -285,6 +285,8 @@ Always the last task of every epic -- nothing is planned after it.
 - Given the finished epic, should pass `ruff check .` over the whole repo, the complexity and module-budget ratchets, and the coverage floor on the full suite, run as CI runs them, and once with `GITHUB_ACTIONS=true CI=true` (vision.md, Definition of Done).
 - Given every new test, should meet `fab-test-pytest`: each would fail on a near-miss answer, mocks stand in only for the database and HTTP transport, and no skip hides a missing seam.
 
+**Status**: ✅ 2026-12-20. `ruff check .`, the complexity, module-budget and quality ratchets, the full suite (5921 passed) and the playwright half with the 80% floor (89.95%) pass, and both halves pass again with `GITHUB_ACTIONS=true CI=true` (5923 and 213 passed). Mutation check on a scratch copy: 20 one-line mutations of the epic's code (limits, boundaries, shipped-test exclusion, default schema, LIKE ranges, rollback, drift anchor and severity, row status, quiet output, settings bounds, Linux libraries, exit 127, telemetry table, marker check, `all` without a workspace); two survivors had no test and now do (a database with no tests of its own and a drift error under CI fails; `limit_failed: 0` is valid), one was dead code and is gone (`_sqldb_run._named`'s GUID-name guard), and one is equivalent (a leading dash in a LIKE class is literal in Python's regex either way). Each new test file mocks only the connection (`tests/test_sqldb_test_run.py`, the network; the live test runs the real one). Live CI run 50584782418 on this branch: `Live (Linux - sqldb-test)` 7 passed in 42 s on ubuntu-latest (the libraries were already on the image) and `Live (Windows - sqldb-test)` passed after it.
+
 ---
 
 ## Parked: Code Coverage

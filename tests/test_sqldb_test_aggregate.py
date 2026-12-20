@@ -101,8 +101,10 @@ def test_given_a_bad_sqldb_test_block_should_refuse_the_config_naming_the_key(bl
     assert str(exc.value) == problem
 
 
-def test_given_a_good_sqldb_test_block_should_load():
-    assert validate_config({"sqldb_test": {"schemas": "tests,audit", "limit_failed": 3, "auth": "az"}}) is None
+@pytest.mark.parametrize("limit_failed", [0, 3])  # 0, the boundary, runs every test
+def test_given_a_good_sqldb_test_block_should_load(limit_failed):
+    assert validate_config({"sqldb_test": {"schemas": "tests,audit", "limit_failed": limit_failed,
+                                           "auth": "az"}}) is None
 
 
 def _resolved(monkeypatch, argv=(), env=None, block=None):

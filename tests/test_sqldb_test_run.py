@@ -239,13 +239,19 @@ def test_given_a_marker_without_a_commit_should_error_naming_the_recovery_and_ru
     assert database["ran"] == []
 
 
-def test_given_no_user_tests_and_local_drift_should_skip_and_still_warn_about_the_drift(tmp_path, database):
+@pytest.mark.parametrize("ci, severity, status, code",
+                         [(None, "warning", "skipped", 0), ("true", "error", "failed", 1)])
+def test_given_no_user_tests_and_local_drift_should_skip_or_fail_under_ci_and_report_the_drift(
+        tmp_path, database, monkeypatch, ci, severity, status, code):
+    if ci:
+        monkeypatch.setenv("GITHUB_ACTIONS", ci)
     database["rows"] = [_ROWS[2]]
     folder = _local_folder(tmp_path, "sales.new@case")
 
-    code, envelope = _run(tmp_path, folder=folder)
+    exit_code, envelope = _run(tmp_path, folder=folder)
 
-    assert (code, envelope["status"], [f["rule"] for f in envelope["findings"]]) == (0, "skipped", ["TTEST-DRIFT"])
+    assert (exit_code, envelope["status"]) == (code, status)
+    assert [(f["rule"], f["severity"]) for f in envelope["findings"]] == [("TTEST-DRIFT", severity)]
     assert envelope["message"].startswith("Orders has no tests of its own in [tests]")
 
 

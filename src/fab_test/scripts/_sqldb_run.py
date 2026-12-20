@@ -117,7 +117,7 @@ def _local_twins(wanted: dict[Path, str]) -> dict[Path, str]:
 
 def _named(path: Path, database: Database) -> Path:
     """A remote target given by GUID takes its display name, so results and the summary name the database."""
-    if path.is_dir() or not _GUID.match(path.name.removesuffix(f".{ITEM_TYPE}")) or _GUID.match(database.name):
+    if path.is_dir() or not _GUID.match(path.name.removesuffix(f".{ITEM_TYPE}")):
         return path
     return path.with_name(f"{_UNSAFE.sub('_', database.name)}.{ITEM_TYPE}")
 
