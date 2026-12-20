@@ -109,6 +109,7 @@
   "tests/test_sqldb_connect.py": 8,
   "tests/test_sqldb_procedures_init.py": 5,
   "tests/test_sqldb_test_resolution.py": 2,
+  "tests/test_sqldb_test_run.py": 1,
   "tests/test_summary_rows.py": 1,
   "tests/test_target_workspace.py": 2,
   "tests/test_telemetry_config.py": 2,

@@ -96,3 +96,16 @@ def fetch_install_script(cache_root: Path) -> InstallScript:
                 "github.com, or set GITHUB_TOKEN if the API is rate-limited.") from None
         return replace(fallback, warning=f"using the cached T-TEST install.sql from commit {fallback.commit[:12]}: "
                                          f"could not get the latest: {exc}")
+
+
+def install_script_at(cache_root: Path, commit: str) -> InstallScript:
+    """install.sql at ``commit``, the one a database's marker names: from the cache when it is there."""
+    if not _COMMIT.match(commit or ""):
+        raise TTestScriptError(f"the database's T-TEST marker names '{commit}', not a commit: run "
+                               "`fab-test sqldb-test procedures init` to install T-TEST again.")
+    cache = cache_root / "t_test"
+    try:
+        return _cached(cache / commit) or _download(cache, commit)
+    except FabricGetError as exc:
+        raise TTestScriptError(f"could not download T-TEST's install.sql at commit {commit[:12]}, which names "
+                               f"upstream's own tests: {exc} Rerun with network access to github.com.") from None

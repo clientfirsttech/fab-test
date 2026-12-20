@@ -256,14 +256,6 @@ def test_given_a_missing_driver_should_exit_127_with_the_install_in_the_envelope
     assert (code, envelope["message"]) == (127, "pip install it")
 
 
-def test_given_a_connection_should_close_it_and_still_not_pass_until_tests_run(tmp_path, monkeypatch):
-    code, envelope, closed = _run_wrapper(tmp_path, monkeypatch, None)
-
-    assert (code, envelope["status"], closed) == (1, "error", True)
-    assert envelope["message"] == ("connected to Orders as the service principal; "
-                                   "sqldb-test can't run tests yet: the T-TEST runner is still being built")
-
-
 def test_given_no_t_test_in_the_database_should_exit_2_naming_procedures_init(tmp_path, monkeypatch):
     code, envelope, closed = _run_wrapper(tmp_path, monkeypatch, None, ttest=False)
 

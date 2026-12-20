@@ -101,3 +101,30 @@ def test_given_github_token_should_send_it_to_the_api_and_never_to_raw_content(t
     script.fetch_install_script(tmp_path)
 
     assert [token for _, token in github["gets"]] == ["ghs_secret", ""]
+
+
+def test_given_a_databases_commit_should_download_the_script_at_that_commit_once(tmp_path, github):
+    github["files"][_OLD] = "OLD"
+
+    first, second = script.install_script_at(tmp_path, _OLD), script.install_script_at(tmp_path, _OLD)
+
+    assert (first.commit, first.text, second.text) == (_OLD, "OLD", "OLD")
+    assert [url for url, _ in github["gets"]] == [f"https://raw.githubusercontent.com/uratol/t-test/{_OLD}/install.sql"]
+
+
+def test_given_a_marker_that_is_not_a_commit_should_refuse_without_a_download(tmp_path, github):
+    with pytest.raises(script.TTestScriptError, match=r"^the database's T-TEST marker names 'main', not a commit"):
+        script.install_script_at(tmp_path, "main")
+
+    assert github["gets"] == []
+
+
+def test_given_github_unreachable_and_the_commit_not_cached_should_name_how_to_recover(tmp_path, github):
+    github["fail"] = FabricGetError("api.github.com did not answer.")
+
+    with pytest.raises(script.TTestScriptError) as exc:
+        script.install_script_at(tmp_path, _OLD)
+
+    assert str(exc.value) == (f"could not download T-TEST's install.sql at commit {_OLD[:12]}, which names "
+                              "upstream's own tests: api.github.com did not answer. Rerun with network access "
+                              "to github.com.")

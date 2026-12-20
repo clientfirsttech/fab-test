@@ -27,6 +27,20 @@ def _add_identity_flags(parser: argparse.ArgumentParser) -> None:
                         help=AUTH_HELP)
 
 
+def _add_selection_flags(parser: argparse.ArgumentParser) -> None:
+    """T-TEST's own test.run filters, with its meanings; upstream's own tests are never run."""
+    parser.add_argument("--test-names", default="", dest="sqldb_test_names", metavar="NAMES",
+                        help="Run only these tests: |-separated names or LIKE patterns on schema.procedure")
+    parser.add_argument("--exclude-test-names", default="", dest="sqldb_test_exclude_names", metavar="NAMES",
+                        help="Leave out these tests: |-separated names or LIKE patterns")
+    parser.add_argument("--schemas", default="", dest="sqldb_test_schemas", metavar="SCHEMAS",
+                        help="Comma-separated test-procedure schemas [default: tests]")
+    parser.add_argument("--exclude-schemas", default="", dest="sqldb_test_exclude_schemas", metavar="SCHEMAS",
+                        help="Comma-separated test-procedure schemas to leave out")
+    parser.add_argument("--limit-failed", type=int, default=0, dest="sqldb_test_limit_failed", metavar="N",
+                        help="Stop after N failed or erroring tests and skip the rest [default: 0, run all]")
+
+
 def _add_verbosity(parser: argparse.ArgumentParser, quiet_help: str, verbose_help: str) -> None:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("-q", "--quiet", action="store_true", help=quiet_help)
@@ -64,4 +78,5 @@ def add_sqldb_test_parser(subs: argparse._SubParsersAction, add_common_flags) ->
     )
     add_common_flags(sqldb, track_artifact_dir_explicit=True)
     _add_identity_flags(sqldb)
+    _add_selection_flags(sqldb)
     add_authoring_noun(sqldb, "procedures", procedures_parser())

@@ -147,7 +147,7 @@ _KNOWN_GAPS: dict[str, set[str]] = {
     "local bundle": {"a11y"},
     "conftest marker maps": {"a11y"},
     # Neither writes a report.html yet; dependencies is repository-scoped.
-    "envelope test_results": {"pql_lint", "dependencies", "sqldb_test"},  # sqldb_test: the Run Tests task
+    "envelope test_results": {"pql_lint", "dependencies"},
     "envelope started_at": {"pql_lint", "dependencies"},
 }
 

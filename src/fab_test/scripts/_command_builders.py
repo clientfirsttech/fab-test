@@ -524,7 +524,11 @@ def build_sqldb_test_command(
     fields = {"--database-name": database.name, "--item-id": database.item_id, "--server": database.server,
               "--database": database.database, "--problem": database.problem,
               "--auth": getattr(args, "sqldb_test_auth", ""), "--env-file": getattr(args, "playwright_env_file", None),
-              "--timeout": getattr(args, "timeout", None)}
+              "--timeout": getattr(args, "timeout", None), "--test-names": getattr(args, "sqldb_test_names", ""),
+              "--exclude-test-names": getattr(args, "sqldb_test_exclude_names", ""),
+              "--schemas": getattr(args, "sqldb_test_schemas", ""),
+              "--exclude-schemas": getattr(args, "sqldb_test_exclude_schemas", ""),
+              "--limit-failed": getattr(args, "sqldb_test_limit_failed", 0)}
     command += [part for flag, value in fields.items() if value for part in (flag, str(value))]
     return command + (["--interactive"] if getattr(args, "interactive", False) else [])
 

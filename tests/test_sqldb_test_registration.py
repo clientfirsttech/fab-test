@@ -14,6 +14,7 @@ tests/test_sqldb_test_live.py (Live Test task, blocked on the example repository
 """
 
 import argparse
+import itertools
 import json
 import subprocess
 import sys
@@ -159,3 +160,24 @@ def test_given_no_resolved_server_should_write_an_error_envelope_and_exit_1(tmp_
     assert envelope["message"] == ("no server or database for Orders: run `fab-test sqldb-test`, "
                                    "which resolves them from Fabric")
     assert envelope["started_at"]
+
+
+def test_given_test_selection_flags_should_parse_them_and_pass_them_to_the_runner(_enabled, tmp_path):
+    from fab_test.scripts._sqldb_run import Database
+
+    args = build_parser().parse_args(
+        ["sqldb-test", "--test-names", "tests.sales%", "--exclude-test-names", "%slow%", "--schemas", "tests,audit",
+         "--exclude-schemas", "audit", "--limit-failed", "3"])
+    folder = tmp_path / "Sales.SQLDatabase"
+    args.sqldb_test_databases = {folder: Database("Sales", "id-1", "host,1433", "db-1")}
+
+    command = build_command("sqldb_test", folder, args, tmp_path / "out")
+
+    flags_passed = dict(itertools.pairwise(command))
+    assert [flags_passed[flag] for flag in ("--test-names", "--exclude-test-names", "--schemas", "--exclude-schemas",
+                                            "--limit-failed")] == ["tests.sales%", "%slow%", "tests,audit", "audit",
+                                                                   "3"]
+
+
+def test_given_no_limit_failed_should_run_every_test(_enabled):
+    assert build_parser().parse_args(["sqldb-test"]).sqldb_test_limit_failed == 0
