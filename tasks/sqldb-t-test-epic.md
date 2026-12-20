@@ -201,12 +201,14 @@ Turn each installed database into a list of executed tests with structured resul
 
 Make results read like every other analyzer's, for every caller.
 
+**Status**: ✅ 2026-12-19. `-v` prints one line per test (`PASS`, `FAIL ... line n: message (expected x, actual y)`, `ERROR`, `SKIP`), then each finding no test line already says (drift, transaction, selection). The summary lists findings only for a failed database, so a warning on a passing run is shown here. The default prints the result and the envelope path once; `-q` prints nothing on a passing run; JSON mode sends every line to stderr. `native.txt` holds each test's raw messages, or the driver's text for a raised test, and is written whenever a test ran: the CLI has no `--native-output` flag, and the other analyzers write their native file on every run. A remote target given by GUID now takes the database's display name for its results folder and summary line (a Connect leftover). Live over both databases with `-v --report`, with three temporary user tests in `sql-fab-testbed` (dropped after): per-test lines, the findings table for the failed database, one report each, `index.html`, `run.json`, `native.txt` only where tests ran, exit 1. The report shows expected and actual values. A failed assertion's text is in the findings and in `native.txt`, not in the report's results table.
+
 **Requirements**:
 - Given results, should emit `test_results` in the test shape (`suite_name` = tested object schema, `test_name`, `passed`, `expected`, `actual` parsed from `assert_equals` messages where present) and one `error` finding per failed test (`TTEST-FAIL` / `TTEST-ERROR`, `object` = test proc).
 - Given an envelope, should write it to `<output>/sqldb_test/<results_stem>/envelope.json`, call `attach_report` before `write_envelope`, and keep `Timer`'s `started_at`.
 - Given the analyzer contract, should exit 0 when all pass, 1 on any failure or tool/connection error (always writing an error envelope first).
 - Given `-q`, should print only the one result line per database from the envelope, nothing on a passing run beyond it; given the default, name each path once; given `-v`, add per-test lines; given `--format json`, keep stdout one document with logs on stderr.
-- Given `--native-output`, should write `native.txt` with the raw info-message stream beside the envelope, recording `native_output_path` only if written.
+- Given a run where a test ran, should write `native.txt` with the raw info-message stream beside the envelope, recording `native_output_path` only if written.
 - Given a run over several databases, should appear in the run index, summary table, run manifest, CI annotations, and PR review comments with no new code in those consumers.
 
 ---

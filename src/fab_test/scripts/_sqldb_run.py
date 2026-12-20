@@ -114,6 +114,13 @@ def _local_twins(wanted: dict[Path, str]) -> dict[Path, str]:
             for path, name in wanted.items() if counts[name.lower()] > 1}
 
 
+def _named(path: Path, database: Database) -> Path:
+    """A remote target given by GUID takes its display name, so results and the summary name the database."""
+    if path.is_dir() or not _GUID.match(path.name.removesuffix(f".{ITEM_TYPE}")) or _GUID.match(database.name):
+        return path
+    return path.with_name(f"{_UNSAFE.sub('_', database.name)}.{ITEM_TYPE}")
+
+
 def _requested(args: argparse.Namespace, root: Path, output: Path, enumerating: bool) -> dict[Path, str]:
     """Each folder to test and the deployed name or GUID it asks for; empty when enumerating."""
     target = getattr(args, "resolved_target", None)
@@ -154,6 +161,7 @@ def _discover(args: argparse.Namespace) -> list[Path]:
         args.sqldb_test_listed_workspace = workspace if enumerating else ""
         databases = {path: Database(name, problem=problems[path]) if path in problems
                      else _pair(name, deployed, workspace) for path, name in wanted.items()}
+        databases = {_named(path, db): db for path, db in databases.items()}
         if not args.dry_run:
             databases = {path: db if db.problem else _connection(db, workspace, client.access_token)
                          for path, db in databases.items()}

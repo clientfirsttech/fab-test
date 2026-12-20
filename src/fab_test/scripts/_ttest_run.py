@@ -175,8 +175,11 @@ def _run_one(connection: Any, case: TestCase, clock: Callable[[], float], starte
     finally:
         cursor.close()
     elapsed = clock() - started
-    result = (_failure(case, failure, elapsed) if failure is not None else
-              TestResult(case, "passed", messages=tuple(_ODBC_PREFIX.sub("", text) for _, text in messages)))
+    if failure is None:
+        result = TestResult(case, "passed", messages=tuple(_ODBC_PREFIX.sub("", text) for _, text in messages))
+    else:  # a raised test returns no info messages: the driver's text is the raw record
+        raw = _ODBC_PREFIX.sub("", _said(failure)).replace("\r\n", "\n").split("\n")
+        result = replace(_failure(case, failure, elapsed), messages=tuple(raw))
     open_transaction = bool(_scalar(connection, TRANCOUNT_SQL))
     if open_transaction:
         _scalar(connection, ROLLBACK_SQL)

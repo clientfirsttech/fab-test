@@ -36,7 +36,11 @@ class Outcome:
     message: str
     code: int
     findings: list[dict] = field(default_factory=list)
-    results: list[dict] | None = None
+    ran: list[TestResult] = field(default_factory=list)
+
+    @property
+    def results(self) -> list[dict] | None:
+        return [_row(result) for result in self.ran] if self.ran or self.status in ("passed", "failed") else None
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -117,7 +121,7 @@ def _test(connection, args: argparse.Namespace, name: str, commit: str, deadline
     message = (f"{name}: {counts['passed']} passed, {counts['failed']} failed, {counts['error']} errors, "
                f"{counts['skipped']} skipped of {len(results)} tests")
     failed = any(f["severity"] == "error" for f in findings)
-    return Outcome("failed" if failed else "passed", message, int(failed), findings, [_row(r) for r in results])
+    return Outcome("failed" if failed else "passed", message, int(failed), findings, results)
 
 
 def _outcome(args: argparse.Namespace, name: str) -> Outcome:
@@ -144,6 +148,49 @@ def _outcome(args: argparse.Namespace, name: str) -> Outcome:
         connection.close()
 
 
+def _summary(result: TestResult) -> str:
+    if result.outcome == "skipped":
+        return f": {result.message}"
+    line = f" line {result.line}" if result.line is not None else ""
+    first = result.message.split("\n", 1)[0].strip()
+    values = f" (expected {result.expected}, actual {result.actual})" if result.expected is not None else ""
+    return f"{line}: {first}{values}" if result.outcome != "passed" else ""
+
+
+_LABEL = {"passed": "PASS", "failed": "FAIL", "error": "ERROR", "skipped": "SKIP"}
+
+
+def _detail_lines(outcome: Outcome) -> list[str]:
+    """``-v``: one line per test, then each finding no test line already says."""
+    lines = [f"  {_LABEL[r.outcome]:<6} {r.case.name}{_summary(r)}" for r in outcome.ran]
+    label = {"warning": "WARN", "error": "ERROR"}
+    return lines + [f"  {label.get(f['severity'], 'INFO'):<6} {f['rule']} {f['object']}: {f['message']}"
+                    for f in outcome.findings if f["rule"] not in _RULE.values()]
+
+
+def _write_native(outcome: Outcome, output: Path) -> str:
+    """native.txt: each test's raw messages, as SSMS would show them; none when no test ran."""
+    native = output.parent / "native.txt"
+    native.unlink(missing_ok=True)
+    if not outcome.ran:
+        return ""
+    lines = [line for r in outcome.ran for line in (f"== {r.case.name}: {r.outcome}", *r.messages)]
+    native.parent.mkdir(parents=True, exist_ok=True)
+    native.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return str(native)
+
+
+def _print(outcome: Outcome, output: Path) -> None:
+    level = os.getenv("ANALYZER_VERBOSITY", "default")
+    stream = sys.stderr if os.getenv("ANALYZER_OUTPUT_MODE") == "json" else sys.stdout
+    if level in ("verbose", "debug"):
+        print("\n".join(_detail_lines(outcome)), file=stream)
+    if level != "summary":
+        print(f"{outcome.message}\nEnvelope: {output}", file=stream)
+    if outcome.code:
+        print(f"::error::{outcome.message}", file=sys.stderr)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     output = Path(args.output_path)
@@ -152,16 +199,12 @@ def main(argv: list[str] | None = None) -> int:
         outcome = _outcome(args, name)
     envelope = build_envelope(EnvelopeIdentity("sqldb_test", args.artifact_path), status=outcome.status,
                               message=outcome.message, findings=outcome.findings, started_at=timer.started_at,
-                              duration_ms=timer.elapsed_ms)
+                              duration_ms=timer.elapsed_ms, native_output_path_str=_write_native(outcome, output))
     if outcome.results is not None:
         envelope["test_results"] = outcome.results
     attach_report(envelope, output)
     write_envelope(output, envelope)
-    if outcome.code:
-        print(f"::error::{outcome.message}", file=sys.stderr)
-    elif os.getenv("ANALYZER_VERBOSITY", "default") != "summary":
-        stream = sys.stderr if os.getenv("ANALYZER_OUTPUT_MODE") == "json" else sys.stdout
-        print(f"{outcome.message}\nEnvelope: {output}", file=stream)
+    _print(outcome, output)
     return outcome.code
 
 

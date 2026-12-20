@@ -232,3 +232,78 @@ def test_given_no_user_tests_and_local_drift_should_skip_and_still_warn_about_th
 
     assert (code, envelope["status"], [f["rule"] for f in envelope["findings"]]) == (0, "skipped", ["TTEST-DRIFT"])
     assert envelope["message"].startswith("Orders has no tests of its own in [tests]")
+
+
+def _failing(database):
+    database["verdicts"] = {
+        _TOTAL: _verdict(_TOTAL, "FAILED", 24, "total\r\nexpected: <10>\r\nbut was : <12>"),
+        _ADD: "open"}
+
+
+def test_given_verbose_should_print_one_line_per_test_then_each_warning_then_the_result(tmp_path, database,
+                                                                                        monkeypatch, capsys):
+    monkeypatch.setenv("ANALYZER_VERBOSITY", "verbose")
+    _failing(database)
+
+    _run(tmp_path)
+
+    out = capsys.readouterr().out.splitlines()
+    assert out[:4] == [
+        "  PASS   [tests].[sales.add@inserts]",
+        "  FAIL   [tests].[sales.total@sums] line 24: total (expected 10, actual 12)",
+        ("  WARN   TTEST-TRANSACTION [tests].[sales.add@inserts]: the test left a transaction open; fab-test rolled "
+         "it back. Wrap the test in BEGIN TRAN and ROLLBACK so it leaves the database as it found it"),
+        "Orders: 1 passed, 1 failed, 0 errors, 0 skipped of 2 tests"]
+
+
+def test_given_the_default_should_print_the_result_and_the_envelope_path_once(tmp_path, database, capsys):
+    _run(tmp_path)
+
+    assert capsys.readouterr().out.splitlines() == [
+        "Orders: 2 passed, 0 failed, 0 errors, 0 skipped of 2 tests",
+        f"Envelope: {tmp_path / 'out' / 'envelope.json'}"]
+
+
+def test_given_quiet_and_a_passing_run_should_print_nothing(tmp_path, database, monkeypatch, capsys):
+    monkeypatch.setenv("ANALYZER_VERBOSITY", "summary")
+
+    _run(tmp_path)
+
+    assert capsys.readouterr() == ("", "")
+
+
+def test_given_json_output_should_keep_stdout_empty_and_log_to_stderr(tmp_path, database, monkeypatch, capsys):
+    monkeypatch.setenv("ANALYZER_OUTPUT_MODE", "json")
+    monkeypatch.setenv("ANALYZER_VERBOSITY", "verbose")
+
+    _run(tmp_path)
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.splitlines()[0] == "  PASS   [tests].[sales.add@inserts]"
+
+
+def test_given_tests_ran_should_write_their_raw_messages_to_native_txt_beside_the_envelope(tmp_path, database):
+    _failing(database)
+
+    _, envelope = _run(tmp_path)
+
+    native = tmp_path / "out" / "native.txt"
+    assert envelope["native_output_path"] == str(native)
+    assert native.read_text(encoding="utf-8").splitlines() == [
+        "== [tests].[sales.add@inserts]: passed",
+        "== [tests].[sales.total@sums]: failed",
+        "[tests].[sales.total@sums] | FAILED | Line:    24 |  total",
+        "expected: <10>",
+        "but was : <12>",
+        "<Procedure:> [test].[run]"]
+
+
+def test_given_no_test_ran_should_write_no_native_txt_and_record_no_path(tmp_path, database):
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "native.txt").write_text("from an earlier run", encoding="utf-8")
+    database["rows"] = [_ROWS[2]]
+
+    _, envelope = _run(tmp_path)
+
+    assert (envelope["native_output_path"], (tmp_path / "out" / "native.txt").exists()) == ("", False)

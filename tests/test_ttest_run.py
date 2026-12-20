@@ -257,3 +257,13 @@ def test_given_local_tests_missing_from_the_database_should_name_each_as_drift(d
     local = frozenset({"[tests].[sales.total@sums]", "[tests].[sales.new@case]"})
 
     assert run.drift(local, run.list_tests(db)) == ["[tests].[sales.new@case]"]
+
+
+def test_given_a_failed_test_should_keep_the_drivers_text_as_its_raw_messages():
+    name = "[tests].[sales.total@sums]"
+    db = _Database({name: _failed(name, 24, "total\r\nexpected: <10>\r\nbut was : <12>")})
+
+    [result] = run.run_tests(db, _cases(db, name))
+
+    assert result.messages == (f"{name} | FAILED | Line:    24 |  total", "expected: <10>", "but was : <12>",
+                               "<Procedure:> [test].[run]")

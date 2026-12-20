@@ -161,6 +161,7 @@ def test_given_a_workspace_target_by_guid_should_test_only_that_database(tmp_pat
     found = _discover(tmp_path, f"Dev.Workspace/{_BILLING}.SQLDatabase")
 
     assert [(db.name, db.item_id) for db in found.values()] == [("Billing", _BILLING)]
+    assert list(found) == ["Billing.SQLDatabase"]  # results and the summary name the database, not its GUID
 
 
 def test_given_an_answer_without_the_server_should_say_what_came_back(tmp_path, fabric):
