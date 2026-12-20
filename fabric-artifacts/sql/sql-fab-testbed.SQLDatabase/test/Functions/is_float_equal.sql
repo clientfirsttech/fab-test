@@ -17,8 +17,14 @@ BEGIN
 					AND ABS(@expected) <= @tolerance - ABS(@actual)
 					SET @equal = 1;
 			END
-			ELSE IF ABS(@expected - @actual) <= @tolerance
-				SET @equal = 1;
+			ELSE
+			BEGIN
+				DECLARE @high float = IIF(ABS(@expected) >= ABS(@actual), ABS(@expected), ABS(@actual)),
+					@low float = IIF(ABS(@expected) >= ABS(@actual), ABS(@actual), ABS(@expected));
+				-- Check both boundaries so a too-large difference cannot round down to tolerance.
+				IF @high - @low <= @tolerance AND @high - @tolerance <= @low
+					SET @equal = 1;
+			END;
 		END;
 	END;
 	RETURN @equal;

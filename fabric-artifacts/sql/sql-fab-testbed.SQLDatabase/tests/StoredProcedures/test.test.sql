@@ -17,14 +17,13 @@ begin try
 	exec(N'create proc [tests].[temp-t-test.p2] as return 0;')
 
 	-- Act
-	set @actual = (
-		select test_proc_full_name, tested_object_full_name,
-			tested_object_schema_name, tested_object_name, tested_action, test_proc_name
+	select @actual = CONCAT(N'[', STRING_AGG(CONVERT(nvarchar(max), JSON_OBJECT(
+			'test_proc_full_name': test_proc_full_name, 'tested_object_full_name': tested_object_full_name,
+			'tested_object_schema_name': tested_object_schema_name, 'tested_object_name': tested_object_name,
+			'tested_action': tested_action, 'test_proc_name': test_proc_name ABSENT ON NULL)), N',')
+			WITHIN GROUP (ORDER BY test_proc_name), N']')
 		from test.test
-		where tested_object_schema_name = 'temp-t-test'
-		order by test_proc_name
-		for json path
-	)
+		where tested_object_schema_name = 'temp-t-test';
 
 	-- Assert
 	EXEC test.assert_equals 'Discovery must return both temporary procedures and their metadata'

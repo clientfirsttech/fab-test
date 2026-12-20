@@ -4,7 +4,7 @@ PRINT N'Check caught error number, LIKE message and state.';
 PRINT N'Expect: NULL/DEFAULT skip filters, but require an error.';
 SET NOCOUNT ON;
 
-DECLARE @legacy_sentinel varbinary(max);
+DECLARE @legacy_sentinel varbinary(max), @conversion_input nvarchar(30), @converted int;
 
 -- Arrange
 --N/A
@@ -201,7 +201,7 @@ END CATCH;
 
 -- Act
 BEGIN TRY
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 	THROW 51091, 'The no-error sentinel did not throw.', 1;
 END TRY
 BEGIN CATCH
@@ -223,6 +223,55 @@ BEGIN CATCH
 			N'%Unit-test fail: Sentinel is not a caught application error%Expected a caught error; none was caught.%'
 			THROW;
 	END CATCH;
+END CATCH;
+
+-- Arrange
+SET @conversion_input = N'<<No error>>';
+
+-- Act
+BEGIN TRY
+	SET @converted = CONVERT(int, @conversion_input);
+	THROW 51091, 'The conversion input was unexpectedly accepted.', 1;
+END TRY
+BEGIN CATCH
+	-- Assert
+	EXEC test.assert_error N'Sentinel text in a genuine conversion error', 245, N'%<<No error>>%', DEFAULT;
+END CATCH;
+
+-- Arrange
+--N/A
+
+-- Act
+BEGIN TRY
+	THROW 70001, N'Ordinary error containing <<No error>>', 1;
+END TRY
+BEGIN CATCH
+	-- Assert
+	EXEC test.assert_error N'Sentinel fragment is not the sentinel', 70001, N'%<<No error>>%', 1;
+END CATCH;
+
+-- Arrange
+--N/A
+
+-- Act
+BEGIN TRY
+	THROW 51024, N'Unit-test fail: <<No error>>', 1;
+END TRY
+BEGIN CATCH
+	-- Assert
+	EXEC test.assert_error N'Sentinel message with another error number', 51024, DEFAULT, 1;
+END CATCH;
+
+-- Arrange
+--N/A
+
+-- Act
+BEGIN TRY
+	THROW 70001, N'Unit-test fail: <<No error>>', 2;
+END TRY
+BEGIN CATCH
+	-- Assert
+	EXEC test.assert_error N'Sentinel message with another error state', 70001, DEFAULT, 2;
 END CATCH;
 
 -- Arrange

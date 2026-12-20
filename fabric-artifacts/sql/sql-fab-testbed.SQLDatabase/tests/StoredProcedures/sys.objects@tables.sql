@@ -7,30 +7,30 @@ SET NOCOUNT ON;
 DECLARE @expected nvarchar(max), @actual nvarchar(max);
 
 -- Arrange
-SET @expected = (
-	SELECT SCHEMA_NAME(o.schema_id) AS schema_name, o.name AS object_name,
-		o.object_id, o.principal_id, o.schema_id, o.parent_object_id,
-		o.type, o.type_desc, o.create_date, o.modify_date,
-		o.is_ms_shipped, o.is_published, o.is_schema_published
+SELECT @expected = CONCAT(N'[', STRING_AGG(CONVERT(nvarchar(max), JSON_OBJECT(
+		'schema_name': SCHEMA_NAME(o.schema_id), 'object_name': o.name,
+		'object_id': o.object_id, 'principal_id': o.principal_id, 'schema_id': o.schema_id,
+		'parent_object_id': o.parent_object_id, 'type': o.type, 'type_desc': o.type_desc,
+		'create_date': o.create_date, 'modify_date': o.modify_date,
+		'is_ms_shipped': o.is_ms_shipped, 'is_published': o.is_published,
+		'is_schema_published': o.is_schema_published)), N',')
+		WITHIN GROUP (ORDER BY SCHEMA_NAME(o.schema_id) COLLATE Latin1_General_100_BIN2,
+			o.name COLLATE Latin1_General_100_BIN2), N']')
 	FROM sys.objects o
-	WHERE o.type = N'U' AND o.is_ms_shipped = 0
-	ORDER BY SCHEMA_NAME(o.schema_id) COLLATE Latin1_General_100_BIN2,
-		o.name COLLATE Latin1_General_100_BIN2
-	FOR JSON PATH, INCLUDE_NULL_VALUES
-);
+	WHERE o.type = N'U' AND o.is_ms_shipped = 0;
 
 -- Act
-SET @actual = (
-	SELECT SCHEMA_NAME(o.schema_id) AS schema_name, o.name AS object_name,
-		o.object_id, o.principal_id, o.schema_id, o.parent_object_id,
-		o.type, o.type_desc, o.create_date, o.modify_date,
-		o.is_ms_shipped, o.is_published, o.is_schema_published
+SELECT @actual = CONCAT(N'[', STRING_AGG(CONVERT(nvarchar(max), JSON_OBJECT(
+		'schema_name': SCHEMA_NAME(o.schema_id), 'object_name': o.name,
+		'object_id': o.object_id, 'principal_id': o.principal_id, 'schema_id': o.schema_id,
+		'parent_object_id': o.parent_object_id, 'type': o.type, 'type_desc': o.type_desc,
+		'create_date': o.create_date, 'modify_date': o.modify_date,
+		'is_ms_shipped': o.is_ms_shipped, 'is_published': o.is_published,
+		'is_schema_published': o.is_schema_published)), N',')
+		WITHIN GROUP (ORDER BY SCHEMA_NAME(o.schema_id) COLLATE Latin1_General_100_BIN2,
+			o.name COLLATE Latin1_General_100_BIN2), N']')
 	FROM sys.tables o
-	WHERE o.is_ms_shipped = 0
-	ORDER BY SCHEMA_NAME(o.schema_id) COLLATE Latin1_General_100_BIN2,
-		o.name COLLATE Latin1_General_100_BIN2
-	FOR JSON PATH, INCLUDE_NULL_VALUES
-);
+	WHERE o.is_ms_shipped = 0;
 
 -- Assert
 EXEC test.assert_equals N'sys.objects tables must match sys.tables', @expected, @actual;

@@ -9,8 +9,18 @@ BEGIN
 	DECLARE @actual_number int = ERROR_NUMBER(), @actual_message nvarchar(max) = ERROR_MESSAGE(),
 		@actual_state int = ERROR_STATE(), @failure nvarchar(max);
 
-	IF @actual_number IS NULL OR @actual_message LIKE N'%<<No error>>%'
-		SET @failure = CONCAT(@message, N'. Expected a caught error; none was caught.');
+	IF DATALENGTH(@expected_message_pattern) > 8000
+		SET @failure = CONCAT(LEFT(@message COLLATE Latin1_General_100_CI_AS_KS_WS_SC_UTF8, 200),
+			N': error message LIKE pattern must not exceed 8000 bytes.');
+	ELSE IF @actual_number IS NULL OR (@actual_number = 70001 AND @actual_state = 1
+		AND (CONVERT(varbinary(max), @actual_message)
+			= CONVERT(varbinary(max), N'Unit-test fail: <<No error>>')
+			OR SUBSTRING(CONVERT(varbinary(max), @actual_message), 1,
+				DATALENGTH(N'Unit-test fail: <<No error>>: '))
+				= CONVERT(varbinary(max), N'Unit-test fail: <<No error>>: ')))
+		SET @failure = CONCAT(@message, N'. Expected a caught error; none was caught.',
+			CASE WHEN DATALENGTH(@actual_message) > DATALENGTH(N'Unit-test fail: <<No error>>')
+				THEN CONCAT(N' ', @actual_message) ELSE N'' END);
 	ELSE IF (@expected_number IS NOT NULL AND @actual_number IS DISTINCT FROM @expected_number)
 		OR (@expected_message_pattern IS NOT NULL
 			AND (@actual_message IS NULL OR @actual_message NOT LIKE @expected_message_pattern))

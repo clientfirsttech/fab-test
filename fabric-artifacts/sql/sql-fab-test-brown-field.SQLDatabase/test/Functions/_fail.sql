@@ -1,4 +1,4 @@
-CREATE   function [test].[fail](
+CREATE   function [test].[_fail](
 @message nvarchar(max)
 )
 returns int

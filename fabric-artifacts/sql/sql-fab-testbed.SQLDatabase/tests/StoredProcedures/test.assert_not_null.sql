@@ -23,7 +23,7 @@ IF test.is_not_null(NULL) IS DISTINCT FROM 0
 -- Act
 BEGIN TRY
 	EXEC test.assert_not_null N'basic NULL rejection', NULL;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert

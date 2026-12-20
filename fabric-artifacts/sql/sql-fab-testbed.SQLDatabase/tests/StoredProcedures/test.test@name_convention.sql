@@ -22,7 +22,7 @@ having count(*) > 0
 
 -- Assert
 if @message is not null
-	set @assertion_result = test.fail(@message)
+	set @assertion_result = test._fail(@message)
 
 GO
 

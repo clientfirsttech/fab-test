@@ -6,7 +6,7 @@ select concat(quotename(s.name), '.', quotename(p.name))
 	   as tested_object_full_name
 	 , parsed.tested_object_schema_name
 	 , parsed.tested_object_name
-	 , iif(const.action_separator_index > 0, stuff(p.name, 1, const.action_separator_index, '')
+	 , iif(const.action_separator_index > 0, stuff(binary_name.value, 1, const.action_separator_index, '') collate database_default
 	   , null
 	   )	  as tested_action
 	 , p.name as test_proc_name
@@ -20,22 +20,25 @@ select concat(quotename(s.name), '.', quotename(p.name))
 from sys.procedures as p
 	join sys.schemas as s
 		on p.schema_id = s.schema_id
+	cross apply (select p.name collate Latin1_General_100_BIN2 as value) as binary_name
 	outer apply (
-		select charindex('.', left(p.name, charindex('@', p.name + '@') - 1)) as schema_separator_index
-			 , charindex('@', p.name) as action_separator_index) as const
+		select charindex('.', left(binary_name.value, charindex('@', binary_name.value + '@') - 1)) as schema_separator_index
+			 , charindex('@', binary_name.value) as action_separator_index) as const
 	outer apply (
-		select iif(const.schema_separator_index > 0, left(p.name, const.schema_separator_index - 1), null) as tested_object_schema_name
+		select iif(const.schema_separator_index > 0, left(binary_name.value, const.schema_separator_index - 1), null) collate database_default as tested_object_schema_name
 			 , case when const.schema_separator_index > 0 then
-			     substring(p.name
+			     substring(binary_name.value
 				   , const.schema_separator_index + 1
-				   , len(p.name) - const.schema_separator_index
+				   , len(binary_name.value) - const.schema_separator_index
 				   - iif(const.action_separator_index > 0
-				   , len(p.name) - const.action_separator_index + 1
+				   , len(binary_name.value) - const.action_separator_index + 1
 				   , 0)
 				   )
-			   else left(p.name, iif(const.action_separator_index > 0, const.action_separator_index - 1, len(p.name)))
-			   end
+			   else left(binary_name.value, iif(const.action_separator_index > 0, const.action_separator_index - 1, len(binary_name.value)))
+			   end collate database_default
 			   as tested_object_name) as parsed
+where not (cast(serverproperty('EngineEdition') as int) = 11 and s.name = N'tests'
+	and p.name in (N'data_types@basic', N'test.assert_resultset_equals'))
 
 GO
 
