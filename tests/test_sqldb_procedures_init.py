@@ -89,7 +89,8 @@ def stubs(monkeypatch, tmp_path):
     monkeypatch.setattr(procedures, "connect", lambda *a, **k: _Connection())
     state["cache_roots"] = []
     monkeypatch.setattr(procedures, "fetch_install_script",
-                        lambda root: state["cache_roots"].append(root) or InstallScript("GO", "s" * 64, "c" * 40))
+                        lambda root: state["cache_roots"].append(root)
+                        or InstallScript(state.get("script", "GO"), "s" * 64, "c" * 40))
     monkeypatch.setattr(procedures, "install_ttest", _install)
     state["folder"] = folder
     return state
@@ -99,6 +100,21 @@ def _init(*argv: str) -> int:
     args, unknown = build_parser().parse_known_args(["sqldb-test", "procedures", "init", "--workspace", "Dev", *argv])
     return procedures.procedures_main(args, unknown)
 
+
+
+@pytest.mark.parametrize("install", ["yes", "no"])
+def test_given_t_tests_own_tests_in_the_folder_should_not_count_them_as_kept(stubs, capsys, tmp_path, install):
+    """A synced Git folder holds the tests T-TEST ships; only the user's own tests are kept."""
+    (stubs["folder"] / "tests" / "StoredProcedures" / "test.assert_equals@passes.sql").write_text(
+        "CREATE OR ALTER PROCEDURE [tests].[test.assert_equals@passes] AS SELECT 1\n", encoding="utf-8")
+    stubs["script"] = "CREATE OR ALTER PROCEDURE [tests].[test.assert_equals@passes] AS SELECT 1\nGO"
+    answers = tmp_path / "answers.json"
+    answers.write_text(json.dumps({"Sales.install": install}), encoding="utf-8")
+
+    code = _init("--answers", str(answers))
+
+    assert code == 0
+    assert "1 starter test written, 1 kept" in capsys.readouterr().out
 
 def test_given_init_should_install_write_starters_and_name_the_next_step(stubs, capsys):
     code = _init()

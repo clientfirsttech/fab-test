@@ -24,6 +24,7 @@ from ._sqldb_run import Database, discover_sqldb_databases, resolve_sqldb_mode
 from ._target import TargetError, select_target
 from ._tool_cache import user_tool_cache
 from ._ttest_install import TTestInstallError, install_ttest
+from ._ttest_run import shipped_tests
 from ._ttest_script import InstallScript, TTestScriptError, fetch_install_script
 
 _NAME = r"(\[[^\]]+\]|\w+)"
@@ -89,8 +90,10 @@ def starter_files(folder: Path, *, force: bool = False) -> dict[Path, str]:
             for schema, name in untested_objects(folder, force=force)}
 
 
-def _kept(folder: Path) -> int:
-    return sum(1 for schema, _name, _path in _definitions(folder) if schema.lower() == "tests")
+def _kept(folder: Path, shipped: frozenset[str]) -> int:
+    """The user's own tests in the folder: a synced Git folder also holds the ones T-TEST ships."""
+    return sum(1 for schema, name, _path in _definitions(folder)
+               if schema.lower() == "tests" and f"[tests].[{name}]".lower() not in shipped)
 
 
 def _databases(args: argparse.Namespace) -> dict[Path, Database]:
@@ -132,6 +135,11 @@ class _Installer:
     def __init__(self, args: argparse.Namespace) -> None:
         self.args, self.script = args, None
 
+    def shipped(self) -> frozenset[str]:
+        """The tests T-TEST ships, from the script this run installs."""
+        self.script = self.script or fetch_install_script(user_tool_cache())
+        return shipped_tests(self.script.text)
+
     def __call__(self, database: Database) -> tuple[str, InstallScript]:
         self.script = self.script or fetch_install_script(user_tool_cache())
         identity = sql_identity(self.args.sqldb_test_auth, env_file=self.args.playwright_env_file,
@@ -145,13 +153,14 @@ class _Installer:
 
 def _init_one(args: argparse.Namespace, folder: Path, database: Database, answers: dict,
               installer: _Installer) -> tuple[_Result, int]:
-    result = _Result(database, folder, kept=_kept(folder) if folder.is_dir() else 0)
+    result = _Result(database, folder)
     if database.problem:
         result.problem = database.problem
         return result, 1
     try:
         if str(answers.get(f"{database.name}.install", "yes")).lower() != "no":
             result.install, _script = installer(database)
+        result.kept = _kept(folder, installer.shipped()) if folder.is_dir() else 0
     except (SqlConnectError, TTestScriptError, TTestInstallError) as exc:
         result.problem = str(exc)
         return result, getattr(exc, "code", 1)
