@@ -22,13 +22,18 @@ def file_config(explicit_path: str | None = None) -> dict:
     return config
 
 
-def add_input_flags(parser: argparse.ArgumentParser, target_help: str) -> None:
-    """Add the analyzer's common artifact and format inputs."""
+def add_input_flags(parser: argparse.ArgumentParser, target_help: str, *, tests_dir: bool = True) -> None:
+    """Add the analyzer's common artifact and format inputs.
+
+    ``tests_dir=False`` for files that live inside the item's own definition (sqldb-test procedures):
+    there is no tests folder to point at.
+    """
     parser.add_argument("target", nargs="?", default=None, metavar="TARGET", help=target_help)
     parser.add_argument("--artifact", default=None, metavar="STEM", help=ARTIFACT_HELP)
     parser.add_argument("--artifact-dir", default=None, metavar="DIR", help=ARTIFACT_DIR_HELP)
     parser.add_argument("--format", choices=list(FORMATS), default=None, dest="output_format", help=FORMAT_HELP)
-    add_tests_dir_flag(parser)
+    if tests_dir:
+        add_tests_dir_flag(parser)
 
 
 def resolve_inputs(args: argparse.Namespace) -> None:

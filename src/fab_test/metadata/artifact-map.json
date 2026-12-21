@@ -10,5 +10,6 @@
   ".Warehouse": "Warehouse",
   ".Lakehouse": "Lakehouse",
   ".Environment": "Environment",
-  ".AppBackend": "AppBackend"
+  ".AppBackend": "AppBackend",
+  ".SQLDatabase": "SQLDatabase"
 }

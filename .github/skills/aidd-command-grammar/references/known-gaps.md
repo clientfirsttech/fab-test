@@ -38,4 +38,8 @@ future epic starts from them:
 
 - `*.Tests.dax` under `<Model>.SemanticModel/DAXQueries/`, run by `pql-test`. Upstream `pql-test contract generate` writes tests from an ODCS contract (ODCS Contract Analyzer epic).
 - The Playwright execution YAML (`--playwright-config`) and `.env` files (`--env-file`, `--playwright-env-file`).
-- T-TEST procedures for `sqldb-test`: part of the SQL database's own definition, so inside the item folder is correct. Decision 7 covers only files outside an item's definition.
+
+## `fab-test sqldb-test procedures init|lint` (sqldb-test epic, 2026-12-04)
+
+- **No `--procedures FILE` and no `--tests-dir`:** T-TEST procedures are part of the SQL database's own definition, so they live inside the item folder (decision 7 covers only files outside an item's definition). There is no pairing for `--<noun> FILE` to override and no tests folder to point at. Held in `tests/test_authoring_grammar_parity.py`'s `_KNOWN_GAPS`.
+- **Not yet in the fab-test skill's `flags.md`:** the sqldb-test epic's Document task adds them; held in the same `_KNOWN_GAPS` until then.

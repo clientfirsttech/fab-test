@@ -11,6 +11,7 @@ CREATE   proc [test].[run]
 , @after_each_sql nvarchar(max) = null
 , @before_all_sql nvarchar(max) = null
 , @after_all_sql nvarchar(max) = null
+, @registration_scope nvarchar(max) = null
 as
 
 set nocount on
@@ -27,26 +28,37 @@ set @max_failures = isnull(@max_failures, 1000000)
 if @log_proc_name is null set @log_proc_name = 'test.log'
 
 if @@trancount > 0
-	exec test.throw @message = 'Tests cannot be run in transaction'
-	              , @proc_id = @proc_id;
+begin
+	if @engine_edition = 11
+		exec test.throw @message = 'Tests cannot be run in transaction', @proc_id = @proc_id;
+	else
+		exec sys.sp_executesql N'SET XACT_ABORT OFF;
+			EXEC test.throw @message = N''Tests cannot be run in transaction'', @proc_id = @id;',
+			N'@id int', @id = @proc_id;
+end
 
 if @engine_edition <> 11
 	exec sys.sp_executesql N'IF (@@OPTIONS & 2) = 2
 		EXEC test.throw @message = N''Tests cannot be run with implicit transactions enabled'', @proc_id = @id;',
 		N'@id int', @id = @proc_id
 
-declare @scope nvarchar(4000) = N'global'
-if @engine_edition <> 11
+declare @scope nvarchar(max) = @registration_scope
+if @engine_edition <> 11 and @registration_scope is null
 	exec sys.sp_executesql N'SELECT @scope = CONVERT(nvarchar(4000), SESSION_CONTEXT(N''ttest:vectors:scope''));',
 		N'@scope nvarchar(4000) OUTPUT', @scope = @scope output
 if @scope is null set @scope = N'global'
+if @engine_edition = 11 and @scope <> N'global'
+	exec test.throw @message = N'Fabric Warehouse supports only global registration scope.' ;
 if not (
 	(@scope collate Latin1_General_100_BIN2 = N'session' and datalength(@scope) = 14)
 	or (@scope collate Latin1_General_100_BIN2 = N'global' and datalength(@scope) = 12))
 	exec test.throw @message = N'Vector scope must be exactly session or global.';
 
 -- NULL names and duplicate results raise 50000 instead of table constraint errors.
-declare @results nvarchar(max) = N'[]'
+declare @results nvarchar(max) = N'[]',
+	@result_records nvarchar(max) = N'', @current_result nvarchar(max),
+	@result_count bigint = 0, @selection_results nvarchar(max) = N'[]',
+	@duplicate_selection bit, @selection_recorded bit
 	, @test_list nvarchar(max)
 	, @available_count int
 
@@ -56,6 +68,7 @@ declare @is_fail int
 , @fail_message_tag nvarchar(max) = 'Unit-test fail:'
 , @fail_message_prefix nvarchar(max) = N'Conversion failed when converting the nvarchar value '''
 , @fail_message_tail nvarchar(max) = ''' to data type int.'
+, @conversion_message nvarchar(max)
 , @start_time datetime
 , @duration_millis int
 
@@ -309,6 +322,13 @@ while @test_no < @test_count begin
 
 	set @test_no += 1
 	set @rows = N'[]'
+	select @duplicate_selection = iif(exists (
+		select 1 from openjson(@selection_results) with (test_name nvarchar(max), selection_entry_index bigint)
+		where test_name collate Latin1_General_100_BIN2 = @full_proc_name collate Latin1_General_100_BIN2
+			and selection_entry_index <> @test_no), 1, 0),
+		@selection_recorded = iif(exists (
+		select 1 from openjson(@selection_results) with (selection_entry_index bigint)
+		where selection_entry_index = @test_no), 1, 0)
 	set @domains = N'[]'
 	select @rows = cases, @domains = domains
 	from openjson(@snapshot)
@@ -395,11 +415,12 @@ while @test_no < @test_count begin
 
 	set @after_each_attempted = 0
 	set @legacy_error_message = null
+	set @current_result = null
 	begin try
 	if @before_each_sql is not null begin
 		begin try
 			exec sys.sp_executesql @stmt = @before_each_sql
-			exec @log_proc_name @message = 'Before each test case', @data = @before_each_sql, @rowcount = @@rowcount, @proc_id = @proc_id
+			exec @log_proc_name @message = 'Before each test case', @data = @before_each_sql, @proc_id = @proc_id
 		end try
 		begin catch
 			if @@trancount > 0 rollback;
@@ -435,13 +456,10 @@ Running ' + @full_proc_name
 		if @full_proc_name is null
 			raiserror('Test name cannot be NULL', 16, 2);
 
-		if exists(select 1 from openjson(@results)
-			with (test_name nvarchar(max), selection_entry_index bigint)
-			where test_name collate Latin1_General_100_BIN2 = @full_proc_name collate Latin1_General_100_BIN2
-				and selection_entry_index <> @test_no)
+		if @duplicate_selection = 1
 			raiserror('Duplicate test result', 14, 1);
 
-		set @results = json_modify(@results, 'append $', json_query(json_object(
+		set @current_result = json_object(
 			  'test_name': @full_proc_name
 			, 'selection_entry_index': @test_no
 			, 'invocation_no': @invocation_no
@@ -452,7 +470,7 @@ Running ' + @full_proc_name
 			, 'is_failed': 0
 			, 'is_error': 0
 			, 'is_success': 1
-			, 'duration_millis': @duration_millis)))
+			, 'duration_millis': @duration_millis)
 
 		set @log_message = concat('[PASS] Duration ',
 			cast(@duration_millis / 1000.0 as decimal(12, 1)), 'sec')
@@ -473,6 +491,22 @@ Running ' + @full_proc_name
 				N'@line_no int OUTPUT', @line_no = @error_line output
 
 		set @fail_message_start = charindex(@fail_message_tag, @fail_message)
+
+		if error_number() = 245 and @engine_edition <> 11 and @conversion_message is null
+		begin
+			-- Probe the localized wrapper without depending on sys.messages placeholder syntax.
+			exec sys.sp_executesql N'BEGIN TRY
+				DECLARE @value int = CONVERT(int, N''Unit-test fail:'');
+			END TRY
+			BEGIN CATCH
+				SET @message = ERROR_MESSAGE();
+			END CATCH;',
+				N'@message nvarchar(max) OUTPUT', @message = @conversion_message output;
+			set @fail_message_prefix = left(@conversion_message,
+				charindex(@fail_message_tag, @conversion_message) - 1)
+			set @fail_message_tail = substring(@conversion_message,
+				charindex(@fail_message_tag, @conversion_message) + len(@fail_message_tag), len(@conversion_message))
+		end
 
 		if error_number() = 70001
 			and left(@fail_message, len(@fail_message_tag)) = @fail_message_tag
@@ -498,10 +532,7 @@ Running ' + @full_proc_name
 			set @legacy_error_message = N'Test name cannot be NULL'
 			set @legacy_error_state = 2
 		end
-		else if exists(select 1 from openjson(@results)
-			with (test_name nvarchar(max), selection_entry_index bigint)
-			where test_name collate Latin1_General_100_BIN2 = @full_proc_name collate Latin1_General_100_BIN2
-				and selection_entry_index <> @test_no)
+		else if @duplicate_selection = 1
 		begin
 			if @has_cases = 1 or @after_each_sql is not null or @after_all_sql is not null
 				throw 50000, 'Duplicate test result', 1;
@@ -509,7 +540,7 @@ Running ' + @full_proc_name
 			set @legacy_error_state = 1
 		end
 		else
-			set @results = json_modify(@results, 'append $', json_query(json_object(
+			set @current_result = json_object(
 				  'test_name': @full_proc_name
 				, 'selection_entry_index': @test_no
 				, 'invocation_no': @invocation_no
@@ -522,7 +553,7 @@ Running ' + @full_proc_name
 				, 'is_success': 0
 				, 'message': @fail_message
 				, 'line_no': @error_line
-				, 'duration_millis': @duration_millis)))
+				, 'duration_millis': @duration_millis)
 
 		declare @test_proc_id int = object_id(@full_proc_name)
 
@@ -545,6 +576,16 @@ Running ' + @full_proc_name
 		end
 	end catch
 
+	if @current_result is not null begin
+		set @result_records += case when @result_count = 0 then N'' else N',' end + @current_result
+		set @result_count += 1
+		if @selection_recorded = 0 begin
+			set @selection_results = json_modify(@selection_results, 'append $', json_query(json_object(
+				'test_name': @full_proc_name, 'selection_entry_index': @test_no)))
+			set @selection_recorded = 1
+		end
+	end
+
 	if @after_each_sql is not null begin
 		set @after_each_attempted = 1
 		begin try
@@ -552,9 +593,8 @@ Running ' + @full_proc_name
 		end try
 		begin catch
 			if @@trancount > 0 rollback;
-			if exists (select 1 from openjson(@results)
-				with (invocation_no bigint, is_success int)
-				where invocation_no = @invocation_no and is_success = 0)
+			if exists (select 1 from openjson(@current_result)
+				with (is_success int) where is_success = 0)
 			begin
 				print concat(N'WARNING: after_each_sql cleanup failed: ', error_message());
 				set @stop = 1;
@@ -568,7 +608,7 @@ Running ' + @full_proc_name
 		declare @outcome nvarchar(8)
 		select @outcome = case when is_success = 1 then N'PASS'
 			when is_failed = 1 then N'FAILED' else N'ERROR' end
-		from openjson(@results, concat('$[', @invocation_no - 1, ']'))
+		from openjson(@current_result)
 			with (is_success int, is_failed int)
 		set @log_message = concat(N'Completed exec source=', @source, N' invocation=', @invocation_no, N' ', @outcome)
 		declare @completion_data nvarchar(max) = @call
@@ -632,6 +672,7 @@ Running ' + @full_proc_name
 end
 set @phase += 1
 end
+set @results = N'[' + @result_records + N']'
 if @all_started = 1 and @after_all_sql is not null begin
 	begin try
 		exec sys.sp_executesql @stmt = @after_all_sql

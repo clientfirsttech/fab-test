@@ -47,6 +47,8 @@ dependencies = [
     "playwright",
     "pyyaml",
     "azure-identity",
+    # The CA bundle polite downloads trust beside the system store (_fabric_get._tls_context).
+    "certifi",
 ]
 
 [project.optional-dependencies]
@@ -82,6 +84,13 @@ playwright = [
     "pytest-html",
     "pytest-xdist",
 ]
+# The SQL driver `fab-test sqldb-test` connects with: pip-only, with Entra
+# token auth built in, so no ODBC driver install. An extra because only the
+# SQL database analyzer needs it; without it that command exits 127 naming
+# this extra.
+sqldb = [
+    "mssql-python>=1.19,<2",
+]
 dev = [
     "pre-commit",
     "ruff>=0.15",
@@ -90,6 +99,8 @@ dev = [
     "pytest-html",
     "pytest-playwright",
     "pytest-xdist",
+    # The sqldb extra's driver: its connection-string allow-list is checked in tests.
+    "mssql-python>=1.19,<2",
 ]
 
 [project.urls]

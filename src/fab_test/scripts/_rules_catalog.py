@@ -56,6 +56,7 @@ RULE_SOURCES: dict[str, RuleSource] = {
     "pql_test": RuleSource(NONE, "runs DAX tests the user writes"),
     "playwright": RuleSource(NONE, "renders the test cases the user writes"),
     "data_agent": RuleSource(NONE, "runs prompt tests the user writes"),
+    "sqldb_test": RuleSource(NONE, "runs T-SQL unit tests the user writes"),
     "dependencies": RuleSource(NONE, "maps report dependencies; it checks no rules"),
 }
 

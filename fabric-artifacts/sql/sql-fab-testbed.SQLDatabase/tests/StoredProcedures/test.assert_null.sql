@@ -34,7 +34,7 @@ IF test.is_null(NULL) IS DISTINCT FROM 1
 -- Act
 BEGIN TRY
 	EXEC test.assert_null N'basic non-NULL rejection', 0x;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert
@@ -49,7 +49,7 @@ BEGIN TRY
 
 	-- Act
 	EXEC test.assert_null N'COUNT of an empty set is zero', @bytes;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert

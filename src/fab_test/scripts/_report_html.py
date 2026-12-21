@@ -108,6 +108,7 @@ _COMMAND_NAMES = {
     "pql_test": "pql-test",
     "pqlint": "pql-lint",
     "data_agent": "data-agent",
+    "sqldb_test": "sqldb-test",
 }
 
 _RULE_HEADERS = ("Rule", "Severity", "Object", "Message")
@@ -445,7 +446,7 @@ def _body(envelope: dict[str, Any], base_dir: Path | None) -> str:
 
 def render_report(
     envelope: dict[str, Any], base_dir: Path | None = None, *, before: str = "", after: str = "", style: str = "",
-    table: str | None = None,
+    table: str | None = None, subject: str = "",
 ) -> str:
     """Return a complete, self-contained HTML report for ``envelope``.
 
@@ -461,11 +462,13 @@ def render_report(
     happens to carry evidence links with an absolute path instead.
     ``before``/``after`` wrap the results table, ``style`` extends the
     stylesheet and ``table`` replaces the one rendered from the envelope,
-    for an analyzer whose page builds its own rows (PBIR).
+    for an analyzer whose page builds its own rows (PBIR). ``subject``
+    names what was tested in place of ``artifact_path``, for a deployed
+    item whose envelope path is a results folder, not a source folder.
     """
     analyzer = str(envelope.get("analyzer", "analyzer"))
     analyzer = _COMMAND_NAMES.get(analyzer, analyzer)
-    artifact = str(envelope.get("artifact_path", ""))
+    artifact = subject or str(envelope.get("artifact_path", ""))
     status = str(envelope.get("status", ""))
     message = str(envelope.get("message", ""))
     body = table if table is not None else _body(envelope, base_dir)
@@ -762,14 +765,14 @@ def report_enabled() -> bool:
     return os.environ.get("ANALYZER_REPORT", "").strip().lower() in _TRUTHY
 
 
-def attach_report(envelope: dict[str, Any], envelope_path: Path | str) -> None:
+def attach_report(envelope: dict[str, Any], envelope_path: Path | str, *, subject: str = "") -> None:
     """Render a report beside ``envelope_path`` and record it on the envelope.
 
     A no-op unless generation is enabled, and a no-op when the envelope
     already carries ``native_html_output_path`` — that means the wrapper
     wrote its own page (PBIR's, which frames PBIR Inspector's ``TestRun.html``),
     which is richer than anything rendered from the envelope and must not
-    be overwritten.
+    be overwritten. ``subject`` is passed to `render_report`.
 
     Never raises. A report is a convenience, so a failure to render one is
     reported and swallowed rather than turned into a failed build: exit
@@ -780,7 +783,7 @@ def attach_report(envelope: dict[str, Any], envelope_path: Path | str) -> None:
     target = Path(envelope_path).parent / "report.html"
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(render_report(envelope, base_dir=target.parent), encoding="utf-8")
+        target.write_text(render_report(envelope, base_dir=target.parent, subject=subject), encoding="utf-8")
     except (OSError, ValueError, TypeError, KeyError, RuntimeError) as exc:
         print(f"::warning::could not render report for {target}: {exc}", file=sys.stderr)
         return

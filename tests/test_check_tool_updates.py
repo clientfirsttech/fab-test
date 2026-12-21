@@ -313,6 +313,44 @@ def test_npm_reports_unknown_on_an_unexpected_response_shape(monkeypatch):
 
 
 # --------------------------------------------------------------------------- #
+# github_path: a file tracked at its latest commit (T-TEST's install.sql)
+# --------------------------------------------------------------------------- #
+
+_TTEST_TOOL_INSTALL = {
+    "version": "5432fc4b557c25c8afa2276d3489607a4013742b",
+    "release_source": {"type": "github_path", "repo": "uratol/t-test", "path": "install.sql"},
+}
+
+
+@pytest.mark.parametrize(("latest", "status"), [
+    ("5432fc4b557c25c8afa2276d3489607a4013742b", c.STATUS_CURRENT),
+    ("5432fc4b557c25c8afa2276d3489607a4013742c", c.STATUS_UPDATE_AVAILABLE),
+])
+def test_github_path_compares_the_reviewed_commit_with_the_files_latest(monkeypatch, latest, status):
+    seen: list[str] = []
+
+    def _fake_get_json(url, timeout=c._TIMEOUT):
+        seen.append(url)
+        return [{"sha": latest, "html_url": f"https://github.com/uratol/t-test/commit/{latest}"}]
+
+    monkeypatch.setattr(c, "_get_json", _fake_get_json)
+
+    result = c._check_github_path("sqldb_test", _TTEST_TOOL_INSTALL)
+
+    assert seen == ["https://api.github.com/repos/uratol/t-test/commits?path=install.sql&per_page=1"]
+    assert (result["current"], result["available"], result["status"]) == (
+        "5432fc4b557c25c8afa2276d3489607a4013742b", latest, status)
+    assert result["url"] == f"https://github.com/uratol/t-test/commit/{latest}"
+
+
+@pytest.mark.parametrize("answer", [[], {"message": "Not Found"}, [{"no": "sha"}]])
+def test_github_path_reports_unknown_on_an_unexpected_response_shape(monkeypatch, answer):
+    monkeypatch.setattr(c, "_get_json", lambda url, timeout=c._TIMEOUT: answer)
+
+    assert c._check_github_path("sqldb_test", _TTEST_TOOL_INSTALL)["status"] == c.STATUS_UNKNOWN
+
+
+# --------------------------------------------------------------------------- #
 # A flaky upstream never fails the build
 # --------------------------------------------------------------------------- #
 

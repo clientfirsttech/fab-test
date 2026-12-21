@@ -79,6 +79,55 @@ cause once for every question it stopped.
 Exit codes: init 0, 2 (refusal, unreadable suite, no answers off a terminal), 130; lint 0, 1 (findings),
 2 (nothing pairs), 127 (promptfoo can't be installed); the run as every analyzer.
 
+### sqldb-test
+
+Off by default (`FAB_TEST_ENABLE_SQLDB_TEST=1` turns it on); aliases: `t-test`, `sqldb_test`. Needs the SQL
+driver: `pip install "cft-fab-test[sqldb]"`, and on Linux `sudo apt-get install libltdl7 libkrb5-3 libgssapi-krb5-2`. Runs T-TEST tests in deployed Fabric SQL databases only; local
+`*.SQLDatabase` folders name which databases to test (repository mode). Rules, modes and verdicts:
+[sqldb-test.md](sqldb-test.md).
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `TARGET` | local `*.SQLDatabase` folders | `Sales`, `./src/Sales.SQLDatabase`, or `WORKSPACE.Workspace/Sales.SQLDatabase` (name or GUID) |
+| `--workspace NAME_OR_ID` | `FABRIC_WORKSPACE_ID`, then config `workspace:` | Select the workspace; without TARGET or local folders, test every SQL database in it (aliases `--workspace-id`, `--from-workspace`) |
+| `--all` | off | Allow a workspace enumeration over 50 databases |
+| `--env-file PATH` | existing credential-file search | The service principal's `.env` |
+| `--auth az\|service-principal` | config `sqldb_test.auth`, else the principal if set, else `az login` | `az`: connect as your `az login` even when a principal is set; `service-principal`: never fall back |
+| `--interactive` | off | Sign in through the browser, in memory only; never in CI |
+| `--test-names NAMES` | all tests in the selected schemas | `\|`-separated exact `[schema].[procedure]` names or SQL LIKE patterns on `schema.procedure` |
+| `--exclude-test-names NAMES` | none | The same, to leave out |
+| `--schemas SCHEMAS` | config `sqldb_test.schemas`, else `tests` | Comma-separated test-procedure schemas (any schema once `--test-names` is given) |
+| `--exclude-schemas SCHEMAS` | none | Comma-separated schemas to leave out |
+| `--limit-failed N` | config `sqldb_test.limit_failed`, else 0 (run all) | Stop after N failed or erroring tests; the rest are skipped |
+
+Common run flags (`--artifact-dir`, `--output-dir`, `--timeout` (one database's budget), `--dry-run`,
+verbosity, JSON, reports, telemetry) keep their usual meanings. Results live under
+`sqldb_test/<database>/` with `native.txt` beside the envelope; telemetry uses `fabric_dynamic_analysis` with
+artifact type `SQLDatabase`.
+
+`fab-test sqldb-test procedures init [TARGET]` installs or upgrades T-TEST and writes starter tests:
+
+| Flag | Meaning |
+|------|---------|
+| `TARGET` / `--artifact STEM`, `--artifact-dir DIR` | the databases to set up, as for the run |
+| `--workspace`, `--all`, `--env-file`, `--auth`, `--interactive` | as for the run |
+| `--questions` | print `<Database>.install` and `<Database>.starters` with suggested answers; change nothing |
+| `--answers FILE` | JSON by question id, e.g. `{"Sales.install": "no", "Sales.starters": ["dbo.Orders"]}` |
+| `--force` | rewrite starter tests fab-test wrote before |
+| `--dry-run` | connect and plan the install (`would install`, `would upgrade`, `unchanged`); write nothing |
+| `--format text\|json`, `-q`/`--quiet`, `-v`/`--verbose` | `procedures installed added=N kept=N FOLDER` per database / each starter file |
+
+A flag of the run (`--test-names`, `--report`, ...) on `procedures init` exits 2 naming the run.
+`fab-test sqldb-test procedures lint [TARGET]` checks the local test procedures with no database call: `TARGET` /
+`--artifact STEM` and `--artifact-dir DIR` as for the run (none checks every database folder),
+`--format text|json` (`{ok, procedures, next}`), `-q`/`--quiet` (`procedures passed|failed e=N FOLDER`;
+findings on stderr), `-v`/`--verbose`. Findings: `PROC-PARSE`, `PROC-NAME`, `PROC-OBJECT`
+([sqldb-test.md](sqldb-test.md)). It writes nothing.
+
+Exit codes: init 0, 1 (a database failed), 2 (refusal), 127 (no driver or identity); lint 0, 1 (findings),
+2 (no database folder), 127 (upstream's install.sql can't be had); the run 0 (passed or skipped), 1 (a test
+failed or erred), 2 (T-TEST missing), 127.
+
 ### local
 
 Runs BPA, PBIR Inspector, and Desktop-bound `pql-test` against every `.pbip` project discovered under `--artifact-dir` — no `fabric-artifacts` layout required, no Fabric workspace, no service principal. Its subparser doesn't expose `--workspace-id` or `--env` at all, so the remote XMLA path is unreachable from `local`.

@@ -33,9 +33,11 @@ def _isolated_tool_cache(request, tmp_path_factory, monkeypatch):
 
 
 # pytest markers that belong to the analyzer contract tier.
-_ANALYZER_MARKERS = {"bpa", "pbir", "pql_test", "pql_lint", "rdl", "data_agent", "notebook", "fabric_app"}
+_ANALYZER_MARKERS = {"bpa", "pbir", "pql_test", "pql_lint", "rdl", "data_agent", "notebook", "fabric_app", "sqldb_test"}
 
-# Artifact glob per marker — used by zero-artifact detection.
+# Artifact glob per marker — used by zero-artifact detection. sqldb_test has
+# none until fabric-artifacts/ holds a .SQLDatabase from the example repository
+# (sqldb-t-test epic, Live Test task); until then any artifact satisfies it.
 _MARKER_SUFFIX = {
     "bpa": "*.SemanticModel",
     "pbir": "*.Report",

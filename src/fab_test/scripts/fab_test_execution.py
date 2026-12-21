@@ -377,7 +377,7 @@ def _stamp_mode(
     envelope: dict[str, Any], args: argparse.Namespace, output_dir: Path, name: str, artifact: Path
 ) -> None:
     """Add the additive ``mode``/``source`` fields, in memory and in the envelope file."""
-    resolved = (getattr(args, "data_agent_mode", None) if name == "data_agent"
+    resolved = (getattr(args, f"{name}_mode", None) if name in ("data_agent", "sqldb_test")
                 else getattr(args, "resolved_mode", None))
     if resolved is None:
         return
@@ -503,7 +503,11 @@ def _report_no_artifacts(name: str, glob: str, args: argparse.Namespace, *, emit
     output_format = getattr(args, "output_format", "text")
     target = _target_of(args)
     checkouts: list[Path] = []
-    if target is not None and target.path is not None:
+    listed = getattr(args, "sqldb_test_listed_workspace", "")
+    if listed:
+        # The run listed a workspace and never scanned a folder, so naming a folder would mislead.
+        narrate(f"  ⚠ fab-test {name}: workspace {listed} has no SQL databases to test", output_format=output_format)
+    elif target is not None and target.path is not None:
         # A path target named a specific location, so reporting what the
         # scan of --artifact-dir turned up would answer a question the
         # caller did not ask.
@@ -557,10 +561,14 @@ def _report_dry_run(
             output_format=output_format,
         )
     pbip_sources = _discover_pbip_sources(artifact_dir)
+    databases = getattr(args, "sqldb_test_databases", {}) if name == "sqldb_test" else {}
     for a in artifacts:
         analyzers = ", ".join(_applicable_analyzers(a)) or "none"
         source = pbip_sources.get(a)
         source_note = f"  [from {source.name}]" if source else ""
+        database = databases.get(a)
+        if database is not None:
+            source_note = f"  ✗ {database.problem}" if database.problem else f"  → {database.name}"
         narrate(
             f"  • {a.name}  (analyzers: {analyzers}){source_note}",
             output_format=output_format,
@@ -594,6 +602,13 @@ def _report_dry_run(
                              "status": "planned" if args.data_agent_suites[a] else "skipped"}
                             for a in artifacts
                         ]} if name == "data_agent" else {}),
+                    **({"mode": args.sqldb_test_mode.mode, "source": args.sqldb_test_mode.source,
+                        "denominators": [
+                            {"artifact": str(a), "database": databases[a].name, "item_id": databases[a].item_id or None,
+                             "status": "skipped" if databases[a].problem else "planned",
+                             "problem": databases[a].problem or None}
+                            for a in artifacts
+                        ]} if name == "sqldb_test" else {}),
                 },
                 indent=2,
             )

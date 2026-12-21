@@ -40,7 +40,7 @@ IF test.is_float_equal(1E308, -7E307, 1.79E308) IS DISTINCT FROM 1
 -- Act
 BEGIN TRY
 	EXEC test.assert_float_equals N'Outside tolerance', 1, 1.25, 0.125;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert
@@ -54,7 +54,7 @@ END CATCH;
 -- Act
 BEGIN TRY
 	EXEC test.assert_float_equals N'Unequal, zero tolerance', 1, 1.125, 0;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert
@@ -68,7 +68,7 @@ END CATCH;
 -- Act
 BEGIN TRY
 	EXEC test.assert_float_equals N'NULL expected', NULL, 1, 0.125;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert
@@ -82,7 +82,7 @@ END CATCH;
 -- Act
 BEGIN TRY
 	EXEC test.assert_float_equals N'NULL actual', 1, NULL, 0.125;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert
@@ -96,7 +96,7 @@ END CATCH;
 -- Act
 BEGIN TRY
 	EXEC test.assert_float_equals N'Negative tolerance', 1, 1, -1;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert
@@ -110,7 +110,7 @@ END CATCH;
 -- Act
 BEGIN TRY
 	EXEC test.assert_float_equals N'NULL tolerance', 1, 1, NULL;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert
@@ -124,7 +124,7 @@ END CATCH;
 -- Act
 BEGIN TRY
 	EXEC test.assert_float_equals N'NULL pair, invalid tolerance', NULL, NULL, -1;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert
@@ -138,7 +138,7 @@ END CATCH;
 -- Act
 BEGIN TRY
 	EXEC test.assert_float_equals N'Opposite signs outside tolerance', 1, -1, 1.5;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert
@@ -152,7 +152,7 @@ END CATCH;
 -- Act
 BEGIN TRY
 	EXEC test.assert_float_equals N'Opposite signs near zero', 1, -1E-300, 1;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert
@@ -166,7 +166,7 @@ END CATCH;
 -- Act
 BEGIN TRY
 	EXEC test.assert_float_equals N'Opposite signs near zero reversed', -1E-300, 1, 1;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert
@@ -180,7 +180,7 @@ END CATCH;
 -- Act
 BEGIN TRY
 	EXEC test.assert_float_equals N'Difference would overflow', 1E308, -1E308, 1.79E308;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert
@@ -194,7 +194,7 @@ END CATCH;
 -- Act
 BEGIN TRY
 	EXEC test.assert_float_equals N'Large same-sign values outside tolerance', 1.7E308, 1E308, 1E307;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert
@@ -208,7 +208,7 @@ END CATCH;
 -- Act
 BEGIN TRY
 	EXEC test.assert_float_equals N'Tiny unequal values', 1E-300, 2E-300, 0;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert

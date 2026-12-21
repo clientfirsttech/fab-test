@@ -122,7 +122,7 @@ IF @actual IS DISTINCT FROM 0
 -- Act
 BEGIN TRY
 	EXEC test.assert_equals N'Tiny decimal regression.', N'0', N'0.000000000000000000001';
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert

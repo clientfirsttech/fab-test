@@ -37,6 +37,7 @@ installed them. They aren't listed below.
 | [gitleaks](https://github.com/gitleaks/gitleaks) 8.30.1 | `fabric_app` | MIT | [gitleaks/gitleaks license](https://github.com/gitleaks/gitleaks/blob/master/LICENSE) |
 | [tsmetrics-core](https://github.com/kisstkondoros/tsmetrics-core) 1.4.1 | `fabric_app` (helper) | MIT | [kisstkondoros/tsmetrics-core](https://github.com/kisstkondoros/tsmetrics-core) (the npm package declares MIT) |
 | [TypeScript](https://github.com/microsoft/TypeScript) 4.9.5 | `fabric_app` (helper) | Apache-2.0 | [microsoft/TypeScript license](https://github.com/microsoft/TypeScript/blob/main/LICENSE.txt) |
+| [T-TEST](https://github.com/uratol/t-test) (`install.sql`, fetched at its latest commit and run in the database under test) | `sqldb_test` | MIT | [uratol/t-test license](https://github.com/uratol/t-test/blob/master/LICENSE.txt) |
 | [pql-test](https://pypi.org/project/pql-test/) | `pql_test` | GNU Affero General Public License v3.0 only (AGPL-3.0-only) | Bundled at `pql_test-<version>.dist-info/licenses/LICENSE.txt` in any `fab-test` install |
 
 ## pbir-a11y: PolyForm Shield 1.0.0

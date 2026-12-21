@@ -9,6 +9,7 @@ from pathlib import Path
 _AUTHORING_NOUNS = {
     "pbir": ("contract", ".Report", frozenset({"contracts"})),
     "data_agent": ("tests", ".DataAgent", frozenset({"test"})),
+    "sqldb_test": ("procedures", ".SQLDatabase", frozenset({"procedure"})),
 }
 _VERBS = frozenset({"init", "lint"})
 

@@ -38,8 +38,15 @@ def _add_fabric_app_parser(subs: argparse._SubParsersAction, add_common_flags: C
     add_fabric_app_parser(subs, add_common_flags)
 
 
+def _add_sqldb_test_parser(subs: argparse._SubParsersAction, add_common_flags: Callable) -> None:
+    from ._sqldb_parser import add_sqldb_test_parser  # imported only when enabled
+
+    add_sqldb_test_parser(subs, add_common_flags)
+
+
 _BUILDERS = {
-    "data_agent": _add_data_agent_parser, "notebook": _add_notebook_parser, "fabric_app": _add_fabric_app_parser
+    "data_agent": _add_data_agent_parser, "notebook": _add_notebook_parser, "fabric_app": _add_fabric_app_parser,
+    "sqldb_test": _add_sqldb_test_parser,
 }
 
 

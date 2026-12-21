@@ -96,6 +96,7 @@ from .fab_test_init import _init
 from .fab_test_local import _LOCAL_ANALYZERS, _run_local  # noqa: F401
 from .fab_test_parser import (
     _SUBCOMMAND_ALIASES,
+    _canonical_name,
     build_parser,
 )
 from .fab_test_registry import PACKAGED_RULE_FILES
@@ -232,6 +233,10 @@ def _pql_workspace_conflict(args: argparse.Namespace) -> str | None:
     return None
 
 
+# Analyzers that only test deployed items, and the item type a bare name means.
+_SERVICE_ONLY_TYPES = {"data_agent": "DataAgent", "sqldb_test": "SQLDatabase"}
+
+
 def _prepare_target(args: argparse.Namespace) -> int | None:
     """Resolve and validate the target onto ``args``, or return an exit code.
 
@@ -246,7 +251,7 @@ def _prepare_target(args: argparse.Namespace) -> int | None:
         args.resolved_target = select_target(
             getattr(args, "target", None),
             getattr(args, "artifact", None),
-            default_type="DataAgent" if args.analyzer == "data_agent" else service_item_type(args.analyzer),
+            default_type=_SERVICE_ONLY_TYPES.get(args.analyzer) or service_item_type(args.analyzer),
         )
     except TargetError as exc:
         print(f"  ✗ fab-test: {exc}", file=sys.stderr)
@@ -274,10 +279,10 @@ def _prepare_target(args: argparse.Namespace) -> int | None:
             artifact_dir_explicit=getattr(args, "artifact_dir_explicit", False),
             artifact_dir=str(getattr(args, "artifact_dir", ".")),
         )
-        if args.analyzer == "data_agent":
-            from ._data_agent_run import resolve_data_agent_mode
+        if args.analyzer in _SERVICE_ONLY_TYPES:
+            from ._mode import resolve_service_only_mode
 
-            args.resolved_mode = resolve_data_agent_mode(args)
+            args.resolved_mode = resolve_service_only_mode(args, _canonical_name(args.analyzer))
     except ModeError as exc:
         print(f"  ✗ fab-test: {exc}", file=sys.stderr)
         return 2
@@ -298,9 +303,9 @@ def _prepare_target(args: argparse.Namespace) -> int | None:
     # Under --format json or -q stderr stays silent; the mode is in the envelope.
     if getattr(args, "output_format", "text") != "json" and not getattr(args, "quiet", False):
         print(args.resolved_mode.banner(), file=sys.stderr)
-    if args.analyzer == "data_agent":
+    if args.analyzer in _SERVICE_ONLY_TYPES:
         args.workspace_id = args.resolved_mode.workspace
-    if args.analyzer == "data_agent" or (
+    if args.analyzer in _SERVICE_ONLY_TYPES or (
         getattr(args, "dry_run", False) and is_service_run(args.analyzer, args) and args.resolved_target
     ):
         # A typed target is listed from its name alone: no token, no API call.
@@ -355,12 +360,7 @@ def _dispatch_run(args: argparse.Namespace) -> int:
     target = args.resolved_target
 
     if args.analyzer == "all":
-        analyzers = _all_analyzers()
-        from ._credentials import configured_workspace
-        from ._feature_flags import is_enabled
-
-        if is_enabled("data_agent") and configured_workspace(args, playwright=False):
-            analyzers = (*analyzers, *(("data_agent",) if "data_agent" not in analyzers else ()))
+        analyzers = _all_analyzers(args)
         # An analyzer that cannot honor the target is skipped rather than
         # failing the batch: `all local/Sales` should still run everything
         # that reads files, and saying which were skipped is more useful
@@ -426,6 +426,10 @@ def _authoring_dispatch(parser: argparse.ArgumentParser, args: argparse.Namespac
         from ._data_agent_authoring import tests_main
 
         return tests_main(args, unknown, parser)
+    if noun == "procedures":
+        from ._sqldb_procedures import procedures_main
+
+        return procedures_main(args, unknown)
     return None
 
 

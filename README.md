@@ -343,6 +343,82 @@ Telemetry includes the agent's redacted answers, as every analyzer's envelope
 does. Anyone who can read the telemetry database sees them, so grant it to the
 same audience as the agent's data sources.
 
+### SQL database unit tests (T-TEST, preview)
+
+`fab-test sqldb-test` (alias `t-test`) runs [T-TEST](https://github.com/uratol/t-test) unit tests in
+deployed Fabric SQL databases. A T-TEST test is a T-SQL procedure in the `[tests]` schema, and each one
+gets its own pass, fail or error row. It is off until its epic ships: set
+`FAB_TEST_ENABLE_SQLDB_TEST=1`, and install the SQL driver with `pip install "cft-fab-test[sqldb]"`
+(pip only; no ODBC driver install). On Linux the driver also needs three system libraries:
+`sudo apt-get install libltdl7 libkrb5-3 libgssapi-krb5-2` on Ubuntu or Debian, `sudo dnf install libtool-ltdl krb5-libs` on
+RHEL or Fedora ([Microsoft Learn](https://learn.microsoft.com/sql/connect/python/mssql-python/installation#platform-specific-notes)).
+`fab-test doctor` reports any that are missing.
+
+Set up each database once. `procedures init` installs or upgrades T-TEST (upstream's latest
+`install.sql`; running it again with the same script reports `unchanged`). It then writes a starter test,
+`tests/StoredProcedures/<schema>.<object>@exists.sql`, for each user object in the local folder that has
+no test yet. After an install, commit T-TEST's objects from Fabric Source control, so Git sync keeps them
+in the database.
+
+```bash
+export FAB_TEST_ENABLE_SQLDB_TEST=1
+fab-test sqldb-test procedures init --workspace Dev --dry-run   # check each connection and T-TEST, change nothing
+fab-test sqldb-test procedures init "Dev.Workspace/Sales.SQLDatabase"
+fab-test sqldb-test procedures lint                                  # no database call: names, one procedure per file, tested objects
+```
+
+Then run the tests:
+
+```bash
+fab-test sqldb-test --workspace Dev                                   # remote: every SQL database in the workspace
+fab-test sqldb-test --artifact-dir src --workspace Dev                # repository: the databases your *.SQLDatabase folders name
+fab-test sqldb-test "Dev.Workspace/<DATABASE_GUID>.SQLDatabase" -v   # one database by GUID; one line per test
+fab-test sqldb-test --workspace Dev --test-names "tests.sales.%" --limit-failed 3 --report
+```
+
+Each user test runs once, alone, with `EXEC test.run`. The tests that ship with T-TEST are always left
+out. A failed assertion is a `TTEST-FAIL` finding with its line, message, expected value and actual
+value. A database with no tests of its own is `skipped` (exit 0) and names `procedures init`. In
+repository mode, a test procedure in your folder that the database doesn't have is `TTEST-DRIFT`: a
+warning on your machine and an error in CI, because the run tested less than the repository holds.
+
+With `-v`, each test gets one line:
+
+```text
+  FAIL   [tests].[dbo.fabtest_demo_order_total@adds_sales_tax] line 24: order total with 8% tax (expected 21.60, actual 20.00)
+  ERROR  [tests].[dbo.fabtest_demo_order_total@handles_an_empty_order] line 2: Divide by zero error encountered.
+  PASS   [tests].[dbo.fabtest_demo_order_total@multiplies_quantity_by_price]
+sql-fab-testbed: 1 passed, 1 failed, 1 errors, 0 skipped of 3 tests
+```
+
+`--report` writes one page for each database, with the expected and actual values of each test:
+
+<img src="https://github.com/clientfirsttech/fab-test/blob/main/docs/images/sqldb-test-report.png?raw=true" alt="sqldb-test report: one failed, one erroring and one passing test, with the expected and actual values" width="800">
+
+When the run tests two or more databases, `index.html` lists them, and a database with no tests of its
+own shows as skipped:
+
+<img src="https://github.com/clientfirsttech/fab-test/blob/main/docs/images/sqldb-test-run-index.png?raw=true" alt="fab-test run index: sql-fab-testbed failed with 2 errors; sql-fab-test-brown-field skipped" width="800">
+
+The gray box hides the line that names the run's local folder. To capture these pictures again, run
+`python tools/capture_sqldb_report_screenshots.py --workspace <workspace>`. It creates three demo tests,
+runs the report, drops the tests, and saves only pictures with no private values.
+
+fab-test connects as the service principal if one is set, else as your `az login`. `--auth az` or
+`--auth service-principal` chooses one, and `--interactive` signs in through the browser. The identity
+needs **Contributor** or higher in the workspace, which gives full access to its SQL databases
+([Microsoft Learn](https://learn.microsoft.com/fabric/database/sql/authorization#fabric-access-controls)).
+A service principal also needs the tenant setting **Service principals can use Fabric APIs**. Results
+live under `fab-test-results/sqldb_test/<database>/`, with each test's raw messages in `native.txt`.
+`all` includes sqldb-test only when a workspace is configured; `local` never includes it. Defaults for
+`--schemas`, `--limit-failed` and `--auth` can go under `sqldb_test:` in `fab-test.yml`.
+
+For CI, copy
+[`docs/examples/github-actions/sqldb-tests.yml`](https://github.com/clientfirsttech/fab-test/blob/main/docs/examples/github-actions/sqldb-tests.yml) or
+[`docs/examples/azure-devops/sqldb-tests.yml`](https://github.com/clientfirsttech/fab-test/blob/main/docs/examples/azure-devops/sqldb-tests.yml).
+To write tests, see T-TEST's own
+[skill](https://github.com/uratol/t-test/blob/master/.github/skills/t-test/SKILL.md).
+
 ### Keep the output short: `-q`
 
 A default run explains itself for a person: a banner, a result line, and a summary per artifact. When you only need to know whether it passed (an AI agent in an edit loop, a busy CI log), add `-q`:

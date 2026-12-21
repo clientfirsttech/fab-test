@@ -164,3 +164,65 @@ jobs:
           pytest -m integration -q -rs -p no:cacheprovider
           tests/test_analyzers_live.py -k "bpa or test_pql_test_live"
           tests/test_pql_test_live.py
+
+  # sqldb-test on Linux, then on Windows: each run uninstalls and installs
+  # T-TEST in sql-fab-testbed and runs tests that fail on purpose, so the two
+  # never run at once. The principal needs Contributor or higher in the
+  # workspace. On Linux the SQL driver loads three system libraries
+  # (Microsoft Learn, "Install mssql-python"), installed here as the docs
+  # tell users to.
+  live-sqldb-linux:
+    name: Live (Linux - sqldb-test)
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    environment: fabric-demo
+    timeout-minutes: 20
+    env: &sqldb-live-env
+      FAB_TEST_REQUIRE_TOOLS: "1"
+      FABRIC_TENANT_ID: ${{ secrets.FABRIC_TENANT_ID }}
+      FABRIC_CLIENT_ID: ${{ secrets.FABRIC_CLIENT_ID }}
+      FABRIC_CLIENT_SECRET: ${{ secrets.FABRIC_CLIENT_SECRET }}
+      SQLDB_TEST_WORKSPACE: ${{ vars.SQLDB_TEST_WORKSPACE || '2aea22b0-2e68-485a-8902-e8e5da32e3ef' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the SQL driver's system libraries
+        run: sudo apt-get update && sudo apt-get install -y libltdl7 libkrb5-3 libgssapi-krb5-2
+
+      - name: Install fab-test from the checkout
+        run: pip install -e ".[dev]"
+
+      - name: Live sqldb-test tests
+        run: pytest -m integration -q -rs -p no:cacheprovider tests/test_sqldb_test_live.py
+
+  live-sqldb-windows:
+    name: Live (Windows - sqldb-test)
+    needs: live-sqldb-linux
+    if: >-
+      !cancelled() &&
+      (github.event_name != 'pull_request' ||
+       (github.event.pull_request.head.repo.full_name == github.repository &&
+        github.actor != 'dependabot[bot]'))
+    runs-on: windows-latest
+    environment: fabric-demo
+    timeout-minutes: 20
+    env: *sqldb-live-env
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install fab-test from the checkout
+        run: pip install -e ".[dev]"
+
+      - name: Live sqldb-test tests
+        run: pytest -m integration -q -rs -p no:cacheprovider tests/test_sqldb_test_live.py

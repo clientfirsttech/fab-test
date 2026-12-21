@@ -23,7 +23,7 @@ EXEC test.assert_null N'NULL error message stays NULL', @bytes;
 -- Act
 BEGIN TRY
 	EXEC test.throw @message = N'Test exception!', @proc_id = @proc_id;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert
@@ -37,7 +37,7 @@ END CATCH;
 -- Act
 BEGIN TRY
 	SET @result = test.throw_error(N'basic raw error');
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert
@@ -50,8 +50,8 @@ END CATCH;
 
 -- Act
 BEGIN TRY
-	SET @result = test.fail(N'basic explicit failure');
-	EXEC test.fail_no_error;
+	SET @result = test._fail(N'basic explicit failure');
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert
@@ -65,7 +65,7 @@ END CATCH;
 
 -- Act
 BEGIN TRY
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 	THROW 51091, 'The no-error sentinel did not throw.', 1;
 END TRY
 BEGIN CATCH

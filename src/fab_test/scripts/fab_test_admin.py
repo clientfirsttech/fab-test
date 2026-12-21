@@ -22,6 +22,7 @@ from ._admin_output import (
     _print_local_doctor,
 )
 from ._authoring_parser import authoring_verbs
+from ._cli_utils import narrate
 from ._command_builders import (
     build_command as _build_command,
 )
@@ -107,9 +108,25 @@ def _print_help(parser: argparse.ArgumentParser, topic: str | None) -> int:
     return 0
 
 
-def _all_analyzers() -> tuple[str, ...]:
-    """Resolve which analyzers `fab-test all` should run."""
-    return _load_fab_test_all_analyzers(metadata_path(ANALYZERS, REPO_ROOT))
+_SERVICE_ONLY = ("data_agent", "sqldb_test")  # each tests deployed items, so `all` adds it only with a workspace
+_SKIP_NOTES = {"sqldb_test": "it tests deployed databases; pass --workspace NAME_OR_ID or set FABRIC_WORKSPACE_ID"}
+
+
+def _all_analyzers(args: argparse.Namespace | None = None) -> tuple[str, ...]:
+    """Resolve which analyzers `fab-test all` should run: analyzers.json's, then each enabled service-only one
+    when a workspace is configured (sqldb-t-test decision 8); without one, say which was skipped and why."""
+    from ._credentials import configured_workspace
+
+    analyzers = _load_fab_test_all_analyzers(metadata_path(ANALYZERS, REPO_ROOT))
+    if args is None:
+        return analyzers
+    workspace = configured_workspace(args, playwright=False)
+    extra = [name for name in _SERVICE_ONLY if is_enabled(name) and name not in analyzers]
+    for name in extra:
+        if not workspace and name in _SKIP_NOTES:
+            narrate(f"  ⚠ fab-test all: skipping {name} — {_SKIP_NOTES[name]}",
+                    output_format=getattr(args, "output_format", "text"))
+    return (*analyzers, *(extra if workspace else ()))
 
 
 def _cache_entry_labels(cache_dir: Path) -> list[str]:

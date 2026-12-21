@@ -1,0 +1,59 @@
+# Run the T-TEST unit tests in every Fabric SQL database of a workspace on each
+# change to a database folder, and weekly: the data a test reads changes with no
+# commit. See the README's "SQL database unit tests" section.
+#
+# sqldb-test is a preview: FAB_TEST_ENABLE_SQLDB_TEST=1 turns it on. The service
+# principal needs Contributor or higher in the workspace and the tenant setting
+# "Service principals can use Fabric APIs". GitHub withholds secrets from fork
+# pull requests on `pull_request`; never switch this to `pull_request_target`.
+# On Linux the SQL driver needs three system libraries (Microsoft Learn,
+# "Install mssql-python"); a Windows runner needs none.
+name: sql database tests
+on:
+  push:
+    branches: [main]
+    paths: ["**/*.SQLDatabase/**"]
+  pull_request:
+    paths: ["**/*.SQLDatabase/**"]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sqldb-tests:
+    runs-on: ubuntu-latest
+    env:
+      FAB_TEST_ENABLE_SQLDB_TEST: "1"
+      FABRIC_WORKSPACE_ID: ${{ vars.FABRIC_WORKSPACE_ID }}
+      FABRIC_TENANT_ID: ${{ secrets.FABRIC_TENANT_ID }}
+      FABRIC_CLIENT_ID: ${{ secrets.FABRIC_CLIENT_ID }}
+      FABRIC_CLIENT_SECRET: ${{ secrets.FABRIC_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the SQL driver's system libraries
+        run: sudo apt-get update && sudo apt-get install -y libltdl7 libkrb5-3 libgssapi-krb5-2
+      - run: pip install "cft-fab-test[sqldb]==1.10.0b11"
+      # No database call: test procedure names, one procedure per file, tested objects. Exit 1 on a
+      # finding; 127 when T-TEST's install.sql can't be downloaded from github.com (it is cached after).
+      - name: Lint test procedures
+        run: fab-test sqldb-test procedures lint --format json
+      # Connects to each database and reports its T-TEST state; changes nothing.
+      # Exit 1 when a database can't be reached, 127 without credentials.
+      - name: Check each database
+        run: fab-test sqldb-test procedures init --dry-run --format json
+      # Runs each test of your own once. Exit 1 on a failed or erroring test,
+      # 2 when T-TEST isn't installed (run procedures init once, by hand).
+      - name: Test SQL databases
+        run: fab-test sqldb-test --format json --report
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sqldb-test-results
+          path: fab-test-results/

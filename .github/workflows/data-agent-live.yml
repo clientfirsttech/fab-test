@@ -46,6 +46,7 @@ on:
       - "src/fab_test/scripts/_run_timing.py"
       - "src/fab_test/scripts/_scan.py"
       - "src/fab_test/scripts/_service_export.py"
+      - "src/fab_test/scripts/_sqldb_settings.py"
       - "src/fab_test/scripts/_target.py"
       - "src/fab_test/scripts/_tests_dir.py"
       - "src/fab_test/scripts/fab_test_registry.py"

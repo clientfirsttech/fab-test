@@ -14,7 +14,7 @@ from ._clouds import resolve_cloud, run_cloud
 from ._credentials import AzureCliSignInError, IncompleteServicePrincipalError, azure_cli_token, data_agent_auth
 from ._data_agent_resolution import data_agent_base_url, list_data_agents, resolve_data_agent_url
 from ._data_agent_suite import SuiteError, item_identity, load_suite, pair_suite, suite_index
-from ._mode import ModeError, ResolvedMode
+from ._mode import ModeError, ResolvedMode, resolve_service_only_mode
 from ._results_stem import register_stems, results_stem
 from ._scan import find_artifact_dirs
 from ._service_export import ServiceExportError, build_service_client
@@ -30,24 +30,7 @@ _URL_SCOPE = resolve_cloud("public").powerbi_scope  # what FabricServiceClient's
 
 def resolve_data_agent_mode(args: argparse.Namespace) -> ResolvedMode:
     """A Data Agent always runs in service mode; local folders only supply its suites."""
-    target = getattr(args, "resolved_target", None)
-    flag = getattr(args, "workspace_id", "") or ""
-    inherited_mode = getattr(args, "resolved_mode", None)
-    if (getattr(args, "analyzer", None) == "all" and inherited_mode and inherited_mode.source != "flag"
-            and not getattr(args, "workspace_flag_given", False)):
-        flag = ""  # all may have resolved a config workspace to a GUID; that did not make it an explicit flag
-    if target is not None and target.scope == "desktop":
-        raise ModeError("data-agent cannot run local/NAME; it tests deployed agents. Pass --workspace NAME_OR_ID.")
-    if target is not None and target.workspace:
-        return ResolvedMode("service", target.workspace, "target")
-    sources = [
-        (flag, "flag"), (os.getenv("FABRIC_WORKSPACE_ID", ""), "env"),
-        ((getattr(args, "file_config", None) or {}).get("workspace", ""), "config"),
-    ]
-    for workspace, source in sources:
-        if workspace:
-            return ResolvedMode("service", workspace, source)
-    raise ModeError("data-agent needs --workspace NAME_OR_ID, FABRIC_WORKSPACE_ID, or workspace: in fab-test.yml.")
+    return resolve_service_only_mode(args, "data-agent")
 
 
 def _has_urls(suite: Path) -> bool:

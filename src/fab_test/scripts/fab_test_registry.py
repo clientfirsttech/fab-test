@@ -85,6 +85,7 @@ ANALYZER_REGISTRY: dict[str, tuple[str, str]] = {
     "notebook": ("*.Notebook", "Fabric notebook static analysis"),
     # Also matches a Rayfin source project, whose folder name has no type: see discover_artifacts.
     "fabric_app": (f"*{ITEM_SUFFIX}", "Fabric App (Rayfin) static analysis"),
+    "sqldb_test": ("*.SQLDatabase", "Fabric SQL database unit tests (T-TEST)"),
 }
 
 # Analyzers kept out of the advertised surface: absent from `--help`,
@@ -126,6 +127,7 @@ ANALYZER_SCOPES: dict[str, frozenset[str]] = {
     "data_agent": frozenset({"path", "workspace"}),
     "notebook": frozenset({"path", "desktop", "workspace"}),
     "fabric_app": frozenset({"path"}),  # an app is never open in Power BI Desktop
+    "sqldb_test": frozenset({"path", "workspace"}),
 }
 
 _SCOPE_HINTS = {
@@ -204,7 +206,7 @@ _BOOTSTRAPPED_ANALYZERS = {"bpa", "pbir", "a11y", "data_agent"}
 # only -- a running Power BI Desktop instance to bind to. Without this set,
 # check_readiness reported them ready on the strength of having no tool to
 # find, a green light `doctor` could not honor.
-_CLOUD_ANALYZERS = {"pql_test", "playwright", "dependencies", "data_agent"}
+_CLOUD_ANALYZERS = {"pql_test", "playwright", "dependencies", "data_agent", "sqldb_test"}
 
 # The subset that can bind to a running Desktop instance instead of a
 # workspace. Only pql_test does today; see build_pql_test_command.

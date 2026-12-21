@@ -29,7 +29,7 @@ FEATURE_SPELLINGS: dict[str, tuple[str, ...]] = {
     "data_agent": ("data-agent", "agent", "data_agent"),
     "notebook": ("notebook",),
     "fabric_app": ("fabric-app", "fabric_app", "app", "rayfin"),
-    "sqldb_test": ("sqldb-test", "sqldb_test"),
+    "sqldb_test": ("sqldb-test", "t-test", "sqldb_test"),
 }
 
 _TRUTHY = frozenset({"1", "true", "yes"})

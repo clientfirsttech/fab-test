@@ -1,4 +1,4 @@
-CREATE   PROC [tests].[test.assert_query_schemas_equal]
+CREATE   PROC [tests].[test.assert_schema_equals]
 AS
 PRINT N'Compare query schemas, not their returned data.';
 PRINT N'Expect: names, order and SQL types must match.';
@@ -13,7 +13,7 @@ SET @expected_query = N'SELECT CAST(1 AS int) AS id, CAST(NULL AS varchar(20)) A
 SET @actual_query = N'SELECT CAST(99 AS int) AS id, CAST(''alpha'' AS varchar(20)) AS name;';
 
 -- Assert
-EXEC test.assert_query_schemas_equal N'Empty and populated results may have the same schema',
+EXEC test.assert_schema_equals N'Empty and populated results may have the same schema',
 	@expected_query, @actual_query;
 
 -- Arrange
@@ -24,7 +24,7 @@ SET @actual_query = N';WITH p AS (SELECT CAST(1 AS int) AS id, CAST(10.50 AS dec
 	SELECT p.* FROM p;';
 
 -- Assert
-EXEC test.assert_schema_signature N'CTE projection matches its explicit schema', @expected_schema_signature, @actual_query;
+EXEC test.assert_signature N'CTE projection matches its explicit schema', @expected_schema_signature, @actual_query;
 
 -- Arrange
 SET @expected_query = N'SELECT CAST(1 AS int) AS id, CAST(NULL AS varchar(20)) AS name;';
@@ -34,8 +34,8 @@ SET @actual_query = N'SELECT CAST(NULL AS varchar(20)) AS name, CAST(1 AS int) A
 
 -- Assert
 BEGIN TRY
-	EXEC test.assert_query_schemas_equal N'Column order must differ', @expected_query, @actual_query;
-	EXEC test.fail_no_error;
+	EXEC test.assert_schema_equals N'Column order must differ', @expected_query, @actual_query;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	EXEC test.assert_error N'Column order mismatch fails', 70001, N'%schema%';
@@ -49,8 +49,8 @@ SET @actual_query = N'SELECT CAST(1 AS bigint) AS id;';
 
 -- Assert
 BEGIN TRY
-	EXEC test.assert_schema_signature N'Column type must differ', @expected_schema_signature, @actual_query;
-	EXEC test.fail_no_error;
+	EXEC test.assert_signature N'Column type must differ', @expected_schema_signature, @actual_query;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	EXEC test.assert_error N'Column type mismatch fails', 70001, N'%schema%';
@@ -64,8 +64,8 @@ SET @actual_query = N'SELECT CAST(1 AS int) AS id;';
 
 -- Assert
 BEGIN TRY
-	EXEC test.assert_schema_signature N'Column name case must differ', @expected_schema_signature, @actual_query;
-	EXEC test.fail_no_error;
+	EXEC test.assert_signature N'Column name case must differ', @expected_schema_signature, @actual_query;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	EXEC test.assert_error N'Case-sensitive column names fail', 70001, N'%schema%';

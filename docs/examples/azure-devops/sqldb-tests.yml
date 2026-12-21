@@ -1,0 +1,66 @@
+# Run the T-TEST unit tests in every Fabric SQL database of a workspace on each
+# change to a database folder, and weekly: the data a test reads changes with no
+# commit. See the README's "SQL database unit tests" section.
+#
+# sqldb-test is a preview: FAB_TEST_ENABLE_SQLDB_TEST=1 turns it on. The service
+# principal needs Contributor or higher in the workspace and the tenant setting
+# "Service principals can use Fabric APIs". Keep the `fabric-service-principal`
+# variable group off pipelines that build fork pull requests.
+# On Linux the SQL driver needs three system libraries (Microsoft Learn,
+# "Install mssql-python"); a Windows agent needs none.
+trigger:
+  branches:
+    include: [main]
+  paths:
+    include: ["**/*.SQLDatabase/**"]
+
+schedules:
+  - cron: "0 6 * * 1"
+    displayName: Weekly SQL database tests
+    branches:
+      include: [main]
+    always: true
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  - group: fabric-service-principal  # FABRIC_WORKSPACE_ID, FABRIC_TENANT_ID, FABRIC_CLIENT_ID, FABRIC_CLIENT_SECRET (secret)
+
+steps:
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: "3.12"
+  - script: sudo apt-get update && sudo apt-get install -y libltdl7 libkrb5-3 libgssapi-krb5-2
+    displayName: Install the SQL driver's system libraries
+  - script: pip install "cft-fab-test[sqldb]==1.10.0b11"
+    displayName: Install fab-test
+  # No database call: test procedure names, one procedure per file, tested objects. Exit 1 on a
+  # finding; 127 when T-TEST's install.sql can't be downloaded from github.com (it is cached after).
+  - script: fab-test sqldb-test procedures lint --format json
+    displayName: Lint test procedures
+    env:
+      FAB_TEST_ENABLE_SQLDB_TEST: "1"
+  # Connects to each database and reports its T-TEST state; changes nothing.
+  # Exit 1 when a database can't be reached, 127 without credentials.
+  - script: fab-test sqldb-test procedures init --dry-run --format json
+    displayName: Check each database
+    env:
+      FAB_TEST_ENABLE_SQLDB_TEST: "1"
+      FABRIC_WORKSPACE_ID: $(FABRIC_WORKSPACE_ID)
+      FABRIC_TENANT_ID: $(FABRIC_TENANT_ID)
+      FABRIC_CLIENT_ID: $(FABRIC_CLIENT_ID)
+      FABRIC_CLIENT_SECRET: $(FABRIC_CLIENT_SECRET)
+  # Runs each test of your own once. Exit 1 on a failed or erroring test,
+  # 2 when T-TEST isn't installed (run procedures init once, by hand).
+  - script: fab-test sqldb-test --format json --report
+    displayName: Test SQL databases
+    env:
+      FAB_TEST_ENABLE_SQLDB_TEST: "1"
+      FABRIC_WORKSPACE_ID: $(FABRIC_WORKSPACE_ID)
+      FABRIC_TENANT_ID: $(FABRIC_TENANT_ID)
+      FABRIC_CLIENT_ID: $(FABRIC_CLIENT_ID)
+      FABRIC_CLIENT_SECRET: $(FABRIC_CLIENT_SECRET)
+  - publish: fab-test-results
+    artifact: sqldb-test-results
+    condition: always()

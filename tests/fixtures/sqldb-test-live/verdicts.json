@@ -1,0 +1,14 @@
+{
+  "sql-fab-test-brown-field": "skipped",
+  "sql-fab-test-brown-field findings": [],
+  "sql-fab-testbed": {
+    "dbo.fabtest_live_add_numbers@errors_on_purpose": "error",
+    "dbo.fabtest_live_add_numbers@fails_on_purpose": "fail",
+    "dbo.fabtest_live_add_numbers@leaves_a_transaction": "error",
+    "dbo.fabtest_live_add_numbers@sums": "pass"
+  },
+  "sql-fab-testbed findings": [
+    "TTEST-ERROR",
+    "TTEST-FAIL"
+  ]
+}

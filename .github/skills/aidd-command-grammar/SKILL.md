@@ -26,7 +26,7 @@ fab-test <init|config|doctor|list|explain|skill|help|auth> ...   self: about fab
 ```
 
 Verb = init | lint            // closed; see Constraints
-Noun = contract | tests       // the file a person authors; one format per noun
+Noun = contract | tests | procedures   // the file a person authors; one format per noun (procedures: T-TEST test procedures in a SQL database project)
 ExitCode {
   0    done, or lint found nothing
   1    lint findings: any problem in the file lint checks, unreadable YAML included
@@ -41,8 +41,9 @@ ExitCode {
 Constraints {
   // Words
   A verb is init or lint. init creates the authored file from the artifact or appends to it; lint checks it against the artifact without running anything, and needs no service
+  (the authored files need a framework in the deployed item to run, like T-TEST in a SQL database) => init also installs it there, idempotently, showing the plan under --dry-run; init is the only verb, and the only command, that writes to a service, and the run refuses with exit 2 naming init when the framework is missing (sqldb-test decision 14, 2026-12-04)
   (a flow needs a third verb) => add it to this skill when a second analyzer needs it too, never in one command alone
-  A noun names one file format everywhere: contract is always ODCS; a promptfoo suite is tests
+  A noun names one file format everywhere: contract is always ODCS; a promptfoo suite is tests; T-TEST test procedures are procedures
   The noun word is reserved in the analyzer's TARGET position; an item with that name is passed as ./contract
   Never put a verb straight after the analyzer (`fab-test data-agent init`): it collides with TARGET and names no file
   Never add a top-level verb about an artifact's files (`fab-test lint`); top-level verbs are about fab-test, and `fab-test init` stays the config scaffold

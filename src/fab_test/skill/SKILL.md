@@ -88,6 +88,20 @@ DataAgentTests {
 
 Everything else (pairing, prompts, suggestions, provider failures, identity, CI, suite safety): [references/data-agent.md](references/data-agent.md).
 
+### SQL database tests (T-TEST)
+
+```
+SqldbTests {
+  (FAB_TEST_ENABLE_SQLDB_TEST=1; pip install "cft-fab-test[sqldb]"; on Linux libltdl and Kerberos too) => fab-test sqldb-test runs T-TEST tests in deployed Fabric SQL databases
+  (a database without T-TEST) => procedures init TARGET --dry-run |> procedures init TARGET |> tell the person to commit T-TEST's objects from Fabric Source control
+  (writing a test) => read upstream's t-test skill; one procedure per case, [tests].[schema.object@case]
+  (an expected value) => from the person or the data, never copied from the actual value
+  (a test failed) => its TTEST-FAIL finding has the line, message, expected and actual
+}
+```
+
+Modes, selection, findings, identity, CI: [references/sqldb-test.md](references/sqldb-test.md).
+
 ### Fabric App results
 
 A pass is necessary, not sufficient: say "no fabric-app check found a problem", never "the app is safe"; `APP.unapplied` means a check didn't run. Read [references/flags.md](references/flags.md#fabric-app) before acting on a `fabric_app` envelope.
@@ -107,18 +121,9 @@ ServiceMode {
   all --workspace: runs fab_test_all from analyzers.json (bpa, pbir, pql-test, rdl, notebook) -- not playwright; use playwright --workspace for renders
 }
 
-Constraints {
-  (more than 50 items of one type and no --all) => exit 2 naming --all
-  (one item cannot be exported or is PBIR-Legacy) => that item is named and fails the run (exit 1); the others are still analyzed
-  (a workspace target names no deployed item) => exit 1 listing the closest names
-  (HTTP 401) => the message says the token was rejected and names az login --tenant / FABRIC_TENANT_ID
-  (HTTP 403) => the message names the read access the identity needs
-  (no credential resolves) => exit 127
-  exports are deleted after the run; --keep-export keeps them redacted under fab-test-results/export/<item id>/<Item>.<Type>/
-  (playwright --workspace WS, nothing else naming what to run) => every deployed Report/PaginatedReport, no checkout; --artifact, a target, --artifact-dir (even .), or a dataset selector narrows it instead
-  (a playwright role, paginated-definition, or parameter-values lookup fails) => still rendered, with a warning-level coverage_limited finding naming the fix; status warning, exit unchanged
-}
 ```
+
+Failures, exports and limits: [references/targeting-and-discovery.md](references/targeting-and-discovery.md#service-mode-constraints).
 
 ### JSON stdout guarantee
 
@@ -182,6 +187,7 @@ Every analyzer run writes one `fab-test-results/run.json`: read it instead of gl
  fab-test playwright       — Playwright visual/error validation (Report artifacts)
  fab-test dependencies     — Discover reports that depend on a deployed semantic model
  fab-test data-agent       — Deployed Data Agent regression tests [aliases: agent, data_agent; FAB_TEST_ENABLE_DATA_AGENT=0 turns it off]
+ fab-test sqldb-test       — T-TEST unit tests in deployed Fabric SQL databases; setup: procedures init [aliases: t-test, sqldb_test; FAB_TEST_ENABLE_SQLDB_TEST=1 turns it on]
  fab-test all              — Run the analyzers listed in analyzers.json
  fab-test local            — Run BPA, PBIR Inspector, and Desktop-bound pql-test — no cloud required
  fab-test doctor           — Check whether each analyzer's tool/credentials are ready
@@ -210,10 +216,11 @@ use the original underscore names regardless of which spelling you invoke.
 | [references/credentials.md](references/credentials.md) | You need to know how `fab-test` resolves an identity, or what `auth status`/`auth login` do |
 | [references/reports.md](references/reports.md) | You're generating or debugging the HTML `--report` output, the per-run index, or its search/sort/filter behavior |
 | [references/configuration.md](references/configuration.md) | You're touching `fab-test.yml`, precedence, telemetry, rule overlays, or metadata-file resolution |
-| [references/flags.md](references/flags.md) | You need the full global flag table or a specific subcommand's flags (`bpa`, `pbir`, `a11y`, `rdl`, `notebook` (rule IDs, exit codes), `fabric-app`, `pql-test`, `playwright`, `dependencies`, `all`, `local`, `skill`) |
+| [references/flags.md](references/flags.md) | You need the full global flag table or a specific subcommand's flags (`bpa`, `pbir`, `a11y`, `rdl`, `notebook` (rule IDs, exit codes), `fabric-app`, `pql-test`, `playwright`, `sqldb-test`, `dependencies`, `all`, `local`, `skill`) |
 | [references/slicer-contracts.md](references/slicer-contracts.md) | A user wants a report's slicer defaults checked (fixed or calendar-driven), you're building a contract with `fab-test pbir contract init` or checking one with `contract lint`, or a finding's rule starts with `CONTRACT.` |
 | [references/operations.md](references/operations.md) | You need `--dry-run`/verbosity behavior, the on-disk result layout, tool-resolution order, pre-flight checks, or installing this skill for an agent |
 | [references/source-files.md](references/source-files.md) | You're navigating or modifying the `fab-test` implementation itself |
 | [references/data-agent.md](references/data-agent.md) | You're writing, editing, linting or running a Data Agent test suite (`fab-test data-agent`, `tests init`, `tests lint`), or one failed |
+| [references/sqldb-test.md](references/sqldb-test.md) | SQL database tests: T-TEST setup, runs, writing tests |
 | [references/run-manifest.md](references/run-manifest.md) | You're reading `fab-test-results/run.json`: its fields, statuses, `detail`, `target.scope` or `execution` |
 | [references/discoverability.md](references/discoverability.md) | You need what `doctor`, `list` or `explain` check, or you're parsing `doctor --format json` or `doctor --local --format json` |

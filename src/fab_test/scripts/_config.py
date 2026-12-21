@@ -17,6 +17,7 @@ from typing import Any
 import yaml
 
 from ._fabric_app_checks import validate_settings
+from ._sqldb_settings import validate_settings as validate_sqldb_settings
 
 CONFIG_FILENAME = "fab-test.yml"
 
@@ -73,6 +74,9 @@ _VALID_KEYS: dict[str, type] = {
     # fabric-app's settings (Fabric App Static Analysis decision 3): {"check": [rules, types, lint, secrets]}.
     # Validated below, so a wrong check name stops the run before any analyzer starts.
     "fabric_app": dict,
+    # sqldb-test's defaults (sqldb-t-test epic): {"schemas": str, "limit_failed": int, "auth": az|service-principal}.
+    # Validated below; each flag and FAB_TEST_SQLDB_TEST_<KEY> win over it.
+    "sqldb_test": dict,
 }
 
 
@@ -264,8 +268,8 @@ def validate_config(config: dict[str, Any]) -> None:
     if "telemetry" in config:
         _validate_telemetry(config["telemetry"])
 
-    if "fabric_app" in config:
-        problem = validate_settings(config["fabric_app"])
+    for key, validate in (("fabric_app", validate_settings), ("sqldb_test", validate_sqldb_settings)):
+        problem = validate(config[key]) if key in config else None
         if problem:
             raise ConfigError(problem)
 

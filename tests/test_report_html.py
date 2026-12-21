@@ -179,6 +179,7 @@ def test_report_names_the_analyzer_and_artifact():
         ("pql_test", "pql-test"),
         ("pqlint", "pql-lint"),
         ("data_agent", "data-agent"),
+        ("sqldb_test", "sqldb-test"),
         # No mapping: the name already is the command, so it passes through.
         ("rdl", "rdl"),
         ("playwright", "playwright"),
@@ -193,6 +194,18 @@ def test_given_an_envelope_analyzer_should_title_the_report_with_the_command(env
 
     assert f"<h1>fab-test {command}</h1>" in html
     assert f"<title>{command} — R.Report</title>" in html
+
+
+@pytest.mark.fab_test
+def test_given_a_subject_should_name_it_in_place_of_the_artifact_path():
+    """A deployed item has no local folder: the heading names where it was tested instead."""
+    envelope = {**_envelope([]), "analyzer": "sqldb_test", "artifact_path": "C:/run/Orders.SQLDatabase"}
+
+    html = render_report(envelope, subject="Dev / Orders")
+
+    assert "<title>sqldb-test — Dev / Orders</title>" in html
+    assert '<p class="meta"><code>Dev / Orders</code> — status:' in html
+    assert "C:/run" not in html
 
 
 @pytest.mark.fab_test

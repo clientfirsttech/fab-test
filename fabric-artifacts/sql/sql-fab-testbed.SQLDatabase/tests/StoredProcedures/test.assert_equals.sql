@@ -45,7 +45,7 @@ IF test.is_equals(N'value', N'value') IS DISTINCT FROM 1
 -- Act
 BEGIN TRY
 	EXEC test.assert_equals N'basic equality mismatch', N'left', N'right';
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert
@@ -61,7 +61,7 @@ BEGIN TRY
 
 	-- Act
 	EXEC test.assert_equals N'basic exact float mismatch', @expected, @actual;
-	EXEC test.fail_no_error;
+	EXEC test.fail;
 END TRY
 BEGIN CATCH
 	-- Assert

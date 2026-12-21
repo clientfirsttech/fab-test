@@ -22,7 +22,7 @@ from ._fab_test_context import (
     REPO_ROOT,
     RESULTS_ROOT,
 )
-from ._feature_flags import add_disabled_stubs, is_enabled
+from ._feature_flags import FEATURE_SPELLINGS, add_disabled_stubs, is_enabled
 from ._flagged_parsers import add_flagged_parsers
 from ._rules_parser import add_rules_parser
 from ._service_flags import add_service_flags, add_workspace_flag
@@ -202,9 +202,7 @@ def _add_common_flags(
 
 
 _SUBCOMMAND_ALIASES = {
-    "data-agent": "data_agent",
-    "data_agent": "data_agent",
-    "agent": "data_agent",
+    **{spelling: key for key in ("data_agent", "sqldb_test") for spelling in FEATURE_SPELLINGS[key]},
     "pql-test": "pql_test", "pql_test": "pql_test",
     "pql-lint": "pql_lint", "pql_lint": "pql_lint",
     "fabric-app": "fabric_app", "fabric_app": "fabric_app", "app": "fabric_app", "rayfin": "fabric_app",
@@ -215,7 +213,7 @@ _SUBCOMMAND_ALIASES = {
 # for the handful where they diverge. Result directories (fab-test-results/
 # <key>/...) stay on the registry key so historical results remain readable.
 _CANONICAL_TO_REGISTRY_KEY = {
-    "data-agent": "data_agent",
+    **{spellings[0]: key for key, spellings in FEATURE_SPELLINGS.items()},
     "pql-test": "pql_test",
     "pql-lint": "pql_lint",
     "fabric-app": "fabric_app",

@@ -502,6 +502,37 @@ def build_dependencies_command(
     return cmd
 
 
+def build_sqldb_test_command(
+    artifact: Path,
+    args: argparse.Namespace,
+    output_dir: Path,
+) -> list[str]:
+    """Build the T-TEST runner command for one SQL database, carrying where discovery resolved it."""
+    output = output_dir / "sqldb_test" / results_stem(artifact) / "envelope.json"
+    command = [
+        sys.executable,
+        "-m",
+        _script_module("invoke_sqldb_test"),
+        "--artifact-path",
+        str(artifact),
+        "--output-path",
+        str(output),
+    ]
+    database = getattr(args, "sqldb_test_databases", {}).get(artifact)
+    if database is None:
+        return command
+    fields = {"--database-name": database.name, "--item-id": database.item_id, "--server": database.server,
+              "--database": database.database, "--problem": database.problem,
+              "--auth": getattr(args, "sqldb_test_auth", ""), "--env-file": getattr(args, "playwright_env_file", None),
+              "--timeout": getattr(args, "timeout", None), "--test-names": getattr(args, "sqldb_test_names", ""),
+              "--exclude-test-names": getattr(args, "sqldb_test_exclude_names", ""),
+              "--schemas": getattr(args, "sqldb_test_schemas", ""),
+              "--exclude-schemas": getattr(args, "sqldb_test_exclude_schemas", ""),
+              "--limit-failed": getattr(args, "sqldb_test_limit_failed", 0), "--workspace-name": database.workspace}
+    command += [part for flag, value in fields.items() if value for part in (flag, str(value))]
+    return command + (["--interactive"] if getattr(args, "interactive", False) else [])
+
+
 def build_notebook_command(artifact: Path, args: argparse.Namespace, output_dir: Path) -> list[str]:
     """Build fab-test's own notebook static-analysis command for ``artifact``.
 
@@ -549,6 +580,7 @@ _COMMAND_BUILDERS: dict[str, Any] = {
     "dependencies": build_dependencies_command,
     "rdl": build_rdl_command,
     "data_agent": build_data_agent_command,
+    "sqldb_test": build_sqldb_test_command,
     "notebook": build_notebook_command,
     "fabric_app": build_fabric_app_command,
 }
