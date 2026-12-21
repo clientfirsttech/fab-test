@@ -1,0 +1,85 @@
+{
+  "formatVersion": "202502",
+  "computeEngineSettings": {
+    "allowModernEvaluationEngine": true
+  },
+  "name": "Gen2-Example",
+  "queryGroups": [
+    {
+      "id": "c17a469f-9db7-4399-bb67-b4713266e603",
+      "name": "Functions",
+      "description": ""
+    },
+    {
+      "id": "8a00c7d0-082c-4323-963e-c336a7cf1109",
+      "name": "Parameters",
+      "description": "",
+      "order": 1
+    }
+  ],
+  "documentLocale": "en-US",
+  "queriesMetadata": {
+    "AzureDevOpsBaseURL": {
+      "queryId": "b45ae121-a28f-408f-a750-77057bc913b2",
+      "queryName": "AzureDevOpsBaseURL",
+      "queryGroupId": "8a00c7d0-082c-4323-963e-c336a7cf1109",
+      "loadEnabled": false
+    },
+    "DAXQueries": {
+      "queryId": "cf1f9e41-715b-4d42-bf7b-4ab32561e69f",
+      "queryName": "DAXQueries"
+    },
+    "Environment Config": {
+      "queryId": "a271a737-439f-443f-91bf-7fe17d12b556",
+      "queryName": "Environment Config",
+      "loadEnabled": false
+    },
+    "GitItems": {
+      "queryId": "94950e86-6a4c-48d1-983e-fa3e73d59b19",
+      "queryName": "GitItems",
+      "loadEnabled": false
+    },
+    "Repositories": {
+      "queryId": "b24ca640-012c-4959-bc4d-ef1e2817d9c2",
+      "queryName": "Repositories",
+      "loadEnabled": false
+    },
+    "Repository ID": {
+      "queryId": "060b3b71-1e4a-4ae2-ae31-d9285380b516",
+      "queryName": "Repository ID",
+      "loadEnabled": false
+    },
+    "fnGetCommits": {
+      "queryId": "83b351a5-df37-4498-877e-10a5adc5da5f",
+      "queryName": "fnGetCommits",
+      "queryGroupId": "c17a469f-9db7-4399-bb67-b4713266e603",
+      "loadEnabled": false
+    },
+    "fnGetItem": {
+      "queryId": "3f97d214-9570-47f9-88f0-5d72fe9f84e6",
+      "queryName": "fnGetItem",
+      "queryGroupId": "c17a469f-9db7-4399-bb67-b4713266e603",
+      "loadEnabled": false
+    },
+    "fnGetItemsByCommitID": {
+      "queryId": "13cc2f5b-4618-46cc-9977-101cd0558603",
+      "queryName": "fnGetItemsByCommitID",
+      "queryGroupId": "c17a469f-9db7-4399-bb67-b4713266e603",
+      "loadEnabled": false
+    },
+    "fnListItems": {
+      "queryId": "aeafcf0e-af7a-4c1f-9205-b77082870f8b",
+      "queryName": "fnListItems",
+      "queryGroupId": "c17a469f-9db7-4399-bb67-b4713266e603",
+      "loadEnabled": false
+    },
+    "fnListRepositories": {
+      "queryId": "dc9f3110-aa2a-4675-9fea-8ff86ede77fe",
+      "queryName": "fnListRepositories",
+      "queryGroupId": "c17a469f-9db7-4399-bb67-b4713266e603",
+      "loadEnabled": false
+    }
+  },
+  "connections": [],
+  "allowNativeQueries": false
+}

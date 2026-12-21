@@ -1,0 +1,17 @@
+{
+  "formatVersion": "202502",
+  "computeEngineSettings": {
+    "allowModernEvaluationEngine": true
+  },
+  "name": "AI Prompt Example",
+  "queryGroups": [],
+  "documentLocale": "en-US",
+  "queriesMetadata": {
+    "AI Prompt Example": {
+      "queryId": "8a7c91ec-85ee-42f2-9808-d4e31473a4e8",
+      "queryName": "AI Prompt Example"
+    }
+  },
+  "connections": [],
+  "allowNativeQueries": false
+}

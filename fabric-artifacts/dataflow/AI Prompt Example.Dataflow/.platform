@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Dataflow",
+    "displayName": "AI Prompt Example"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "15e57c7e-28f2-8507-40b1-64f7d00613a5"
+  }
+}
